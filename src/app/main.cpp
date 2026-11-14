@@ -1,0 +1,80 @@
+#include "app/app.h"
+
+#include <charconv>
+#include <exception>
+#include <iostream>
+#include <string>
+#include <string_view>
+
+int main(int argc, char** argv) {
+    try {
+        std::cerr << "[main] starting\n";
+
+        std::string presetPath;
+        unsigned meshCols = 64, meshRows = 48;
+        for (int i = 1; i < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--help" || arg == "-h") {
+                std::cout << "Usage: milkdropvk [--preset path/to/file.milk] [--mesh 64x48]\n"
+                          << "Drop .milk files onto the window or press R to reload.\n";
+                return 0;
+            }
+            if (arg == "--mesh") {
+                if (++i >= argc) {
+                    std::cerr << "--mesh requires COLSxROWS (2..128 x 2..96)\n";
+                    return 2;
+                }
+                const std::string spec = argv[i];
+                const auto pos = spec.find('x');
+                if (pos == std::string::npos) {
+                    std::cerr << "Invalid --mesh specification: " << spec << '\n';
+                    return 2;
+                }
+                auto parse = [](std::string_view text, unsigned& output) {
+                    const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), output);
+                    return err == std::errc{} && end == text.data() + text.size();
+                };
+                if (!parse(std::string_view(spec).substr(0, pos), meshCols) ||
+                    !parse(std::string_view(spec).substr(pos + 1), meshRows) ||
+                    meshCols < 2 || meshCols > 128 || meshRows < 2 || meshRows > 96) {
+                    std::cerr << "Invalid --mesh dimensions: " << spec << '\n';
+                    return 2;
+                }
+            } else if (arg == "--preset") {
+                if (++i >= argc) {
+                    std::cerr << "--preset requires a file path\n";
+                    return 2;
+                }
+                presetPath = argv[i];
+            } else if (!arg.empty() && arg[0] == '-') {
+                std::cerr << "Unknown argument: " << arg << '\n';
+                return 2;
+            } else {
+                presetPath = arg;
+            }
+        }
+        App app;
+        app.setInitialPreset(presetPath);
+        app.setMeshResolution(meshCols, meshRows);
+        std::cerr << "[main] created App\n";
+
+        if (!app.initialize()) {
+            std::cerr << "[main] App::initialize() failed\n";
+            return 1;
+        }
+
+        std::cerr << "[main] entering run loop\n";
+        app.run();
+        std::cerr << "[main] run loop exited\n";
+
+        app.shutdown();
+        std::cerr << "[main] shutdown complete\n";
+        return 0;
+    } catch (const std::exception& ex) {
+        std::cerr << "[main] unhandled std::exception: " << ex.what() << '\n';
+        return 2;
+    } catch (...) {
+        std::cerr << "[main] unhandled unknown exception\n";
+        return 3;
+    }
+}

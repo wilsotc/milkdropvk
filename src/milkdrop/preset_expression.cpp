@@ -1,0 +1,258 @@
+#include "milkdrop/preset_expression.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cctype>
+#include <cstdlib>
+#include <functional>
+#include <stdexcept>
+#include <utility>
+
+namespace {
+struct Token {
+    enum class Kind { Name, Number, Symbol, End } kind = Kind::End;
+    std::string text;
+    double value = 0.0;
+};
+
+std::string lowercase(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::vector<Token> tokenize(std::string_view source) {
+    std::vector<Token> result;
+    std::string text(source);
+    for (std::size_t i = 0; i < text.size();) {
+        if (result.size() > 8192) throw std::runtime_error("expression token limit exceeded");
+        const auto ch = static_cast<unsigned char>(text[i]);
+        if (std::isspace(ch)) { ++i; continue; }
+        if (i + 1 < text.size() && text.substr(i, 2) == "//") {
+            i = text.find('\n', i);
+            if (i == std::string::npos) break;
+            continue;
+        }
+        if (std::isalpha(ch) || ch == '_') {
+            const auto start = i++;
+            while (i < text.size() && (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_')) ++i;
+            result.push_back({Token::Kind::Name, lowercase(text.substr(start, i - start)), 0.0});
+            continue;
+        }
+        if (std::isdigit(ch) || (ch == '.' && i + 1 < text.size() && std::isdigit(static_cast<unsigned char>(text[i+1])))) {
+            char* end = nullptr;
+            const double value = std::strtod(text.c_str() + i, &end);
+            const auto consumed = static_cast<std::size_t>(end - (text.c_str() + i));
+            if (!consumed || !std::isfinite(value)) throw std::runtime_error("invalid numeric literal");
+            result.push_back({Token::Kind::Number, text.substr(i, consumed), value});
+            i += consumed;
+            continue;
+        }
+        const std::string pair = text.substr(i, 2);
+        if (pair == "==" || pair == "!=" || pair == "<=" || pair == ">=" ||
+            pair == "&&" || pair == "||" || pair == "+=" || pair == "-=" ||
+            pair == "*=" || pair == "/=") {
+            result.push_back({Token::Kind::Symbol, pair, 0.0});
+            i += 2;
+            continue;
+        }
+        if (std::string("+-*/%<>()=!,;").find(text[i]) != std::string::npos) {
+            result.push_back({Token::Kind::Symbol, text.substr(i++, 1), 0.0});
+            continue;
+        }
+        throw std::runtime_error("unsupported character at position " + std::to_string(i) + ": " + text.substr(i, 1));
+    }
+    result.push_back({Token::Kind::End, "", 0});
+    return result;
+}
+
+int precedence(const std::string& op) {
+    if (op == "||") return 1;
+    if (op == "&&") return 2;
+    if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=") return 3;
+    if (op == "+" || op == "-") return 4;
+    if (op == "*" || op == "/" || op == "%") return 5;
+    return -1;
+}
+
+bool supportedFunction(const std::string& name, std::size_t n) {
+    const auto listed = [&](std::initializer_list<const char*> names) {
+        for (const char* candidate : names) if (name == candidate) return true;
+        return false;
+    };
+    if (n == 1) return listed({"sin", "cos", "tan", "asin", "acos", "atan", "abs", "sqrt", "sqr", "exp", "log", "log10", "floor", "ceil", "int", "sign", "bnot"});
+    if (n == 2) return listed({"pow", "min", "max", "atan2", "above", "below", "equal", "band", "bor"});
+    if (n == 3) return listed({"if", "clamp"});
+    return false;
+}
+} // namespace
+
+bool PresetProgram::compile(std::string_view source, std::string& error) {
+    statements_.clear();
+    try {
+        const auto tokens = tokenize(source);
+        std::size_t pos = 0;
+        auto accept = [&](const char* name) -> bool {
+            if (tokens[pos].text == name) { ++pos; return true; }
+            return false;
+        };
+        auto expect = [&](const char* name) {
+            if (!accept(name)) throw std::runtime_error(std::string("expected '") + name + "' near '" + tokens[pos].text + "'");
+        };
+        using Node = PresetProgram::Node;
+        // Function-local recursive descent allows all expression trees to be
+        // constructed only once, at preset load, not per video frame.
+        std::function<std::unique_ptr<Node>(int, int)> expression;
+        expression = [&](int minPrec, int depth) -> std::unique_ptr<Node> {
+            if (depth > 64) throw std::runtime_error("expression nesting exceeds 64");
+            std::unique_ptr<Node> left;
+            if (accept("-") || accept("+") || accept("!")) {
+                const std::string op = tokens[pos - 1].text;
+                left = std::make_unique<Node>();
+                left->kind = Node::Kind::Unary;
+                left->name = op;
+                left->args.push_back(expression(6, depth + 1));
+            } else if (accept("(")) {
+                left = expression(0, depth + 1);
+                expect(")");
+            } else if (tokens[pos].kind == Token::Kind::Number) {
+                left = std::make_unique<Node>();
+                left->kind = Node::Kind::Number;
+                left->number = tokens[pos++].value;
+            } else if (tokens[pos].kind == Token::Kind::Name) {
+                std::string name = tokens[pos++].text;
+                left = std::make_unique<Node>();
+                left->name = std::move(name);
+                if (accept("(")) {
+                    left->kind = Node::Kind::Function;
+                    if (!accept(")")) {
+                        do { left->args.push_back(expression(0, depth + 1)); } while (accept(","));
+                        expect(")");
+                    }
+                    if (!supportedFunction(left->name, left->args.size()))
+                        throw std::runtime_error("unsupported function or arity: " + left->name);
+                } else {
+                    left->kind = Node::Kind::Variable;
+                }
+            } else {
+                throw std::runtime_error("expected number, variable, or '(' near '" + tokens[pos].text + "'");
+            }
+            while (true) {
+                const int prec = precedence(tokens[pos].text);
+                if (prec < minPrec) break;
+                const std::string op = tokens[pos++].text;
+                auto binary = std::make_unique<Node>();
+                binary->kind = Node::Kind::Binary;
+                binary->name = op;
+                binary->args.push_back(std::move(left));
+                binary->args.push_back(expression(prec + 1, depth + 1));
+                left = std::move(binary);
+            }
+            return left;
+        };
+        while (tokens[pos].kind != Token::Kind::End) {
+            if (accept(";")) continue;
+            if (tokens[pos].kind != Token::Kind::Name) throw std::runtime_error("expected assignment target near '" + tokens[pos].text + "'");
+            Statement stmt;
+            stmt.target = tokens[pos++].text;
+            if (tokens[pos].text != "=" && tokens[pos].text != "+=" && tokens[pos].text != "-=" && tokens[pos].text != "*=" && tokens[pos].text != "/=")
+                throw std::runtime_error("expected assignment after " + stmt.target);
+            stmt.operation = tokens[pos++].text;
+            stmt.expression = expression(0, 0);
+            if (tokens[pos].kind != Token::Kind::End) expect(";");
+            statements_.push_back(std::move(stmt));
+            if (statements_.size() > 2048) throw std::runtime_error("statement limit exceeded");
+        }
+        error.clear();
+        return true;
+    } catch (const std::exception& e) {
+        statements_.clear();
+        error = e.what();
+        return false;
+    }
+}
+
+double PresetProgram::evaluate(const Node& node, const Variables& variables) {
+    auto read = [&](std::size_t i) { return evaluate(*node.args[i], variables); };
+    switch (node.kind) {
+        case Node::Kind::Number: return node.number;
+        case Node::Kind::Variable: {
+            const auto it = variables.find(node.name);
+            if (it != variables.end()) return it->second;
+            if (node.name == "pi") return 3.14159265358979323846;
+            if (node.name == "e") return 2.71828182845904523536;
+            return 0.0;
+        }
+        case Node::Kind::Unary: {
+            const double a = read(0);
+            if (node.name == "-") return -a;
+            if (node.name == "!") return a == 0.0 ? 1.0 : 0.0;
+            return a;
+        }
+        case Node::Kind::Binary: {
+            const double a = read(0);
+            if (node.name == "&&") return a != 0 && read(1) != 0 ? 1.0 : 0.0;
+            if (node.name == "||") return a != 0 || read(1) != 0 ? 1.0 : 0.0;
+            const double b = read(1);
+            if (node.name == "+") return a + b;
+            if (node.name == "-") return a - b;
+            if (node.name == "*") return a * b;
+            if (node.name == "/") return b == 0 ? 0 : a / b;
+            if (node.name == "%") return b == 0 ? 0 : std::fmod(a, b);
+            if (node.name == "==") return a == b ? 1 : 0;
+            if (node.name == "!=") return a != b ? 1 : 0;
+            if (node.name == "<") return a < b ? 1 : 0;
+            if (node.name == ">") return a > b ? 1 : 0;
+            if (node.name == "<=") return a <= b ? 1 : 0;
+            if (node.name == ">=") return a >= b ? 1 : 0;
+            return 0;
+        }
+        case Node::Kind::Function: {
+            const std::string& fn = node.name;
+            if (fn == "if") return read(0) != 0 ? read(1) : read(2);
+            const double a = read(0);
+            if (fn == "sin") return std::sin(a);
+            if (fn == "cos") return std::cos(a);
+            if (fn == "tan") return std::tan(a);
+            if (fn == "asin") return std::asin(a);
+            if (fn == "acos") return std::acos(a);
+            if (fn == "atan") return std::atan(a);
+            if (fn == "abs") return std::fabs(a);
+            if (fn == "sqrt") return a < 0 ? 0 : std::sqrt(a);
+            if (fn == "sqr") return a * a;
+            if (fn == "exp") return std::exp(a);
+            if (fn == "log") return a > 0 ? std::log(a) : 0;
+            if (fn == "log10") return a > 0 ? std::log10(a) : 0;
+            if (fn == "floor") return std::floor(a);
+            if (fn == "ceil") return std::ceil(a);
+            if (fn == "int") return std::trunc(a);
+            if (fn == "sign") return (a > 0) - (a < 0);
+            if (fn == "bnot") return a == 0 ? 1 : 0;
+            const double b = read(1);
+            if (fn == "pow") return std::pow(a, b);
+            if (fn == "min") return std::min(a, b);
+            if (fn == "max") return std::max(a, b);
+            if (fn == "atan2") return std::atan2(a, b);
+            if (fn == "above") return a > b ? 1 : 0;
+            if (fn == "below") return a < b ? 1 : 0;
+            if (fn == "equal") return std::fabs(a - b) < 1e-9 ? 1 : 0;
+            if (fn == "band") return a != 0 && b != 0 ? 1 : 0;
+            if (fn == "bor") return a != 0 || b != 0 ? 1 : 0;
+            if (fn == "clamp") return std::clamp(a, std::min(b, read(2)), std::max(b, read(2)));
+            return 0.0;
+        }
+    }
+    return 0.0;
+}
+
+void PresetProgram::execute(Variables& variables) const {
+    for (const auto& stmt : statements_) {
+        const double rhs = evaluate(*stmt.expression, variables);
+        const double current = variables.contains(stmt.target) ? variables.at(stmt.target) : 0.0;
+        double value = rhs;
+        if (stmt.operation == "+=") value = current + rhs;
+        if (stmt.operation == "-=") value = current - rhs;
+        if (stmt.operation == "*=") value = current * rhs;
+        if (stmt.operation == "/=") value = rhs == 0 ? 0 : current / rhs;
+        variables[stmt.target] = std::isfinite(value) ? std::clamp(value, -1e12, 1e12) : 0.0;
+    }
+}

@@ -1,0 +1,29 @@
+#version 450
+layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
+    float time;
+    vec2 resolution;
+    vec4 audio;
+    vec4 feedback;
+    vec4 motion;
+    vec4 style;
+    vec4 meshDebug; // cols, rows, wireframe, address mode
+} ubo;
+layout(set = 0, binding = 1) uniform sampler2D currentFrame;
+layout(location = 0) in vec2 vUV;
+layout(location = 0) out vec4 outColor;
+void main() {
+    vec3 result = texture(currentFrame, vUV).rgb;
+    // Screen-space *destination* mesh grid. It is drawn after feedback so
+    // diagnostic lines never accumulate in the recursive feedback textures.
+    if (ubo.meshDebug.z > 0.5) {
+        vec2 cells = vUV * max(ubo.meshDebug.xy, vec2(2.0));
+        vec2 f = fract(cells);
+        vec2 distanceToGrid = min(f, 1.0 - f);
+        vec2 pixelFootprint = max(fwidth(cells), vec2(0.0001));
+        float gridLine = 1.0 - smoothstep(0.0, 1.4,
+            min(distanceToGrid.x / pixelFootprint.x,
+                distanceToGrid.y / pixelFootprint.y));
+        result = mix(result, vec3(1.0, 0.85, 0.18), gridLine * 0.65);
+    }
+    outColor = vec4(result, 1.0);
+}

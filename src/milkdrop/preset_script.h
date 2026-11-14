@@ -1,0 +1,52 @@
+#pragma once
+
+#include "milkdrop/preset_expression.h"
+#include "renderer/render_types.h"
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Mesh sampling diagnostics describe the source-UV mapping, not the fixed
+// rectangular destination tessellation. Foldovers indicate reversed source
+// mapping and may be an intentional effect in some MilkDrop presets.
+struct WarpMeshDiagnostics {
+    std::size_t evaluatedNodes = 0;
+    std::size_t outsideUvNodes = 0;
+    std::size_t reversedTriangles = 0;
+    std::size_t degenerateTriangles = 0;
+    double maximumOffset = 0.0;
+};
+
+// Experimental subset of MilkDrop .milk equations. Per-pixel code is
+// evaluated on a CPU grid and converted into warp UV offset triangles.
+class PresetScript {
+public:
+    bool loadFile(const std::string& path, std::string& error);
+    bool loadText(std::string_view text, std::string& error);
+    void update(const FrameInfo& frame, const SoundInfo& sound);
+    bool loaded() const { return loaded_; }
+    const PresetFeedback& feedback() const { return feedback_; }
+    bool hasPerPixel() const { return !perPixel_.empty(); }
+    // cols/rows are grid cells; 64x48 yields 65x49 evaluated vertices and
+    // 18432 triangle vertices. Empty unless per_pixel_N is present.
+    std::vector<WarpMeshVertex> buildWarpMesh(const FrameInfo& frame,
+        const SoundInfo& sound, unsigned cols = 64, unsigned rows = 48,
+        WarpMeshDiagnostics* diagnostics = nullptr, float maxOffset = 4.0f) const;
+    const std::vector<std::string>& warnings() const { return warnings_; }
+    double variable(const std::string& name) const;
+
+private:
+    void refreshFeedback();
+    static void installBuiltins(PresetProgram::Variables& vars, const FrameInfo&, const SoundInfo&);
+
+    bool loaded_ = false;
+    PresetFeedback feedback_{};
+    PresetProgram::Variables base_;
+    PresetProgram::Variables variables_;
+    PresetProgram init_;
+    PresetProgram perFrame_;
+    PresetProgram perPixel_;
+    std::vector<std::string> warnings_;
+};

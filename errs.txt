@@ -1,0 +1,1079 @@
+[ 20%] Built target milkdropvk_shaders
+[ 24%] Building CXX object CMakeFiles/milkdropvk.dir/src/app/main.cpp.o
+[ 31%] Building CXX object CMakeFiles/milkdropvk.dir/src/legacy/texmgr.cpp.o
+[ 31%] Building CXX object CMakeFiles/milkdropvk.dir/src/app/app.cpp.o
+[ 34%] Building CXX object CMakeFiles/milkdropvk.dir/src/milkdrop/runtime.cpp.o
+[ 41%] Building CXX object CMakeFiles/milkdropvk.dir/src/milkdrop/sound_pipeline.cpp.o
+[ 41%] Building CXX object CMakeFiles/milkdropvk.dir/src/milkdrop/plugin_host.cpp.o
+[ 44%] Building CXX object CMakeFiles/milkdropvk.dir/src/milkdrop/ui_overlay.cpp.o
+[ 48%] Building CXX object CMakeFiles/milkdropvk.dir/src/renderer/vulkan/vk_renderer.cpp.o
+[ 51%] Building CXX object CMakeFiles/milkdropvk.dir/src/platform/sdl_audio_capture.cpp.o
+[ 55%] Building CXX object CMakeFiles/milkdropvk.dir/src/renderer/vulkan/vk_texture.cpp.o
+[ 58%] Building CXX object CMakeFiles/milkdropvk.dir/src/renderer/vulkan/vk_text.cpp.o
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:4,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_text.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_text.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/legacy/texmgr.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/legacy/texmgr.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:4,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:9:23: error: ‘FrameInfo’ does not name a type
+    9 |     void update(const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:13:5: error: ‘FrameInfo’ does not name a type
+   13 |     FrameInfo frame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:23: error: ‘FrameInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.cpp:10:30: error: ‘FrameInfo’ does not name a type
+   10 | void UiOverlay::update(const FrameInfo& frame) {
+      |                              ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:47: error: ‘SoundInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:28:5: error: ‘FrameInfo’ does not name a type
+   28 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:29:5: error: ‘SoundInfo’ does not name a type
+   29 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:23: error: ‘FrameInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:47: error: ‘SoundInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:28:5: error: ‘FrameInfo’ does not name a type
+   28 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.cpp: In member function ‘void UiOverlay::update(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.cpp:11:5: error: ‘frame_’ was not declared in this scope; did you mean ‘frame’?
+   11 |     frame_ = frame;
+      |     ^~~~~~
+      |     frame
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:29:5: error: ‘SoundInfo’ does not name a type
+   29 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:9:23: error: ‘SoundInfo’ does not name a type
+    9 |     void update(const SoundInfo& rawInput);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& soundInfo() const { return soundInfo_; }
+      |           ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:5:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:9:23: error: ‘SoundInfo’ does not name a type
+    9 |     void update(const SoundInfo& rawInput);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& currentSound() const { return currentSound_; }
+      |           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& currentSound() const { return currentSound_; }
+      |           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo soundInfo_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:6:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:9:23: error: ‘FrameInfo’ does not name a type
+    9 |     void update(const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/legacy/texmgr.h:9:5: error: ‘TextureHandle’ does not name a type
+    9 |     TextureHandle createLogicalTexture();
+      |     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.cpp:10:34: error: ‘SoundInfo’ does not name a type
+   10 | void SoundPipeline::update(const SoundInfo& rawInput) {
+      |                                  ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:13:5: error: ‘FrameInfo’ does not name a type
+   13 |     FrameInfo frame_{};
+      |     ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:4,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.h:3,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/main.cpp:1:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:30:35: error: ‘FrameInfo’ does not name a type
+   30 |     virtual void beginFrame(const FrameInfo& frame) = 0;
+      |                                   ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:23: error: ‘FrameInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/legacy/texmgr.cpp:10:1: error: ‘TextureHandle’ does not name a type
+   10 | TextureHandle LegacyTexMgr::createLogicalTexture() {
+      | ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:14:23: error: ‘SoundInfo’ does not name a type
+   14 |     void update(const SoundInfo& sound, const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:47: error: ‘SoundInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:14:47: error: ‘FrameInfo’ does not name a type
+   14 |     void update(const SoundInfo& sound, const FrameInfo& frame);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:28:5: error: ‘FrameInfo’ does not name a type
+   28 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:23:5: error: ‘SoundInfo’ does not name a type
+   23 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:24:5: error: ‘FrameInfo’ does not name a type
+   24 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:29:5: error: ‘SoundInfo’ does not name a type
+   29 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.cpp: In member function ‘void SdlAudioCapture::update()’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.cpp:17:9: error: ‘soundInfo_’ was not declared in this scope
+   17 |         soundInfo_.imm[ch][0] = 0.5f + 0.5f * std::sin(phase + static_cast<float>(ch));
+      |         ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp:28:31: error: ‘SoundInfo’ does not name a type
+   28 | void PluginHost::update(const SoundInfo& sound, const FrameInfo& frame) {
+      |                               ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:5:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:9:23: error: ‘SoundInfo’ does not name a type
+    9 |     void update(const SoundInfo& rawInput);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp:28:55: error: ‘FrameInfo’ does not name a type
+   28 | void PluginHost::update(const SoundInfo& sound, const FrameInfo& frame) {
+      |                                                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& currentSound() const { return currentSound_; }
+      |           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:6:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:9:23: error: ‘FrameInfo’ does not name a type
+    9 |     void update(const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:46: error: ‘WaveVertex’ was not declared in this scope
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                              ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 1 is invalid
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:56: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:33:39: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   33 |     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:13:5: error: ‘FrameInfo’ does not name a type
+   13 |     FrameInfo frame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.cpp: In member function ‘void SoundPipeline::update(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.cpp:11:5: error: ‘currentSound_’ was not declared in this scope
+   11 |     currentSound_ = rawInput;
+      |     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:14:23: error: ‘SoundInfo’ does not name a type
+   14 |     void update(const SoundInfo& sound, const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:14:47: error: ‘FrameInfo’ does not name a type
+   14 |     void update(const SoundInfo& sound, const FrameInfo& frame);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:23:5: error: ‘SoundInfo’ does not name a type
+   23 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:24:5: error: ‘FrameInfo’ does not name a type
+   24 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.h:4:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& soundInfo() const { return soundInfo_; }
+      |           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo soundInfo_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:21:36: error: ‘FrameInfo’ does not name a type
+   21 | void MilkdropRuntime::update(const FrameInfo& frame, const SoundInfo& sound) {
+      |                                    ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:47: error: ‘ShapeVertex’ was not declared in this scope
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                               ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 1 is invalid
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp: In member function ‘void PluginHost::update(const int&, const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp:29:5: error: ‘currentSound_’ was not declared in this scope
+   29 |     currentSound_ = sound;
+      |     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:34:40: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   34 |     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
+      |                                        ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:9:8: error: redefinition of ‘struct TextDraw’
+    9 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:10:8: note: previous definition of ‘struct TextDraw’
+   10 | struct TextDraw {
+      |        ^~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/renderer.h:18:7: error: redefinition of ‘class IRenderer’
+   18 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/render_types.h:21:7: note: previous definition of ‘class IRenderer’
+   21 | class IRenderer {
+      |       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:21:60: error: ‘SoundInfo’ does not name a type
+   21 | void MilkdropRuntime::update(const FrameInfo& frame, const SoundInfo& sound) {
+      |                                                            ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:13:5: error: ‘TextureHandle’ does not name a type; did you mean ‘VkTextureManager’?
+   13 |     TextureHandle createPlaceholderTexture();
+      |     ^~~~~~~~~~~~~
+      |     VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:23: error: ‘FrameInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:14:18: error: ‘TextureHandle’ has not been declared; did you mean ‘VkTextureManager’?
+   14 |     void release(TextureHandle handle);
+      |                  ^~~~~~~~~~~~~
+      |                  VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:13:47: error: ‘SoundInfo’ does not name a type
+   13 |     void update(const FrameInfo& frame, const SoundInfo& sound);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:28:5: error: ‘FrameInfo’ does not name a type
+   28 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.h:29:5: error: ‘SoundInfo’ does not name a type
+   29 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:5:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:9:23: error: ‘SoundInfo’ does not name a type
+    9 |     void update(const SoundInfo& rawInput);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.cpp:12:1: error: ‘TextureHandle’ does not name a type; did you mean ‘VkTextureManager’?
+   12 | TextureHandle VkTextureManager::createPlaceholderTexture() {
+      | ^~~~~~~~~~~~~
+      | VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.cpp:18:6: error: variable or field ‘release’ declared void
+   18 | void VkTextureManager::release(TextureHandle handle) {
+      |      ^~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& currentSound() const { return currentSound_; }
+      |           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/sound_pipeline.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:6:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:9:23: error: ‘FrameInfo’ does not name a type
+    9 |     void update(const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp:30:5: error: ‘currentFrame_’ was not declared in this scope
+   30 |     currentFrame_ = frame;
+      |     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.cpp:33:43: error: ‘class SoundPipeline’ has no member named ‘currentSound’
+   33 |     runtime_.update(frame, soundPipeline_.currentSound());
+      |                                           ^~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/ui_overlay.h:13:5: error: ‘FrameInfo’ does not name a type
+   13 |     FrameInfo frame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp: In member function ‘void MilkdropRuntime::update(const int&, const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:22:5: error: ‘currentFrame_’ was not declared in this scope
+   22 |     currentFrame_ = frame;
+      |     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:14:23: error: ‘SoundInfo’ does not name a type
+   14 |     void update(const SoundInfo& sound, const FrameInfo& frame);
+      |                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:14:47: error: ‘FrameInfo’ does not name a type
+   14 |     void update(const SoundInfo& sound, const FrameInfo& frame);
+      |                                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.cpp:18:32: error: ‘TextureHandle’ was not declared in this scope; did you mean ‘VkTextureManager’?
+   18 | void VkTextureManager::release(TextureHandle handle) {
+      |                                ^~~~~~~~~~~~~
+      |                                VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:23:5: error: ‘SoundInfo’ does not name a type
+   23 |     SoundInfo currentSound_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/plugin_host.h:24:5: error: ‘FrameInfo’ does not name a type
+   24 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.h:4:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:11:11: error: ‘SoundInfo’ does not name a type
+   11 |     const SoundInfo& soundInfo() const { return soundInfo_; }
+      |           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/platform/sdl_audio_capture.h:14:5: error: ‘SoundInfo’ does not name a type
+   14 |     SoundInfo soundInfo_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:23:5: error: ‘currentSound_’ was not declared in this scope
+   23 |     currentSound_ = sound;
+      |     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:25:46: error: request for member ‘timeSeconds’ in ‘frame’, which is of non-class type ‘const int’
+   25 |     const int mode = (static_cast<int>(frame.timeSeconds) / 4) % 3;
+      |                                              ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp: In member function ‘void MilkdropRuntime::renderRawWaveform(IRenderer&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:48:17: error: ‘WaveVertex’ was not declared in this scope
+   48 |     std::vector<WaveVertex> wave;
+      |                 ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:48:27: error: template argument 1 is invalid
+   48 |     std::vector<WaveVertex> wave;
+      |                           ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:48:27: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:49:10: error: request for member ‘reserve’ in ‘wave’, which is of non-class type ‘int’
+   49 |     wave.reserve(512);
+      |          ^~~~~~~
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:289: CMakeFiles/milkdropvk.dir/src/milkdrop/ui_overlay.cpp.o] Error 1
+make[2]: *** Waiting for unfinished jobs....
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:219: CMakeFiles/milkdropvk.dir/src/renderer/vulkan/vk_text.cpp.o] Error 1
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:345: CMakeFiles/milkdropvk.dir/src/legacy/texmgr.cpp.o] Error 1
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:121: CMakeFiles/milkdropvk.dir/src/platform/sdl_audio_capture.cpp.o] Error 1
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:56:56: error: ‘kWaveformSamples’ was not declared in this scope
+   56 |         const float srcIndexF = t * static_cast<float>(kWaveformSamples - 1);
+      |                                                        ^~~~~~~~~~~~~~~~
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:275: CMakeFiles/milkdropvk.dir/src/milkdrop/sound_pipeline.cpp.o] Error 1
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:62:29: error: ‘currentSound_’ was not declared in this scope
+   62 |         const float left0 = currentSound_.waveform[0][i0];
+      |                             ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:71:19: error: expected ‘;’ before ‘v’
+   71 |         WaveVertex v{};
+      |                   ^~
+      |                   ;
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:9:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:13:5: error: ‘TextureHandle’ does not name a type; did you mean ‘VkTextureManager’?
+   13 |     TextureHandle createPlaceholderTexture();
+      |     ^~~~~~~~~~~~~
+      |     VkTextureManager
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:9,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.h:6:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:13:5: error: ‘TextureHandle’ does not name a type; did you mean ‘VkTextureManager’?
+   13 |     TextureHandle createPlaceholderTexture();
+      |     ^~~~~~~~~~~~~
+      |     VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:14:18: error: ‘TextureHandle’ has not been declared; did you mean ‘VkTextureManager’?
+   14 |     void release(TextureHandle handle);
+      |                  ^~~~~~~~~~~~~
+      |                  VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:72:9: error: ‘v’ was not declared in this scope
+   72 |         v.x = t * 2.0f - 1.0f;
+      |         ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:81:14: error: request for member ‘push_back’ in ‘wave’, which is of non-class type ‘int’
+   81 |         wave.push_back(v);
+      |              ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:14:18: error: ‘TextureHandle’ has not been declared; did you mean ‘VkTextureManager’?
+   14 |     void release(TextureHandle handle);
+      |                  ^~~~~~~~~~~~~
+      |                  VkTextureManager
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:233: CMakeFiles/milkdropvk.dir/src/milkdrop/plugin_host.cpp.o] Error 1
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:22:27: error: ‘FrameInfo’ does not name a type
+   22 |     void beginFrame(const FrameInfo& frame) override;
+      |                           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp: In member function ‘void MilkdropRuntime::renderSmoothedWaveform(IRenderer&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:88:17: error: ‘WaveVertex’ was not declared in this scope
+   88 |     std::vector<WaveVertex> wave;
+      |                 ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:88:27: error: template argument 1 is invalid
+   88 |     std::vector<WaveVertex> wave;
+      |                           ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:88:27: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:89:10: error: request for member ‘reserve’ in ‘wave’, which is of non-class type ‘int’
+   89 |     wave.reserve(512);
+      |          ^~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:22:27: error: ‘FrameInfo’ does not name a type
+   22 |     void beginFrame(const FrameInfo& frame) override;
+      |                           ^~~~~~~~~
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:191: CMakeFiles/milkdropvk.dir/src/renderer/vulkan/vk_texture.cpp.o] Error 1
+In file included from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:9,
+                 from /home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.h:6:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:13:5: error: ‘TextureHandle’ does not name a type; did you mean ‘VkTextureManager’?
+   13 |     TextureHandle createPlaceholderTexture();
+      |     ^~~~~~~~~~~~~
+      |     VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:96:56: error: ‘kWaveformSamples’ was not declared in this scope
+   96 |         const float srcIndexF = t * static_cast<float>(kWaveformSamples - 1);
+      |                                                        ^~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:38: error: ‘WaveVertex’ was not declared in this scope
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                                      ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:48: error: template argument 1 is invalid
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                                                ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:48: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:31: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                               ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_texture.h:14:18: error: ‘TextureHandle’ has not been declared; did you mean ‘VkTextureManager’?
+   14 |     void release(TextureHandle handle);
+      |                  ^~~~~~~~~~~~~
+      |                  VkTextureManager
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:38: error: ‘WaveVertex’ was not declared in this scope
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                                      ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:48: error: template argument 1 is invalid
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                                                ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:48: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:31: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                               ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:22:27: error: ‘FrameInfo’ does not name a type
+   22 |     void beginFrame(const FrameInfo& frame) override;
+      |                           ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:103:37: error: ‘currentSound_’ was not declared in this scope
+  103 |             const float s = 0.5f * (currentSound_.waveform[0][idx] + currentSound_.waveform[1][idx]);
+      |                                     ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:110:19: error: expected ‘;’ before ‘v’
+  110 |         WaveVertex v{};
+      |                   ^~
+      |                   ;
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:39: error: ‘ShapeVertex’ was not declared in this scope
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                       ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:50: error: template argument 1 is invalid
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                                  ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:50: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:32: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:39: error: ‘ShapeVertex’ was not declared in this scope
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                       ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:50: error: template argument 1 is invalid
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                                  ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:50: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:32: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:79:31: error: ‘FrameInfo’ does not name a type
+   79 |     bool updateUniforms(const FrameInfo& frame);
+      |                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:111:9: error: ‘v’ was not declared in this scope
+  111 |         v.x = t * 2.0f - 1.0f;
+      |         ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:120:14: error: request for member ‘push_back’ in ‘wave’, which is of non-class type ‘int’
+  120 |         wave.push_back(v);
+      |              ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:79:31: error: ‘FrameInfo’ does not name a type
+   79 |     bool updateUniforms(const FrameInfo& frame);
+      |                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:83:33: error: ‘FrameInfo’ does not name a type
+   83 |     bool updateWaveBuffer(const FrameInfo& frame);
+      |                                 ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:83:33: error: ‘FrameInfo’ does not name a type
+   83 |     bool updateWaveBuffer(const FrameInfo& frame);
+      |                                 ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:129:5: error: ‘FrameInfo’ does not name a type
+  129 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:38: error: ‘WaveVertex’ was not declared in this scope
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                                      ^~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:48: error: template argument 1 is invalid
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                                                ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:48: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:25:31: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   25 |     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+      |                               ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:129:5: error: ‘FrameInfo’ does not name a type
+  129 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp: In member function ‘void MilkdropRuntime::renderSpectrumBars(IRenderer&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:127:17: error: ‘ShapeVertex’ was not declared in this scope
+  127 |     std::vector<ShapeVertex> shapes;
+      |                 ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:127:28: error: template argument 1 is invalid
+  127 |     std::vector<ShapeVertex> shapes;
+      |                            ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:127:28: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:128:12: error: request for member ‘reserve’ in ‘shapes’, which is of non-class type ‘int’
+  128 |     shapes.reserve(kSpectrumBins * 6);
+      |            ^~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:17: error: ‘WaveVertex’ was not declared in this scope; did you mean ‘GpuWaveVertex’?
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |                 ^~~~~~~~~~
+      |                 GpuWaveVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:27: error: template argument 1 is invalid
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |                           ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:27: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:10: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |          ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:39: error: ‘ShapeVertex’ was not declared in this scope
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                       ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:50: error: template argument 1 is invalid
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                                  ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:50: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:26:32: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+   26 |     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+      |                                ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:17: error: ‘WaveVertex’ was not declared in this scope; did you mean ‘GpuWaveVertex’?
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |                 ^~~~~~~~~~
+      |                 GpuWaveVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:27: error: template argument 1 is invalid
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |                           ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:27: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:10: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |          ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:128:20: error: ‘kSpectrumBins’ was not declared in this scope
+  128 |     shapes.reserve(kSpectrumBins * 6);
+      |                    ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:79:31: error: ‘FrameInfo’ does not name a type
+   79 |     bool updateUniforms(const FrameInfo& frame);
+      |                               ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:83:33: error: ‘FrameInfo’ does not name a type
+   83 |     bool updateWaveBuffer(const FrameInfo& frame);
+      |                                 ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:129:5: error: ‘FrameInfo’ does not name a type
+  129 |     FrameInfo currentFrame_{};
+      |     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:17: error: ‘ShapeVertex’ was not declared in this scope; did you mean ‘GpuShapeVertex’?
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |                 ^~~~~~~~~~~
+      |                 GpuShapeVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:28: error: template argument 1 is invalid
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |                            ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:28: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:10: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |          ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:17: error: ‘ShapeVertex’ was not declared in this scope; did you mean ‘GpuShapeVertex’?
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |                 ^~~~~~~~~~~
+      |                 GpuShapeVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:28: error: template argument 1 is invalid
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |                            ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:28: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:10: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |          ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:136:28: error: ‘currentSound_’ was not declared in this scope
+  136 |         const float left = currentSound_.spectrum[0][i];
+      |                            ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp: In lambda function:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:142:13: error: ‘ShapeVertex’ is not captured
+  142 |             ShapeVertex v{};
+      |             ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:141:22: note: the lambda has no capture-default
+  141 |         auto make = [](float x, float y, float r, float g, float b, float a) {
+      |                      ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:127:17: note: ‘<typeprefixerror>ShapeVertex’ declared here
+  127 |     std::vector<ShapeVertex> shapes;
+      |                 ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:17: error: ‘WaveVertex’ was not declared in this scope; did you mean ‘GpuWaveVertex’?
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |                 ^~~~~~~~~~
+      |                 GpuWaveVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:27: error: template argument 1 is invalid
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |                           ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:27: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:152:10: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+  152 |     std::vector<WaveVertex> pendingWaves_;
+      |          ^~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:143:13: error: ‘v’ was not declared in this scope
+  143 |             v.x = x; v.y = y; v.r = r; v.g = g; v.b = b; v.a = a;
+      |             ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp: In member function ‘void MilkdropRuntime::renderSpectrumBars(IRenderer&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:151:20: error: expected ‘;’ before ‘bl’
+  151 |         ShapeVertex bl = make(x - halfWidth, baseY, r, g, b, 0.85f);
+      |                    ^~~
+      |                    ;
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:152:20: error: expected ‘;’ before ‘br’
+  152 |         ShapeVertex br = make(x + halfWidth, baseY, r, g, b, 0.85f);
+      |                    ^~~
+      |                    ;
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:153:20: error: expected ‘;’ before ‘tl’
+  153 |         ShapeVertex tl = make(x - halfWidth, topY,  r, g, b, 0.20f);
+      |                    ^~~
+      |                    ;
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:154:20: error: expected ‘;’ before ‘tr’
+  154 |         ShapeVertex tr = make(x + halfWidth, topY,  r, g, b, 0.20f);
+      |                    ^~~
+      |                    ;
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:156:16: error: request for member ‘push_back’ in ‘shapes’, which is of non-class type ‘int’
+  156 |         shapes.push_back(bl);
+      |                ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.cpp: In member function ‘void App::run()’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.cpp:45:9: error: ‘FrameInfo’ was not declared in this scope
+   45 |         FrameInfo frame;
+      |         ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:156:26: error: ‘bl’ was not declared in this scope; did you mean ‘b’?
+  156 |         shapes.push_back(bl);
+      |                          ^~
+      |                          b
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:157:16: error: request for member ‘push_back’ in ‘shapes’, which is of non-class type ‘int’
+  157 |         shapes.push_back(br);
+      |                ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:17: error: ‘ShapeVertex’ was not declared in this scope; did you mean ‘GpuShapeVertex’?
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |                 ^~~~~~~~~~~
+      |                 GpuShapeVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:28: error: template argument 1 is invalid
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |                            ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:28: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.h:153:10: error: ‘<expression error>’ in namespace ‘std’ does not name a type
+  153 |     std::vector<ShapeVertex> pendingShapes_;
+      |          ^~~~~~~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:157:26: error: ‘br’ was not declared in this scope; did you mean ‘b’?
+  157 |         shapes.push_back(br);
+      |                          ^~
+      |                          b
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:158:16: error: request for member ‘push_back’ in ‘shapes’, which is of non-class type ‘int’
+  158 |         shapes.push_back(tl);
+      |                ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.cpp:46:9: error: ‘frame’ was not declared in this scope
+   46 |         frame.frameIndex = platform_.frameCounter();
+      |         ^~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/app/app.cpp:57:36: error: ‘class SdlAudioCapture’ has no member named ‘soundInfo’
+   57 |         host_.update(audioCapture_.soundInfo(), frame);
+      |                                    ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:158:26: error: ‘tl’ was not declared in this scope; did you mean ‘tm’?
+  158 |         shapes.push_back(tl);
+      |                          ^~
+      |                          tm
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:160:16: error: request for member ‘push_back’ in ‘shapes’, which is of non-class type ‘int’
+  160 |         shapes.push_back(tl);
+      |                ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:161:16: error: request for member ‘push_back’ in ‘shapes’, which is of non-class type ‘int’
+  161 |         shapes.push_back(br);
+      |                ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:162:16: error: request for member ‘push_back’ in ‘shapes’, which is of non-class type ‘int’
+  162 |         shapes.push_back(tr);
+      |                ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:162:26: error: ‘tr’ was not declared in this scope; did you mean ‘tm’?
+  162 |         shapes.push_back(tr);
+      |                          ^~
+      |                          tm
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:135:21: warning: unused variable ‘x’ [-Wunused-variable]
+  135 |         const float x = -1.0f + 2.0f * (static_cast<float>(i) / static_cast<float>(kSpectrumBins - 1));
+      |                     ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:139:21: warning: unused variable ‘topY’ [-Wunused-variable]
+  139 |         const float topY = std::clamp(baseY + mag * maxHeight, -1.0f, 1.0f);
+      |                     ^~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:147:21: warning: unused variable ‘r’ [-Wunused-variable]
+  147 |         const float r = 0.25f + 0.75f * mag;
+      |                     ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:148:21: warning: unused variable ‘g’ [-Wunused-variable]
+  148 |         const float g = 0.7f + 0.3f * mag;
+      |                     ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:149:21: warning: unused variable ‘b’ [-Wunused-variable]
+  149 |         const float b = 1.0f;
+      |                     ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/milkdrop/runtime.cpp:132:21: warning: unused variable ‘halfWidth’ [-Wunused-variable]
+  132 |     constexpr float halfWidth = 0.01f;
+      |                     ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘bool VkRenderer::updateShapeBuffer()’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:199:66: error: ‘pendingShapes_’ was not declared in this scope
+  199 |                 static_cast<std::uint32_t>(std::min<std::size_t>(pendingShapes_.size(), maxCount));
+      |                                                                  ^~~~~~~~~~~~~~
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:93: CMakeFiles/milkdropvk.dir/src/app/app.cpp.o] Error 1
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘virtual void VkRenderer::shutdown()’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:241:9: error: ‘currentFrame_’ was not declared in this scope; did you mean ‘currentFrameSlot_’?
+  241 |         currentFrame_ = {};
+      |         ^~~~~~~~~~~~~
+      |         currentFrameSlot_
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:247: CMakeFiles/milkdropvk.dir/src/milkdrop/runtime.cpp.o] Error 1
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: At global scope:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:260:35: error: ‘FrameInfo’ does not name a type
+  260 | void VkRenderer::beginFrame(const FrameInfo& frame) {
+      |                                   ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘virtual void VkRenderer::beginFrame(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:261:9: error: ‘currentFrame_’ was not declared in this scope; did you mean ‘currentFrameSlot_’?
+  261 |         currentFrame_ = frame;
+      |         ^~~~~~~~~~~~~
+      |         currentFrameSlot_
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:262:24: error: request for member ‘width’ in ‘frame’, which is of non-class type ‘const int’
+  262 |         width_ = frame.width;
+      |                        ^~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:263:25: error: request for member ‘height’ in ‘frame’, which is of non-class type ‘const int’
+  263 |         height_ = frame.height;
+      |                         ^~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: At global scope:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:287:46: error: ‘WaveVertex’ was not declared in this scope; did you mean ‘GpuWaveVertex’?
+  287 | void VkRenderer::drawWaves(const std::vector<WaveVertex>& vertices) {
+      |                                              ^~~~~~~~~~
+      |                                              GpuWaveVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:287:56: error: template argument 1 is invalid
+  287 | void VkRenderer::drawWaves(const std::vector<WaveVertex>& vertices) {
+      |                                                        ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:287:56: error: template argument 2 is invalid
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:79: CMakeFiles/milkdropvk.dir/src/app/main.cpp.o] Error 1
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘virtual void VkRenderer::drawWaves(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:288:9: error: ‘pendingWaves_’ was not declared in this scope
+  288 |         pendingWaves_ = vertices;
+      |         ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: At global scope:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:291:47: error: ‘ShapeVertex’ was not declared in this scope; did you mean ‘GpuShapeVertex’?
+  291 | void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
+      |                                               ^~~~~~~~~~~
+      |                                               GpuShapeVertex
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:291:58: error: template argument 1 is invalid
+  291 | void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
+      |                                                          ^
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:291:58: error: template argument 2 is invalid
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘virtual void VkRenderer::drawShapes(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:292:9: error: ‘pendingShapes_’ was not declared in this scope
+  292 |         pendingShapes_ = vertices;
+      |         ^~~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: At global scope:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:566:39: error: ‘FrameInfo’ does not name a type
+  566 | bool VkRenderer::updateUniforms(const FrameInfo& frame) {
+      |                                       ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘bool VkRenderer::updateUniforms(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:573:45: error: request for member ‘timeSeconds’ in ‘frame’, which is of non-class type ‘const int’
+  573 |         ubo.time = static_cast<float>(frame.timeSeconds);
+      |                                             ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:574:54: error: request for member ‘width’ in ‘frame’, which is of non-class type ‘const int’
+  574 |         ubo.resolution[0] = static_cast<float>(frame.width);
+      |                                                      ^~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:575:54: error: request for member ‘height’ in ‘frame’, which is of non-class type ‘const int’
+  575 |         ubo.resolution[1] = static_cast<float>(frame.height);
+      |                                                      ^~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: At global scope:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:631:41: error: ‘FrameInfo’ does not name a type
+  631 | bool VkRenderer::updateWaveBuffer(const FrameInfo& frame) {
+      |                                         ^~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘bool VkRenderer::updateWaveBuffer(const int&)’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:639:14: error: ‘pendingWaves_’ was not declared in this scope
+  639 |         if (!pendingWaves_.empty()) {
+      |              ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:661:50: error: request for member ‘timeSeconds’ in ‘frame’, which is of non-class type ‘const int’
+  661 |         const float t = static_cast<float>(frame.timeSeconds);
+      |                                                  ^~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp: In member function ‘void VkRenderer::resetPendingDraws()’:
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:1370:9: error: ‘pendingWaves_’ was not declared in this scope
+ 1370 |         pendingWaves_.clear();
+      |         ^~~~~~~~~~~~~
+/home/chris/Downloads/milkdrop/milkdropvk-starter/src/renderer/vulkan/vk_renderer.cpp:1371:9: error: ‘pendingShapes_’ was not declared in this scope
+ 1371 |         pendingShapes_.clear();
+      |         ^~~~~~~~~~~~~~
+make[2]: *** [CMakeFiles/milkdropvk.dir/build.make:163: CMakeFiles/milkdropvk.dir/src/renderer/vulkan/vk_renderer.cpp.o] Error 1
+make[1]: *** [CMakeFiles/Makefile2:90: CMakeFiles/milkdropvk.dir/all] Error 2
+make: *** [Makefile:91: all] Error 2

@@ -1,0 +1,76 @@
+#pragma once
+
+#include <cstdint>
+
+constexpr int kWaveformSamples = 576;
+constexpr int kSpectrumBins = 512;
+
+// Backend-neutral, per-frame MilkDrop-like feedback parameters.
+// No Vulkan headers or GPU handles are exposed to the preset engine.
+struct PresetFeedback {
+    float zoom = 1.004f;
+    float rot = 0.002f;
+    float decay = 0.975f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float cx = 0.5f;
+    float cy = 0.5f;
+    float sx = 1.0f;
+    float sy = 1.0f;
+    float warp = 0.0f;
+    float waveR = 0.9f;
+    float waveG = 0.95f;
+    float waveB = 1.0f;
+    float waveA = 1.0f;
+};
+
+// CPU-generated per-pixel deviation from the preset's uniform warp. The
+// Vulkan mesh shader interpolates offset UVs and adds them to the standard
+// feedback transform. This preserves the manual Q/E and A/D controls.
+struct WarpMeshVertex {
+    float x = 0.0f; // clip-space destination x
+    float y = 0.0f; // clip-space destination y
+    float du = 0.0f; // source UV deviation
+    float dv = 0.0f;
+};
+
+struct TextureHandle {
+    std::uint32_t id = 0;
+};
+
+struct WaveVertex {
+    float x = 0.0f;
+    float y = 0.0f;
+    float r = 1.0f;
+    float g = 1.0f;
+    float b = 1.0f;
+    float a = 1.0f;
+};
+
+struct ShapeVertex {
+    float x = 0.0f;
+    float y = 0.0f;
+    float r = 1.0f;
+    float g = 1.0f;
+    float b = 1.0f;
+    float a = 1.0f;
+};
+
+struct SoundInfo {
+    float imm[2][3]{};
+    float avg[2][3]{};
+    float med_avg[2][3]{};
+    float long_avg[2][3]{};
+    float infinite_avg[2][3]{};
+    float waveform[2][kWaveformSamples]{};
+    float spectrum[2][kSpectrumBins]{};
+};
+
+struct FrameInfo {
+    std::uint64_t frameIndex = 0;
+    double timeSeconds = 0.0;
+    double deltaSeconds = 0.0;
+    float fps = 60.0f;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};

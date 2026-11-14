@@ -1,0 +1,227 @@
+#pragma once
+
+#include "renderer/renderer.h"
+#include "renderer/vulkan/vk_context.h"
+#include "renderer/vulkan/vk_framegraph.h"
+#include "renderer/vulkan/vk_pipeline_cache.h"
+#include "renderer/vulkan/vk_swapchain.h"
+#include "renderer/vulkan/vk_text.h"
+#include "renderer/vulkan/vk_texture.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+class VkRenderer final : public IRenderer {
+public:
+    bool initialize(SDL_Window* window, std::uint32_t width, std::uint32_t height) override;
+    void shutdown() override;
+    bool resize(std::uint32_t width, std::uint32_t height) override;
+    bool needsResize(std::uint32_t width, std::uint32_t height) const override;
+
+    void beginFrame(const FrameInfo& frame) override;
+    void endFrame() override;
+
+    void drawWaves(const std::vector<WaveVertex>& vertices) override;
+    void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+    void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) override;
+    void drawText(const TextDraw& draw) override;
+    void setAudioLevels(float bass, float mids, float treble) override;
+    void setPresetFeedback(const PresetFeedback& params) override;
+
+    // Demo controls: Q/E zoom, A/D rotation, Z/X persistence.
+    void adjustFeedback(float zoomDelta, float rotationDelta, float decayDelta);
+    void setWarpGridDimensions(unsigned cols, unsigned rows);
+    void toggleWarpGridOverlay();
+    void cycleFeedbackAddressMode();
+
+private:
+    static constexpr std::uint32_t kMaxFramesInFlight = 2;
+    static constexpr std::uint32_t kFallbackWaveVertexCount = 512;
+    static constexpr std::uint32_t kMaxShapeVertices = 8192;
+    static constexpr std::uint32_t kMaxWarpMeshVertices = 128 * 96 * 6;
+
+    // Matches the std140 block shared by feedback.frag and composite.frag.
+    struct alignas(16) GlobalUniforms {
+        float time = 0.0f;
+        float pad0 = 0.0f;
+        float resolution[2] = {0.0f, 0.0f};
+        float audio[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        float feedback[4] = {1.004f, 0.002f, 0.975f, 0.0f};
+        float motion[4] = {0.0f, 0.0f, 0.5f, 0.5f}; // dx,dy,cx,cy
+        float style[4] = {1.0f, 1.0f, 0.0f, 0.0f}; // sx,sy,warp,-
+        float meshDebug[4] = {64.0f, 48.0f, 0.0f, 0.0f}; // cols,rows,grid,address
+    };
+    static_assert(sizeof(GlobalUniforms) == 96);
+    static_assert(offsetof(GlobalUniforms, resolution) == 8);
+    static_assert(offsetof(GlobalUniforms, audio) == 16);
+    static_assert(offsetof(GlobalUniforms, feedback) == 32);
+    static_assert(offsetof(GlobalUniforms, motion) == 48);
+    static_assert(offsetof(GlobalUniforms, style) == 64);
+    static_assert(offsetof(GlobalUniforms, meshDebug) == 80);
+
+    struct GpuWaveVertex {
+        float pos[2];
+        float color[4];
+    };
+
+    struct GpuShapeVertex {
+        float pos[2];
+        float color[4];
+    };
+
+    struct FrameResources {
+        VkCommandPool commandPool = VK_NULL_HANDLE;
+        VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+        VkSemaphore imageAvailable = VK_NULL_HANDLE;
+        VkSemaphore renderFinished = VK_NULL_HANDLE;
+        VkFence inFlight = VK_NULL_HANDLE;
+
+        VkBuffer uniformBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory uniformBufferMemory = VK_NULL_HANDLE;
+        void* uniformMapped = nullptr;
+
+        VkDescriptorSet warpDescriptorSet = VK_NULL_HANDLE;
+        VkDescriptorSet compositeDescriptorSet = VK_NULL_HANDLE;
+
+        VkBuffer waveBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory waveBufferMemory = VK_NULL_HANDLE;
+        void* waveMapped = nullptr;
+        std::uint32_t waveVertexCount = 0;
+
+        VkBuffer shapeBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory shapeBufferMemory = VK_NULL_HANDLE;
+        void* shapeMapped = nullptr;
+        std::uint32_t shapeVertexCount = 0;
+
+        VkBuffer warpMeshBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory warpMeshMemory = VK_NULL_HANDLE;
+        void* warpMeshMapped = nullptr;
+        std::uint32_t warpMeshVertexCount = 0;
+    };
+
+    bool createFrameResources();
+    void destroyFrameResources();
+
+    bool createUniformResources();
+    void destroyUniformResources();
+    bool updateUniforms(const FrameInfo& frame);
+
+    bool createWaveResources();
+    void destroyWaveResources();
+    bool updateWaveBuffer(const FrameInfo& frame);
+
+    bool createWarpMeshResources();
+    void destroyWarpMeshResources();
+    bool updateWarpMeshBuffer();
+
+    bool createShapeResources();
+    void destroyShapeResources();
+    bool updateShapeBuffer();
+
+    bool recreateSwapchain(std::uint32_t width, std::uint32_t height);
+
+    bool createRenderPass();
+    void destroyRenderPass();
+    bool createFeedbackRenderPass();
+    void destroyFeedbackRenderPass();
+    bool createFeedbackTargets();
+    void destroyFeedbackTargets();
+    bool initializeFeedbackImages();
+    void updateFeedbackDescriptorSets(FrameResources& frame, std::uint32_t readIndex,
+                                      std::uint32_t writeIndex);
+
+    bool createFramebuffers();
+    void destroyFramebuffers();
+
+    bool createDescriptorSetLayout();
+    void destroyDescriptorSetLayout();
+
+    bool createDescriptorPool();
+    void destroyDescriptorPool();
+
+    bool allocateDescriptorSets();
+
+    bool createGraphicsPipeline();
+    bool createCompositePipeline();
+    void destroyCompositePipeline();
+    bool createFullscreenPipeline(const char* fragmentName, VkRenderPass renderPass,
+                                  VkPipeline& outPipeline, bool mesh = false);
+    bool createWavePipeline();
+    bool createShapePipeline();
+    void destroyGraphicsPipeline();
+    void destroyWavePipeline();
+    void destroyShapePipeline();
+
+    bool createShaderModuleFromFile(const char* path, VkShaderModule& module);
+    bool createBuffer(VkDeviceSize size,
+                      VkBufferUsageFlags usage,
+                      VkMemoryPropertyFlags properties,
+                      VkBuffer& buffer,
+                      VkDeviceMemory& memory);
+    std::uint32_t findMemoryType(std::uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
+
+    bool acquireImage();
+    bool recordAndSubmitDraw();
+    bool presentImage();
+
+    void resetPendingDraws();
+
+    SDL_Window* window_ = nullptr;
+    std::uint32_t width_ = 0;
+    std::uint32_t height_ = 0;
+    FrameInfo currentFrame_{};
+
+    VkContext context_;
+    VkSwapchain swapchain_;
+    VkPipelineCacheWrapper pipelineCache_;
+    VkTextureManager textureManager_;
+    VkFramegraph framegraph_;
+    VkTextRenderer textRenderer_;
+
+    struct FeedbackTarget {
+        VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+        VkFramebuffer framebuffer = VK_NULL_HANDLE;
+    };
+
+    VkRenderPass renderPass_ = VK_NULL_HANDLE;
+    VkRenderPass feedbackRenderPass_ = VK_NULL_HANDLE;
+    std::array<FeedbackTarget, 2> feedbackTargets_{};
+    VkSampler feedbackSampler_ = VK_NULL_HANDLE;
+    VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;
+    VkFormat feedbackFormat_ = VK_FORMAT_R8G8B8A8_UNORM;
+    std::uint32_t feedbackReadIndex_ = 0;
+    VkDescriptorSetLayout descriptorSetLayout_ = VK_NULL_HANDLE;
+    VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
+    VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
+    VkPipeline graphicsPipeline_ = VK_NULL_HANDLE; // original fullscreen warp
+    VkPipeline meshWarpPipeline_ = VK_NULL_HANDLE; // EEL per-pixel mesh warp
+    VkPipeline compositePipeline_ = VK_NULL_HANDLE; // present current frame
+    VkPipeline wavePipeline_ = VK_NULL_HANDLE;
+    VkPipeline shapePipeline_ = VK_NULL_HANDLE;
+    std::vector<VkFramebuffer> framebuffers_;
+
+    std::array<FrameResources, kMaxFramesInFlight> frames_{};
+    std::uint32_t currentFrameSlot_ = 0;
+    std::uint32_t acquiredImageIndex_ = 0;
+    bool frameActive_ = false;
+    float audioBass_ = 0.0f;
+    float audioMids_ = 0.0f;
+    float audioTreble_ = 0.0f;
+    float feedbackZoom_ = 1.004f;
+    float feedbackRotation_ = 0.002f;
+    float feedbackDecay_ = 0.975f;
+    PresetFeedback presetFeedback_{};
+    bool presetFeedbackActive_ = false;
+    unsigned warpGridCols_ = 64;
+    unsigned warpGridRows_ = 48;
+    bool warpGridOverlay_ = false;
+    unsigned feedbackAddressMode_ = 0; // 0 border, 1 clamp edge, 2 repeat
+
+    std::vector<WaveVertex> pendingWaves_;
+    std::vector<ShapeVertex> pendingShapes_;
+    std::vector<WarpMeshVertex> pendingWarpMesh_;
+};

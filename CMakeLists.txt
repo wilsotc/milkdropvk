@@ -1,0 +1,146 @@
+cmake_minimum_required(VERSION 3.24)
+project(MilkDropVK LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(MILKDROPVK_ENABLE_ASAN "Enable AddressSanitizer" OFF)
+option(MILKDROPVK_BUILD_SHADERS "Compile shaders during build" ON)
+
+find_package(Vulkan REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SDL2 REQUIRED sdl2)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+find_package(Threads REQUIRED)
+
+set(MILKDROPVK_SOURCES
+	src/app/main.cpp
+	src/app/app.cpp
+	src/platform/sdl_platform.cpp
+	src/platform/pipewire_audio_capture.cpp
+	src/renderer/vulkan/vk_context.cpp
+	src/renderer/vulkan/vk_swapchain.cpp
+	src/renderer/vulkan/vk_renderer.cpp
+	src/renderer/vulkan/vk_pipeline_cache.cpp
+	src/renderer/vulkan/vk_texture.cpp
+	src/renderer/vulkan/vk_framegraph.cpp
+	src/renderer/vulkan/vk_text.cpp
+	src/milkdrop/plugin_host.cpp
+	src/milkdrop/runtime.cpp
+	src/milkdrop/preset_player.cpp
+    src/milkdrop/preset_expression.cpp
+    src/milkdrop/preset_script.cpp
+    src/milkdrop/preset_warp_mesh.cpp
+	src/milkdrop/sound_pipeline.cpp
+    src/milkdrop/audio_analysis.cpp
+	src/milkdrop/ui_overlay.cpp
+	src/legacy/fft.cpp
+	src/legacy/state.cpp
+	src/legacy/support.cpp
+	src/legacy/texmgr.cpp
+	src/legacy/textmgr.cpp
+	src/legacy/menu.cpp
+)
+
+add_executable(milkdropvk ${MILKDROPVK_SOURCES})
+
+target_include_directories(milkdropvk PRIVATE
+	${SDL2_INCLUDE_DIRS}
+	src
+	src/legacy
+	third_party/volk
+	third_party/vma
+	third_party/stb
+)
+
+target_link_libraries(milkdropvk PRIVATE
+	Vulkan::Vulkan
+    ${SDL2_LIBRARIES}
+    PkgConfig::PIPEWIRE
+    Threads::Threads
+    dl
+)
+
+target_compile_definitions(milkdropvk PRIVATE
+	SDL_MAIN_HANDLED
+    MILKDROPVK_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/shaders"
+)
+
+target_compile_options(milkdropvk PRIVATE
+	-Wall -Wextra -Wpedantic
+)
+
+if(MILKDROPVK_ENABLE_ASAN)
+	target_compile_options(milkdropvk PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+	target_link_options(milkdropvk PRIVATE -fsanitize=address)
+endif()
+
+if(MILKDROPVK_BUILD_SHADERS)
+	set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
+	set(SHADER_OUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+	file(MAKE_DIRECTORY ${SHADER_OUT_DIR})
+
+	set(SHADERS
+		${SHADER_DIR}/fullscreen.vert
+		${SHADER_DIR}/fullscreen.frag
+		${SHADER_DIR}/wave.vert
+		${SHADER_DIR}/wave.frag
+		${SHADER_DIR}/shape.vert
+		${SHADER_DIR}/shape.frag
+        ${SHADER_DIR}/feedback.frag
+        ${SHADER_DIR}/mesh_warp.vert
+        ${SHADER_DIR}/mesh_feedback.frag
+        ${SHADER_DIR}/composite.frag
+	)
+
+	set(SPIRV_OUTPUTS)
+	foreach(SHADER ${SHADERS})
+		get_filename_component(SHADER_NAME ${SHADER} NAME)
+		set(SPIRV ${SHADER_OUT_DIR}/${SHADER_NAME}.spv)
+
+		add_custom_command(
+			OUTPUT ${SPIRV}
+			COMMAND ${Vulkan_GLSLC_EXECUTABLE} -o ${SPIRV} ${SHADER}
+			DEPENDS ${SHADER}
+			COMMENT "Compiling shader ${SHADER_NAME}"
+			VERBATIM
+		)
+
+		list(APPEND SPIRV_OUTPUTS ${SPIRV})
+	endforeach()
+
+	add_custom_target(milkdropvk_shaders ALL DEPENDS ${SPIRV_OUTPUTS})
+	add_dependencies(milkdropvk milkdropvk_shaders)
+endif()
+
+# Standalone DSP tests need no running audio daemon or graphics device.
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(audio_analysis_test
+        tests/audio_analysis_test.cpp
+        src/milkdrop/audio_analysis.cpp
+    )
+    target_include_directories(audio_analysis_test PRIVATE src)
+    target_compile_options(audio_analysis_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME audio_analysis COMMAND audio_analysis_test)
+    add_executable(preset_script_test
+        tests/preset_script_test.cpp
+        src/milkdrop/preset_script.cpp
+    src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp
+    )
+    target_include_directories(preset_script_test PRIVATE src)
+    target_compile_options(preset_script_test PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(preset_script_test PRIVATE
+        PRESET_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/presets/starter-feedback.milk")
+    add_test(NAME preset_script COMMAND preset_script_test)
+    add_executable(preset_warp_mesh_test
+        tests/preset_warp_mesh_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_expression.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+    )
+    target_include_directories(preset_warp_mesh_test PRIVATE src)
+    target_compile_options(preset_warp_mesh_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME preset_warp_mesh COMMAND preset_warp_mesh_test)
+endif()

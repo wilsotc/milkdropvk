@@ -1,0 +1,29 @@
+#pragma once
+
+#include "milkdrop/plugin_host.h"
+#include "platform/sdl_platform.h"
+#include "platform/pipewire_audio_capture.h"
+#include "renderer/vulkan/vk_renderer.h"
+#include <string>
+#include <utility>
+
+class App {
+public:
+    void setInitialPreset(std::string path) { initialPreset_ = std::move(path); }
+    void setMeshResolution(unsigned cols, unsigned rows) {
+        meshCols_ = cols; meshRows_ = rows;
+    }
+    bool initialize();
+    void run();
+    void shutdown();
+
+private:
+    SdlPlatform platform_;
+    VkRenderer renderer_;
+    PluginHost host_;
+    PipeWireAudioCapture audioCapture_;
+    bool running_ = true;
+    std::string initialPreset_;
+    unsigned meshCols_ = 64;
+    unsigned meshRows_ = 48;
+};
