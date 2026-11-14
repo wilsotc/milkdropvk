@@ -35,6 +35,8 @@ public:
     void setWarpGridDimensions(unsigned cols, unsigned rows);
     void toggleWarpGridOverlay();
     void cycleFeedbackAddressMode();
+    void cycleUvDiagnosticMode();  // N: display each UV stage on swapchain only
+    void toggleUvCpuDiagnostics(); // H: report final effective GPU uniform transform
 
 private:
     static constexpr std::uint32_t kMaxFramesInFlight = 2;
@@ -52,14 +54,16 @@ private:
         float motion[4] = {0.0f, 0.0f, 0.5f, 0.5f}; // dx,dy,cx,cy
         float style[4] = {1.0f, 1.0f, 0.0f, 0.0f}; // sx,sy,warp,-
         float meshDebug[4] = {64.0f, 48.0f, 0.0f, 0.0f}; // cols,rows,grid,address
+        float uvDiagnostic[4] = {}; // stage mode, reserved
     };
-    static_assert(sizeof(GlobalUniforms) == 96);
+    static_assert(sizeof(GlobalUniforms) == 112);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);
     static_assert(offsetof(GlobalUniforms, motion) == 48);
     static_assert(offsetof(GlobalUniforms, style) == 64);
     static_assert(offsetof(GlobalUniforms, meshDebug) == 80);
+    static_assert(offsetof(GlobalUniforms, uvDiagnostic) == 96);
 
     struct GpuWaveVertex {
         float pos[2];
@@ -107,6 +111,7 @@ private:
     bool createUniformResources();
     void destroyUniformResources();
     bool updateUniforms(const FrameInfo& frame);
+    void reportEffectiveUvMapping(const GlobalUniforms& uniform) const;
 
     bool createWaveResources();
     void destroyWaveResources();
@@ -200,6 +205,8 @@ private:
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE; // original fullscreen warp
     VkPipeline meshWarpPipeline_ = VK_NULL_HANDLE; // EEL per-pixel mesh warp
     VkPipeline compositePipeline_ = VK_NULL_HANDLE; // present current frame
+    VkPipeline uvDiagnosticPipeline_ = VK_NULL_HANDLE;
+    VkPipeline meshUvDiagnosticPipeline_ = VK_NULL_HANDLE;
     VkPipeline wavePipeline_ = VK_NULL_HANDLE;
     VkPipeline shapePipeline_ = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> framebuffers_;
@@ -220,6 +227,8 @@ private:
     unsigned warpGridRows_ = 48;
     bool warpGridOverlay_ = false;
     unsigned feedbackAddressMode_ = 0; // 0 border, 1 clamp edge, 2 repeat
+    unsigned uvDiagnosticMode_ = 0; // 0 off, 1 base, 2 global, 3 final, 4 delta, 5 outside
+    bool uvCpuDiagnostics_ = false;
 
     std::vector<WaveVertex> pendingWaves_;
     std::vector<ShapeVertex> pendingShapes_;

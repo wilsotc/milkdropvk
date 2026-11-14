@@ -1,4 +1,5 @@
 #include "renderer/vulkan/vk_renderer.h"
+#include "renderer/warp_uv_math.h"
 
 #include <iostream>
 #include <algorithm>
@@ -393,6 +394,22 @@ void VkRenderer::cycleFeedbackAddressMode() {
     std::cerr << "[vk] UV address: " << names[feedbackAddressMode_] << '\n';
 }
 
+void VkRenderer::cycleUvDiagnosticMode() {
+    static constexpr const char* modes[] = {
+        "off (normal feedback)", "base UV", "global UV", "final UV",
+        "mesh delta", "final out-of-range overlay"
+    };
+    uvDiagnosticMode_ = (uvDiagnosticMode_ + 1) % 6;
+    std::cerr << "[warp-uv] view: " << modes[uvDiagnosticMode_] << '\n';
+}
+
+void VkRenderer::toggleUvCpuDiagnostics() {
+    uvCpuDiagnostics_ = !uvCpuDiagnostics_;
+    std::cerr << "[warp-uv] effective-uniform CPU diagnostics "
+              << (uvCpuDiagnostics_ ? "enabled" : "disabled") << '\n';
+}
+
+
 void VkRenderer::adjustFeedback(float zoomDelta, float rotationDelta, float decayDelta) {
     feedbackZoom_ = std::clamp(feedbackZoom_ + zoomDelta, 0.985f, 1.035f);
     feedbackRotation_ = std::clamp(feedbackRotation_ + rotationDelta, -0.05f, 0.05f);
@@ -702,9 +719,78 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     ubo.meshDebug[1] = static_cast<float>(warpGridRows_);
     ubo.meshDebug[2] = warpGridOverlay_ && !pendingWarpMesh_.empty() ? 1.0f : 0.0f;
     ubo.meshDebug[3] = static_cast<float>(feedbackAddressMode_);
+    ubo.uvDiagnostic[0] = static_cast<float>(uvDiagnosticMode_);
+    if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
+        reportEffectiveUvMapping(ubo);
+    }
 
 	std::memcpy(fr.uniformMapped, &ubo, sizeof(ubo));
 	return true;
+}
+
+void VkRenderer::reportEffectiveUvMapping(const GlobalUniforms& ubo) const {
+    // Evaluate the actual uniform warp sent to the shader, NOT the unadjusted
+    // preset-only baseline used by PresetScript::buildWarpMesh().
+    const unsigned cols = std::clamp(warpGridCols_, 2u, 128u);
+    const unsigned rows = std::clamp(warpGridRows_, 2u, 96u);
+    const auto width = std::size_t(cols) + 1;
+    const auto height = std::size_t(rows) + 1;
+    const bool meshActive = pendingWarpMesh_.size() == std::size_t(cols) * rows * 6;
+    std::vector<WarpUvPoint> offsets(width * height);
+    if (meshActive) {
+        for (unsigned j = 0; j < rows; ++j) {
+            for (unsigned i = 0; i < cols; ++i) {
+                const auto* v = &pendingWarpMesh_[(std::size_t(j)*cols + i)*6];
+                offsets[std::size_t(j)*width+i] = {v[0].du, v[0].dv};
+                offsets[std::size_t(j)*width+i+1] = {v[1].du, v[1].dv};
+                offsets[std::size_t(j+1)*width+i] = {v[2].du, v[2].dv};
+                offsets[std::size_t(j+1)*width+i+1] = {v[5].du, v[5].dv};
+            }
+        }
+    }
+    WarpUvParameters params{};
+    params.time = ubo.time;
+    params.zoom = ubo.feedback[0];
+    params.rotation = ubo.feedback[1];
+    params.dx = ubo.motion[0]; params.dy = ubo.motion[1];
+    params.cx = ubo.motion[2]; params.cy = ubo.motion[3];
+    params.sx = ubo.style[0]; params.sy = ubo.style[1];
+    params.warp = ubo.style[2];
+    params.audioBass = ubo.audio[0]; params.audioMid = ubo.audio[1];
+    std::vector<WarpUvPoint> finalCoords(width * height);
+    std::size_t outsideGlobal = 0, outsideFinal = 0;
+    double maximumDelta = 0.0;
+    for (unsigned j = 0; j <= rows; ++j) {
+        for (unsigned i = 0; i <= cols; ++i) {
+            const auto idx = std::size_t(j)*width+i;
+            const auto stages = warpUvStages({double(i)/cols, double(j)/rows}, offsets[idx], params);
+            if (warpUvOutside(stages.global)) ++outsideGlobal;
+            if (warpUvOutside(stages.finalUv)) ++outsideFinal;
+            maximumDelta = std::max(maximumDelta, std::hypot(offsets[idx].u, offsets[idx].v));
+            finalCoords[idx] = stages.finalUv;
+        }
+    }
+    std::size_t reversed = 0, degenerate = 0;
+    const auto inspect = [&](WarpUvPoint a, WarpUvPoint b, WarpUvPoint c) {
+        const double area = warpUvTriangleArea(a,b,c);
+        if (!std::isfinite(area) || std::fabs(area) <= 1e-9) ++degenerate;
+        else if (area < 0.0) ++reversed;
+    };
+    for (unsigned j = 0; j < rows; ++j) {
+        for (unsigned i = 0; i < cols; ++i) {
+            const auto a = finalCoords[std::size_t(j)*width+i];
+            const auto b = finalCoords[std::size_t(j)*width+i+1];
+            const auto c = finalCoords[std::size_t(j+1)*width+i];
+            const auto d = finalCoords[std::size_t(j+1)*width+i+1];
+            inspect(a,b,c);
+            inspect(c,b,d);
+        }
+    }
+    std::cerr << "[warp-uv] nodes=" << width*height << " mesh=" << (meshActive ? "on" : "off")
+              << " globalOutside=" << outsideGlobal
+              << " finalOutside=" << outsideFinal
+              << " reversed=" << reversed << " degenerate=" << degenerate
+              << " maxDelta=" << maximumDelta << '\n';
 }
 
 bool VkRenderer::createWaveResources() {
@@ -1234,10 +1320,19 @@ bool VkRenderer::createGraphicsPipeline() {
 }
 
 bool VkRenderer::createCompositePipeline() {
-    return createFullscreenPipeline("composite.frag.spv", renderPass_, compositePipeline_);
+    if (!createFullscreenPipeline("composite.frag.spv", renderPass_, compositePipeline_)) return false;
+    if (!createFullscreenPipeline("uv_stage.frag.spv", renderPass_, uvDiagnosticPipeline_)) return false;
+    return createFullscreenPipeline("mesh_uv_stage.frag.spv", renderPass_,
+                                    meshUvDiagnosticPipeline_, true);
 }
 
 void VkRenderer::destroyCompositePipeline() {
+    if (meshUvDiagnosticPipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE)
+        vkDestroyPipeline(context_.device(), meshUvDiagnosticPipeline_, nullptr);
+    meshUvDiagnosticPipeline_ = VK_NULL_HANDLE;
+    if (uvDiagnosticPipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE)
+        vkDestroyPipeline(context_.device(), uvDiagnosticPipeline_, nullptr);
+    uvDiagnosticPipeline_ = VK_NULL_HANDLE;
     if (compositePipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE)
         vkDestroyPipeline(context_.device(), compositePipeline_, nullptr);
     compositePipeline_ = VK_NULL_HANDLE;
@@ -1667,10 +1762,23 @@ bool VkRenderer::recordAndSubmitDraw() {
     vkCmdBeginRenderPass(cmd, &compositeBegin, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, compositePipeline_);
+    // Presentation-only diagnostics: feed the same UV/mesh data to a
+    // swapchain-compatible pipeline. No diagnostic color enters feedback.
+    const bool diagnostic = uvDiagnosticMode_ != 0;
+    const bool drawDiagnosticMesh = diagnostic && meshActive;
+    VkPipeline presentPipeline = diagnostic
+        ? (drawDiagnosticMesh ? meshUvDiagnosticPipeline_ : uvDiagnosticPipeline_)
+        : compositePipeline_;
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, presentPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.compositeDescriptorSet, 0, nullptr);
-    vkCmdDraw(cmd, 3, 1, 0, 0);
+    if (drawDiagnosticMesh) {
+        const VkDeviceSize offset = 0;
+        vkCmdBindVertexBuffers(cmd, 0, 1, &frame.warpMeshBuffer, &offset);
+        vkCmdDraw(cmd, frame.warpMeshVertexCount, 1, 0, 0);
+    } else {
+        vkCmdDraw(cmd, 3, 1, 0, 0);
+    }
     vkCmdEndRenderPass(cmd);
 
     if (vkEndCommandBuffer(cmd) != VK_SUCCESS) return false;

@@ -7,6 +7,7 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 motion;
     vec4 style;
     vec4 meshDebug; // cols, rows, wireframe, address mode
+    vec4 uvDiagnostic;
 } ubo;
 layout(set = 0, binding = 1) uniform sampler2D currentFrame;
 layout(location = 0) in vec2 vUV;

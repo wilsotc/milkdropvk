@@ -107,6 +107,7 @@ void SdlPlatform::pumpEvents(bool& running) {
                     case SDLK_b: pendingWarpActions_ |= WarpCycleAddress; break;
                     case SDLK_l: pendingWarpActions_ |= WarpCycleLimit; break;
                     case SDLK_h: pendingWarpActions_ |= WarpToggleStats; break;
+                    case SDLK_n: pendingWarpActions_ |= WarpCycleUvStage; break;
 
                     case SDLK_3:
                     case SDLK_KP_3:

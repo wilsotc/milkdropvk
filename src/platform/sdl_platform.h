@@ -28,6 +28,7 @@ enum WarpDebugAction : unsigned {
     WarpCycleAddress = 1u << 2,   // B
     WarpCycleLimit = 1u << 3,     // L
     WarpToggleStats = 1u << 4,    // H
+    WarpCycleUvStage = 1u << 5,   // N
 };
 
 class SdlPlatform {

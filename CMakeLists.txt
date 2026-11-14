@@ -90,6 +90,8 @@ if(MILKDROPVK_BUILD_SHADERS)
         ${SHADER_DIR}/feedback.frag
         ${SHADER_DIR}/mesh_warp.vert
         ${SHADER_DIR}/mesh_feedback.frag
+        ${SHADER_DIR}/uv_stage.frag
+        ${SHADER_DIR}/mesh_uv_stage.frag
         ${SHADER_DIR}/composite.frag
 	)
 
@@ -100,8 +102,8 @@ if(MILKDROPVK_BUILD_SHADERS)
 
 		add_custom_command(
 			OUTPUT ${SPIRV}
-			COMMAND ${Vulkan_GLSLC_EXECUTABLE} -o ${SPIRV} ${SHADER}
-			DEPENDS ${SHADER}
+			COMMAND ${Vulkan_GLSLC_EXECUTABLE} -I${SHADER_DIR} -o ${SPIRV} ${SHADER}
+			DEPENDS ${SHADER} ${SHADER_DIR}/warp_uv_common.glsl ${SHADER_DIR}/uv_stage_common.glsl
 			COMMENT "Compiling shader ${SHADER_NAME}"
 			VERBATIM
 		)
@@ -143,4 +145,9 @@ if(BUILD_TESTING)
     target_include_directories(preset_warp_mesh_test PRIVATE src)
     target_compile_options(preset_warp_mesh_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME preset_warp_mesh COMMAND preset_warp_mesh_test)
+    add_executable(warp_uv_math_test tests/warp_uv_math_test.cpp)
+    target_include_directories(warp_uv_math_test PRIVATE src)
+    target_compile_options(warp_uv_math_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME warp_uv_math COMMAND warp_uv_math_test)
+
 endif()

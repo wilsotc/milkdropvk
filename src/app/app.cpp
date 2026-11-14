@@ -89,7 +89,11 @@ void App::run() {
         if (actions & WarpToggleGrid) renderer_.toggleWarpGridOverlay();
         if (actions & WarpCycleAddress) renderer_.cycleFeedbackAddressMode();
         if (actions & WarpCycleLimit) host_.cycleWarpMeshLimit();
-        if (actions & WarpToggleStats) host_.toggleWarpMeshDiagnostics();
+        if (actions & WarpToggleStats) {
+            host_.toggleWarpMeshDiagnostics();
+            renderer_.toggleUvCpuDiagnostics();
+        }
+        if (actions & WarpCycleUvStage) renderer_.cycleUvDiagnosticMode();
 
 		const std::uint32_t width = platform_.drawableWidth();
 		const std::uint32_t height = platform_.drawableHeight();
