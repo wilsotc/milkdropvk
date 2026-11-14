@@ -3,6 +3,7 @@
 #include <chrono>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 bool MilkdropRuntime::initialize(IRenderer& renderer) {
@@ -52,20 +53,52 @@ void MilkdropRuntime::render(IRenderer& renderer) {
     if (preset_.loaded()) {
         renderer.setPresetFeedback(preset_.feedback());
         if (meshEnabled_ && preset_.hasPerPixel()) {
-            WarpMeshDiagnostics stats;
-            const auto begin = std::chrono::steady_clock::now();
-            auto mesh = preset_.buildWarpMesh(currentFrame_, currentSound_, meshCols_, meshRows_,
-                                              meshDiagnostics_ ? &stats : nullptr, meshOffsetLimit_);
-            const auto end = std::chrono::steady_clock::now();
-            if (meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0) {
-                const double ms = std::chrono::duration<double, std::milli>(end - begin).count();
-                std::cerr << "[mesh] cpu=" << ms << "ms nodes=" << stats.evaluatedNodes
-                          << " outside=" << stats.outsideUvNodes
-                          << " reversed=" << stats.reversedTriangles
-                          << " degenerate=" << stats.degenerateTriangles
-                          << " maxOffset=" << stats.maximumOffset << '\n';
+            // GPU vertex shader is the normal fast path: no per-node CPU
+            // variable maps or triangle vertex uploads each frame.
+            bool gpuSubmitted = false;
+            // Force a CPU reference run for A/B comparisons and debugging.
+            const bool forceCpu = std::getenv("MILKDROPVK_FORCE_CPU_MESH") != nullptr;
+            if (!forceCpu && preset_.hasGpuWarp()) {
+                const auto gpu = preset_.gpuWarpProgram(currentSound_, meshCols_,
+                                                        meshRows_, meshOffsetLimit_);
+                if (renderer.drawGpuWarpMesh(gpu)) {
+                    gpuSubmitted = true;
+                    // Expensive CPU reference check only when explicitly enabled,
+                    // and only every 120 frames. Never needed for rendering.
+                    if (meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0) {
+                        WarpMeshDiagnostics stats;
+                        const auto begin = std::chrono::steady_clock::now();
+                        (void)preset_.buildWarpMesh(currentFrame_, currentSound_,
+                            meshCols_, meshRows_, &stats, meshOffsetLimit_);
+                        const auto ms = std::chrono::duration<double, std::milli>(
+                            std::chrono::steady_clock::now() - begin).count();
+                        std::cerr << "[mesh] GPU active; CPU reference=" << ms
+                                  << "ms nodes=" << stats.evaluatedNodes
+                                  << " outside=" << stats.outsideUvNodes
+                                  << " reversed=" << stats.reversedTriangles << '\n';
+                    }
+                    // CPU reference path is skipped for this frame.
+                }
             }
-            renderer.drawWarpMesh(mesh);
+            if (!gpuSubmitted) {
+                WarpMeshDiagnostics stats;
+                const auto begin = std::chrono::steady_clock::now();
+                auto mesh = preset_.buildWarpMesh(currentFrame_, currentSound_,
+                    meshCols_, meshRows_, meshDiagnostics_ ? &stats : nullptr,
+                    meshOffsetLimit_);
+                const auto end = std::chrono::steady_clock::now();
+                if (meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0) {
+                    const double ms = std::chrono::duration<double, std::milli>(
+                        end - begin).count();
+                    std::cerr << "[mesh] CPU fallback=" << ms
+                              << "ms nodes=" << stats.evaluatedNodes
+                              << " outside=" << stats.outsideUvNodes
+                              << " reversed=" << stats.reversedTriangles
+                              << " degenerate=" << stats.degenerateTriangles
+                              << " maxOffset=" << stats.maximumOffset << '\n';
+                }
+                renderer.drawWarpMesh(mesh);
+            }
         }
     }
     switch (debugMode_) {

@@ -30,6 +30,7 @@ set(MILKDROPVK_SOURCES
 	src/milkdrop/preset_player.cpp
     src/milkdrop/preset_expression.cpp
     src/milkdrop/preset_script.cpp
+    src/milkdrop/preset_gpu_warp.cpp
     src/milkdrop/preset_warp_mesh.cpp
 	src/milkdrop/sound_pipeline.cpp
     src/milkdrop/audio_analysis.cpp
@@ -64,6 +65,8 @@ target_link_libraries(milkdropvk PRIVATE
 target_compile_definitions(milkdropvk PRIVATE
 	SDL_MAIN_HANDLED
     MILKDROPVK_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/shaders"
+    MILKDROPVK_SHADER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+    MILKDROPVK_GLSLC="${Vulkan_GLSLC_EXECUTABLE}"
 )
 
 target_compile_options(milkdropvk PRIVATE
@@ -128,7 +131,8 @@ if(BUILD_TESTING)
     add_executable(preset_script_test
         tests/preset_script_test.cpp
         src/milkdrop/preset_script.cpp
-    src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
         src/milkdrop/preset_expression.cpp
     )
     target_include_directories(preset_script_test PRIVATE src)
@@ -139,12 +143,33 @@ if(BUILD_TESTING)
     add_executable(preset_warp_mesh_test
         tests/preset_warp_mesh_test.cpp
         src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
         src/milkdrop/preset_expression.cpp
         src/milkdrop/preset_warp_mesh.cpp
     )
     target_include_directories(preset_warp_mesh_test PRIVATE src)
     target_compile_options(preset_warp_mesh_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME preset_warp_mesh COMMAND preset_warp_mesh_test)
+    add_executable(gpu_warp_source_test
+        tests/gpu_warp_source_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(gpu_warp_source_test PRIVATE src)
+    target_compile_options(gpu_warp_source_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME gpu_warp_source COMMAND gpu_warp_source_test)
+
+    # Optional CPU-side benchmark; its timing is not an automated pass/fail test.
+    add_executable(warp_frame_benchmark
+        tests/warp_frame_benchmark.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(warp_frame_benchmark PRIVATE src)
+    target_compile_options(warp_frame_benchmark PRIVATE -O2 -Wall -Wextra -Wpedantic)
+
     add_executable(warp_uv_math_test tests/warp_uv_math_test.cpp)
     target_include_directories(warp_uv_math_test PRIVATE src)
     target_compile_options(warp_uv_math_test PRIVATE -Wall -Wextra -Wpedantic)

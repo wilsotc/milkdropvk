@@ -7,6 +7,9 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <filesystem>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <iterator>
 #include <string>
 
@@ -101,7 +104,7 @@ bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32
 		return false;
 	}
 
-    if (!createWarpMeshResources()) {
+    if (!createWarpMeshResources() || !createGpuMeshResources()) {
         shutdown();
         return false;
     }
@@ -189,7 +192,7 @@ void VkRenderer::destroyWarpMeshResources() {
 bool VkRenderer::updateWarpMeshBuffer() {
     auto& frame = frames_[currentFrameSlot_];
     frame.warpMeshVertexCount = 0;
-    if (pendingWarpMesh_.empty()) return true;
+    if (gpuMeshActive_ || pendingWarpMesh_.empty()) return true;
     if (!frame.warpMeshMapped) return false;
     const auto count = std::min<std::size_t>(pendingWarpMesh_.size(), kMaxWarpMeshVertices);
     // Vertex format is tightly packed vec2 position + vec2 UV delta.
@@ -291,6 +294,7 @@ void VkRenderer::shutdown() {
 	destroyRenderPass();
 	destroyDescriptorPool();
 	destroyDescriptorSetLayout();
+	destroyGpuMeshResources();
 	destroyWarpMeshResources();
 	destroyShapeResources();
 	destroyWaveResources();
@@ -340,6 +344,7 @@ void VkRenderer::endFrame() {
 		updateWaveBuffer(currentFrame_);
 		updateShapeBuffer();
         updateWarpMeshBuffer();
+        updateGpuMeshUniforms();
 
 		if (recordAndSubmitDraw()) {
 			presentImage();
@@ -360,7 +365,41 @@ void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
 }
 
 void VkRenderer::drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) {
+    gpuMeshActive_ = false;
     pendingWarpMesh_ = vertices;
+}
+
+bool VkRenderer::drawGpuWarpMesh(const GpuWarpProgram& program) {
+    if (program.vertexSource.empty() || program.columns < 2 || program.rows < 2 ||
+        program.columns > 128 || program.rows > 96) return false;
+    if (failedGpuMeshSource_ == program.vertexSource) return false;
+    if (gpuMeshSource_ != program.vertexSource ||
+        gpuMeshWarpPipeline_ == VK_NULL_HANDLE || gpuMeshUvPipeline_ == VK_NULL_HANDLE) {
+        std::string spirv;
+        if (!compilePresetGpuShader(program.vertexSource, spirv)) {
+            failedGpuMeshSource_ = program.vertexSource;
+            return false;
+        }
+        // The GPU still may be using the previous preset pipelines. This
+        // synchronization occurs only when a preset changes, never per frame.
+        vkDeviceWaitIdle(context_.device());
+        destroyGpuMeshPipelines();
+        if (!createGpuMeshPipelines(spirv)) {
+            destroyGpuMeshPipelines();
+            failedGpuMeshSource_ = program.vertexSource;
+            std::cerr << "[mesh] GPU pipeline unavailable; falling back to CPU EEL\n";
+            return false;
+        }
+        gpuMeshSource_ = program.vertexSource;
+        gpuMeshSpirvPath_ = spirv;
+        failedGpuMeshSource_.clear();
+        std::cerr << "[mesh] GPU vertex EEL active (shader compiled once)\n";
+    }
+    gpuFrameProgram_ = program;
+    warpGridCols_ = program.columns;
+    warpGridRows_ = program.rows;
+    gpuMeshActive_ = true;
+    return true;
 }
 
 void VkRenderer::drawText(const TextDraw& draw) {
@@ -717,7 +756,7 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     }
     ubo.meshDebug[0] = static_cast<float>(warpGridCols_);
     ubo.meshDebug[1] = static_cast<float>(warpGridRows_);
-    ubo.meshDebug[2] = warpGridOverlay_ && !pendingWarpMesh_.empty() ? 1.0f : 0.0f;
+    ubo.meshDebug[2] = warpGridOverlay_ && (gpuMeshActive_ || !pendingWarpMesh_.empty()) ? 1.0f : 0.0f;
     ubo.meshDebug[3] = static_cast<float>(feedbackAddressMode_);
     ubo.uvDiagnostic[0] = static_cast<float>(uvDiagnosticMode_);
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
@@ -729,6 +768,12 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
 }
 
 void VkRenderer::reportEffectiveUvMapping(const GlobalUniforms& ubo) const {
+    if (gpuMeshActive_) {
+        std::cerr << "[warp-uv] GPU per-pixel mesh active; exact final mapping "
+                  << "is evaluated on the GPU. Use N=5 for out-of-range UVs "
+                  << "or enable CPU reference sampling with H.\n";
+        return;
+    }
     // Evaluate the actual uniform warp sent to the shader, NOT the unadjusted
     // preset-only baseline used by PresetScript::buildWarpMesh().
     const unsigned cols = std::clamp(warpGridCols_, 2u, 128u);
@@ -894,6 +939,11 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     if (!createFramebuffers() || !createFeedbackTargets()) return false;
     if (!createGraphicsPipeline() || !createWavePipeline() ||
         !createShapePipeline() || !createCompositePipeline()) return false;
+    if (!gpuMeshSpirvPath_.empty() &&
+        !createGpuMeshPipelines(gpuMeshSpirvPath_)) {
+        std::cerr << "[mesh] GPU pipelines could not be recreated after resize\n";
+        gpuMeshSource_.clear();
+    }
     feedbackReadIndex_ = 0;
     return true;
 }
@@ -1222,7 +1272,7 @@ void VkRenderer::destroyFramebuffers() {
 }
 
 bool VkRenderer::createDescriptorSetLayout() {
-    std::array<VkDescriptorSetLayoutBinding, 2> bindings{};
+    std::array<VkDescriptorSetLayoutBinding, 3> bindings{};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[0].descriptorCount = 1;
@@ -1231,6 +1281,10 @@ bool VkRenderer::createDescriptorSetLayout() {
     bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     bindings[1].descriptorCount = 1;
     bindings[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    bindings[2].binding = 2;
+    bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    bindings[2].descriptorCount = 1;
+    bindings[2].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     info.bindingCount = static_cast<std::uint32_t>(bindings.size());
     info.pBindings = bindings.data();
@@ -1246,7 +1300,7 @@ void VkRenderer::destroyDescriptorSetLayout() {
 
 bool VkRenderer::createDescriptorPool() {
     std::array<VkDescriptorPoolSize, 2> sizes{};
-    sizes[0] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxFramesInFlight * 2};
+    sizes[0] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxFramesInFlight * 4};
     sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 2};
     VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     info.maxSets = kMaxFramesInFlight * 2;
@@ -1286,7 +1340,19 @@ bool VkRenderer::allocateDescriptorSets() {
             writes[j].descriptorCount = 1;
             writes[j].pBufferInfo = &buffer;
         }
+        VkDescriptorBufferInfo gpuBuffer{frame.gpuMeshUniformBuffer, 0,
+            sizeof(float) * 4 * (GpuWarpProgram::kMaxInputs + 1)};
+        std::array<VkWriteDescriptorSet, 2> gpuWrites{};
+        for (std::size_t j = 0; j < 2; ++j) {
+            gpuWrites[j].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            gpuWrites[j].dstSet = sets[2 * i + j];
+            gpuWrites[j].dstBinding = 2;
+            gpuWrites[j].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            gpuWrites[j].descriptorCount = 1;
+            gpuWrites[j].pBufferInfo = &gpuBuffer;
+        }
         vkUpdateDescriptorSets(context_.device(), 2, writes.data(), 0, nullptr);
+        vkUpdateDescriptorSets(context_.device(), 2, gpuWrites.data(), 0, nullptr);
     }
     return true;
 }
@@ -1327,6 +1393,7 @@ bool VkRenderer::createCompositePipeline() {
 }
 
 void VkRenderer::destroyCompositePipeline() {
+    destroyGpuMeshPipelines();
     if (meshUvDiagnosticPipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE)
         vkDestroyPipeline(context_.device(), meshUvDiagnosticPipeline_, nullptr);
     meshUvDiagnosticPipeline_ = VK_NULL_HANDLE;
@@ -1339,11 +1406,13 @@ void VkRenderer::destroyCompositePipeline() {
 }
 
 bool VkRenderer::createFullscreenPipeline(const char* fragmentName, VkRenderPass renderPass,
-                                         VkPipeline& outPipeline, bool mesh) {
+                                         VkPipeline& outPipeline, bool mesh,
+                                  const char* customVertexPath, bool procedural) {
     const std::string shaderDir = MILKDROPVK_SHADER_DIR;
     VkShaderModule vertModule = VK_NULL_HANDLE;
     VkShaderModule fragModule = VK_NULL_HANDLE;
-    const std::string vertPath = shaderDir + (mesh ? "/mesh_warp.vert.spv" : "/fullscreen.vert.spv");
+    const std::string vertPath = customVertexPath ? customVertexPath :
+        shaderDir + (mesh ? "/mesh_warp.vert.spv" : "/fullscreen.vert.spv");
     const std::string fragPath = shaderDir + "/" + fragmentName;
     const bool loadedVert = createShaderModuleFromFile(vertPath.c_str(), vertModule);
     const bool loadedFrag = loadedVert && createShaderModuleFromFile(fragPath.c_str(), fragModule);
@@ -1366,7 +1435,7 @@ bool VkRenderer::createFullscreenPipeline(const char* fragmentName, VkRenderPass
     VkVertexInputBindingDescription meshBinding{};
     std::array<VkVertexInputAttributeDescription, 2> meshAttributes{};
     VkPipelineVertexInputStateCreateInfo vertexInput{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    if (mesh) {
+    if (mesh && !procedural) {
         meshBinding.binding = 0;
         meshBinding.stride = sizeof(WarpMeshVertex);
         meshBinding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
@@ -1554,6 +1623,7 @@ bool VkRenderer::createWavePipeline() {
 }
 
 void VkRenderer::destroyGraphicsPipeline() {
+    destroyGpuMeshPipelines();
     if (meshWarpPipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE)
         vkDestroyPipeline(context_.device(), meshWarpPipeline_, nullptr);
     meshWarpPipeline_ = VK_NULL_HANDLE;
@@ -1704,12 +1774,16 @@ bool VkRenderer::recordAndSubmitDraw() {
     vkCmdBeginRenderPass(cmd, &feedbackBegin, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    const bool meshActive = frame.warpMeshVertexCount >= 3;
+    const bool gpuMesh = gpuMeshActive_ && gpuMeshWarpPipeline_ != VK_NULL_HANDLE;
+    const bool meshActive = gpuMesh || frame.warpMeshVertexCount >= 3;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                      meshActive ? meshWarpPipeline_ : graphicsPipeline_);
+                      gpuMesh ? gpuMeshWarpPipeline_ :
+                      (meshActive ? meshWarpPipeline_ : graphicsPipeline_));
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.warpDescriptorSet, 0, nullptr);
-    if (meshActive) {
+    if (gpuMesh) {
+        vkCmdDraw(cmd, gpuFrameProgram_.columns * gpuFrameProgram_.rows * 6, 1, 0, 0);
+    } else if (meshActive) {
         const VkDeviceSize offset = 0;
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.warpMeshBuffer, &offset);
         vkCmdDraw(cmd, frame.warpMeshVertexCount, 1, 0, 0);
@@ -1767,12 +1841,14 @@ bool VkRenderer::recordAndSubmitDraw() {
     const bool diagnostic = uvDiagnosticMode_ != 0;
     const bool drawDiagnosticMesh = diagnostic && meshActive;
     VkPipeline presentPipeline = diagnostic
-        ? (drawDiagnosticMesh ? meshUvDiagnosticPipeline_ : uvDiagnosticPipeline_)
+        ? (drawDiagnosticMesh ? (gpuMesh ? gpuMeshUvPipeline_ : meshUvDiagnosticPipeline_) : uvDiagnosticPipeline_)
         : compositePipeline_;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, presentPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.compositeDescriptorSet, 0, nullptr);
-    if (drawDiagnosticMesh) {
+    if (drawDiagnosticMesh && gpuMesh) {
+        vkCmdDraw(cmd, gpuFrameProgram_.columns * gpuFrameProgram_.rows * 6, 1, 0, 0);
+    } else if (drawDiagnosticMesh) {
         const VkDeviceSize offset = 0;
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.warpMeshBuffer, &offset);
         vkCmdDraw(cmd, frame.warpMeshVertexCount, 1, 0, 0);
@@ -1822,4 +1898,114 @@ void VkRenderer::resetPendingDraws() {
 	pendingWaves_.clear();
 	pendingShapes_.clear();
 	pendingWarpMesh_.clear();
+    gpuMeshActive_ = false;
+}
+
+namespace {
+// std140 array of vec4: exactly 16 bytes per scalar slot.
+struct alignas(16) GpuMeshValues {
+    std::array<std::array<float, 4>, GpuWarpProgram::kMaxInputs> values{};
+    std::array<float, 4> controls{};
+};
+static_assert(sizeof(GpuMeshValues) == 16 * (GpuWarpProgram::kMaxInputs + 1));
+}
+
+bool VkRenderer::createGpuMeshResources() {
+    for (auto& frame : frames_) {
+        if (!createBuffer(sizeof(GpuMeshValues), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                          frame.gpuMeshUniformBuffer, frame.gpuMeshUniformMemory)) return false;
+        if (vkMapMemory(context_.device(), frame.gpuMeshUniformMemory, 0,
+                        sizeof(GpuMeshValues), 0,
+                        &frame.gpuMeshUniformMapped) != VK_SUCCESS) return false;
+    }
+    return true;
+}
+
+void VkRenderer::destroyGpuMeshResources() {
+    if (context_.device() == VK_NULL_HANDLE) return;
+    for (auto& frame : frames_) {
+        if (frame.gpuMeshUniformMapped) {
+            vkUnmapMemory(context_.device(), frame.gpuMeshUniformMemory);
+            frame.gpuMeshUniformMapped = nullptr;
+        }
+        if (frame.gpuMeshUniformBuffer != VK_NULL_HANDLE) {
+            vkDestroyBuffer(context_.device(), frame.gpuMeshUniformBuffer, nullptr);
+            frame.gpuMeshUniformBuffer = VK_NULL_HANDLE;
+        }
+        if (frame.gpuMeshUniformMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(context_.device(), frame.gpuMeshUniformMemory, nullptr);
+            frame.gpuMeshUniformMemory = VK_NULL_HANDLE;
+        }
+    }
+}
+
+bool VkRenderer::updateGpuMeshUniforms() {
+    if (!gpuMeshActive_) return true;
+    auto& frame = frames_[currentFrameSlot_];
+    if (!frame.gpuMeshUniformMapped) return false;
+    GpuMeshValues data{};
+    for (std::size_t i = 0; i < gpuFrameProgram_.inputs.size(); ++i)
+        data.values[i][0] = gpuFrameProgram_.inputs[i];
+    data.controls = {gpuFrameProgram_.maxOffset, gpuFrameProgram_.audioBass,
+                     gpuFrameProgram_.audioMid, 0.0f};
+    std::memcpy(frame.gpuMeshUniformMapped, &data, sizeof(data));
+    return true;
+}
+
+bool VkRenderer::compilePresetGpuShader(const std::string& source,
+                                         std::string& spirvPath) {
+    if (source.empty() || source.size() > 250000) return false;
+    const auto shaderDirectory = std::filesystem::path(MILKDROPVK_SHADER_DIR);
+    const auto glslPath = shaderDirectory / "runtime_preset_mesh.vert";
+    const auto outputPath = shaderDirectory / "runtime_preset_mesh.vert.spv";
+    {
+        std::ofstream file(glslPath, std::ios::binary | std::ios::trunc);
+        if (!file || !(file << source)) return false;
+    }
+    const std::string includes = std::string("-I") + MILKDROPVK_SHADER_SOURCE_DIR;
+    const std::string output = outputPath.string();
+    const std::string input = glslPath.string();
+    // No shell invocation: paths are supplied as separate argv elements.
+    // Compile only on preset change; never in the real-time frame loop.
+    pid_t child = fork();
+    if (child < 0) return false;
+    if (child == 0) {
+        execl(MILKDROPVK_GLSLC, MILKDROPVK_GLSLC,
+              includes.c_str(), "-fshader-stage=vert", "--target-env=vulkan1.1",
+              "-O", "-o", output.c_str(), input.c_str(),
+              static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(child, &status, 0) != child ||
+        !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        std::cerr << "[mesh] glslc failed; CPU fallback enabled\n";
+        return false;
+    }
+    spirvPath = output;
+    return true;
+}
+
+bool VkRenderer::createGpuMeshPipelines(const std::string& vertexSpirvPath) {
+    if (!createFullscreenPipeline("mesh_feedback.frag.spv", feedbackRenderPass_,
+                                  gpuMeshWarpPipeline_, true,
+                                  vertexSpirvPath.c_str(), true)) return false;
+    if (!createFullscreenPipeline("mesh_uv_stage.frag.spv", renderPass_,
+                                  gpuMeshUvPipeline_, true,
+                                  vertexSpirvPath.c_str(), true)) {
+        destroyGpuMeshPipelines();
+        return false;
+    }
+    return true;
+}
+
+void VkRenderer::destroyGpuMeshPipelines() {
+    if (context_.device() == VK_NULL_HANDLE) return;
+    if (gpuMeshWarpPipeline_ != VK_NULL_HANDLE)
+        vkDestroyPipeline(context_.device(), gpuMeshWarpPipeline_, nullptr);
+    if (gpuMeshUvPipeline_ != VK_NULL_HANDLE)
+        vkDestroyPipeline(context_.device(), gpuMeshUvPipeline_, nullptr);
+    gpuMeshWarpPipeline_ = VK_NULL_HANDLE;
+    gpuMeshUvPipeline_ = VK_NULL_HANDLE;
 }

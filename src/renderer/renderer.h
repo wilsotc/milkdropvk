@@ -33,6 +33,9 @@ public:
     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
     virtual void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) = 0;
+    // Returns false when GPU compilation/resource setup fails; callers can
+    // fall back to the existing CPU EEL mesh.
+    virtual bool drawGpuWarpMesh(const GpuWarpProgram& program) = 0;
     virtual void drawText(const TextDraw& draw) = 0;
     virtual void setAudioLevels(float bass, float mids, float treble) = 0;
     virtual void setPresetFeedback(const PresetFeedback& params) = 0;

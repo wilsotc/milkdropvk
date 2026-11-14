@@ -34,10 +34,14 @@ public:
     std::vector<WarpMeshVertex> buildWarpMesh(const FrameInfo& frame,
         const SoundInfo& sound, unsigned cols = 64, unsigned rows = 48,
         WarpMeshDiagnostics* diagnostics = nullptr, float maxOffset = 4.0f) const;
+    bool hasGpuWarp() const { return !gpuSource_.empty(); }
+    GpuWarpProgram gpuWarpProgram(const SoundInfo& sound, unsigned cols,
+                                  unsigned rows, float maxOffset) const;
     const std::vector<std::string>& warnings() const { return warnings_; }
     double variable(const std::string& name) const;
 
 private:
+    static std::string assembleGpuVertexSource(const std::string&, const std::vector<std::string>&);
     void refreshFeedback();
     static void installBuiltins(PresetProgram::Variables& vars, const FrameInfo&, const SoundInfo&);
 
@@ -48,5 +52,7 @@ private:
     PresetProgram init_;
     PresetProgram perFrame_;
     PresetProgram perPixel_;
+    std::string gpuSource_;
+    std::vector<std::string> gpuInputs_;
     std::vector<std::string> warnings_;
 };

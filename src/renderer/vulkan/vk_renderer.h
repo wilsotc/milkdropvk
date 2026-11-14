@@ -26,6 +26,7 @@ public:
     void drawWaves(const std::vector<WaveVertex>& vertices) override;
     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
     void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) override;
+    bool drawGpuWarpMesh(const GpuWarpProgram& program) override;
     void drawText(const TextDraw& draw) override;
     void setAudioLevels(float bass, float mids, float treble) override;
     void setPresetFeedback(const PresetFeedback& params) override;
@@ -103,6 +104,9 @@ private:
         VkDeviceMemory warpMeshMemory = VK_NULL_HANDLE;
         void* warpMeshMapped = nullptr;
         std::uint32_t warpMeshVertexCount = 0;
+        VkBuffer gpuMeshUniformBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory gpuMeshUniformMemory = VK_NULL_HANDLE;
+        void* gpuMeshUniformMapped = nullptr;
     };
 
     bool createFrameResources();
@@ -120,6 +124,12 @@ private:
     bool createWarpMeshResources();
     void destroyWarpMeshResources();
     bool updateWarpMeshBuffer();
+    bool createGpuMeshResources();
+    void destroyGpuMeshResources();
+    bool updateGpuMeshUniforms();
+    bool createGpuMeshPipelines(const std::string& vertexSpirvPath);
+    void destroyGpuMeshPipelines();
+    bool compilePresetGpuShader(const std::string& source, std::string& spirvPath);
 
     bool createShapeResources();
     void destroyShapeResources();
@@ -152,7 +162,9 @@ private:
     bool createCompositePipeline();
     void destroyCompositePipeline();
     bool createFullscreenPipeline(const char* fragmentName, VkRenderPass renderPass,
-                                  VkPipeline& outPipeline, bool mesh = false);
+                                  VkPipeline& outPipeline, bool mesh = false,
+                                  const char* customVertexPath = nullptr,
+                                  bool procedural = false);
     bool createWavePipeline();
     bool createShapePipeline();
     void destroyGraphicsPipeline();
@@ -203,7 +215,14 @@ private:
     VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE; // original fullscreen warp
-    VkPipeline meshWarpPipeline_ = VK_NULL_HANDLE; // EEL per-pixel mesh warp
+    VkPipeline meshWarpPipeline_ = VK_NULL_HANDLE; // CPU EEL mesh warp
+    VkPipeline gpuMeshWarpPipeline_ = VK_NULL_HANDLE;
+    VkPipeline gpuMeshUvPipeline_ = VK_NULL_HANDLE;
+    std::string gpuMeshSource_;
+    std::string failedGpuMeshSource_;
+    std::string gpuMeshSpirvPath_;
+    GpuWarpProgram gpuFrameProgram_{};
+    bool gpuMeshActive_ = false;
     VkPipeline compositePipeline_ = VK_NULL_HANDLE; // present current frame
     VkPipeline uvDiagnosticPipeline_ = VK_NULL_HANDLE;
     VkPipeline meshUvDiagnosticPipeline_ = VK_NULL_HANDLE;

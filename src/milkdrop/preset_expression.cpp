@@ -5,6 +5,10 @@
 #include <cctype>
 #include <cstdlib>
 #include <functional>
+#include <iomanip>
+#include <map>
+#include <set>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -255,4 +259,107 @@ void PresetProgram::execute(Variables& variables) const {
         if (stmt.operation == "/=") value = rhs == 0 ? 0 : current / rhs;
         variables[stmt.target] = std::isfinite(value) ? std::clamp(value, -1e12, 1e12) : 0.0;
     }
+}
+
+// GPU source is generated from the validated AST. No preset-controlled text is
+// inserted as GLSL identifiers or executable source, only normalized AST nodes.
+bool PresetProgram::emitGpuGlsl(std::string& glsl,
+                                std::vector<std::string>& names,
+                                std::string& error) const {
+    glsl.clear();
+    names.clear();
+    if (empty()) { error = "no per-pixel equations"; return false; }
+    std::set<std::string> all;
+    const char* params[] = {"zoom", "rot", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "time"};
+    for (auto name : params) all.insert(name);
+    std::function<void(const Node&)> collect = [&](const Node& node) {
+        if (node.kind == Node::Kind::Variable) all.insert(node.name);
+        for (const auto& arg : node.args) collect(*arg);
+    };
+    for (const auto& statement : statements_) {
+        all.insert(statement.target);
+        collect(*statement.expression);
+    }
+    if (all.size() > 96) {
+        error = "GPU mesh input limit (96 variables) exceeded";
+        return false;
+    }
+    names.assign(all.begin(), all.end());
+    std::map<std::string, std::size_t> indices;
+    for (std::size_t i = 0; i < names.size(); ++i) indices[names[i]] = i;
+    auto nameOf = [&](const std::string& name) {
+        return std::string("v") + std::to_string(indices.at(name));
+    };
+    auto literal = [](double value) {
+        std::ostringstream ss;
+        ss << std::scientific << std::setprecision(9) << static_cast<float>(value);
+        return ss.str();
+    };
+    std::function<std::string(const Node&)> emit = [&](const Node& n) -> std::string {
+        if (n.kind == Node::Kind::Number) return literal(n.number);
+        if (n.kind == Node::Kind::Variable) return nameOf(n.name);
+        if (n.kind == Node::Kind::Unary) {
+            const auto v = emit(*n.args[0]);
+            if (n.name == "!") return "mdBool((" + v + ") == 0.0)";
+            return "(" + n.name + v + ")";
+        }
+        if (n.kind == Node::Kind::Binary) {
+            const std::string a = emit(*n.args[0]), b = emit(*n.args[1]);
+            if (n.name == "/") return "mdDiv(" + a + "," + b + ")";
+            if (n.name == "%") return "mdMod(" + a + "," + b + ")";
+            if (n.name == "&&" || n.name == "||")
+                return "mdBool((" + a + " != 0.0) " + n.name + " (" + b + " != 0.0))";
+            if (n.name == "==" || n.name == "!=" || n.name == "<" || n.name == ">" ||
+                n.name == "<=" || n.name == ">=")
+                return "mdBool((" + a + ")" + n.name + "(" + b + "))";
+            return "((" + a + ")" + n.name + "(" + b + "))";
+        }
+        const std::string& fn = n.name;
+        std::vector<std::string> a;
+        for (const auto& arg : n.args) a.push_back(emit(*arg));
+        if (fn == "if") return "((" + a[0] + ") != 0.0 ? (" + a[1] + ") : (" + a[2] + "))";
+        if (fn == "above") return "mdBool(" + a[0] + ">" + a[1] + ")";
+        if (fn == "below") return "mdBool(" + a[0] + "<" + a[1] + ")";
+        if (fn == "equal") return "mdBool(abs(" + a[0] + "-" + a[1] + ")<1e-9)";
+        if (fn == "band") return "mdBool(("+a[0]+" != 0.0) && ("+a[1]+" != 0.0))";
+        if (fn == "bor") return "mdBool(("+a[0]+" != 0.0) || ("+a[1]+" != 0.0))";
+        if (fn == "bnot") return "mdBool(" + a[0] + " == 0.0)";
+        if (fn == "sqr") return "((" + a[0] + ")*(" + a[0] + "))";
+        if (fn == "int") return "trunc(" + a[0] + ")";
+        if (fn == "sign") return "sign(" + a[0] + ")";
+        if (fn == "sqrt") return "sqrt(max(0.0," + a[0] + "))";
+        if (fn == "log") return "(" + a[0] + ">0.0 ? log(" + a[0] + ") : 0.0)";
+        if (fn == "log10") return "(" + a[0] + ">0.0 ? log(" + a[0] + ")*0.434294482 : 0.0)";
+        if (fn == "atan2") return "atan(" + a[0] + "," + a[1] + ")";
+        if (fn == "clamp") return "clamp(" + a[0] + ",min(" + a[1] + "," + a[2] +
+                                      "),max(" + a[1] + "," + a[2] + "))";
+        std::string result = fn + "(";
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (i) result += ",";
+            result += a[i];
+        }
+        return result + ")";
+    };
+    std::ostringstream out;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const auto& n = names[i];
+        std::string source = "mesh.values[" + std::to_string(i) + "].x";
+        if (n == "x") source = "uv.x";
+        if (n == "y") source = "uv.y";
+        if (n == "rad") source = "length(uv - vec2(0.5))";
+        if (n == "ang") source = "atan(uv.y - 0.5, uv.x - 0.5)";
+        out << "float v" << i << " = " << source << ";\n";
+    }
+    for (const auto& statement : statements_) {
+        std::string rhs = emit(*statement.expression);
+        std::string dest = nameOf(statement.target);
+        if (statement.operation == "/=") rhs = "mdDiv(" + dest + "," + rhs + ")";
+        else if (statement.operation != "=") {
+            rhs = "(" + dest + statement.operation.substr(0,1) + "(" + rhs + "))";
+        }
+        out << dest << " = mdClean(" << rhs << ");\n";
+    }
+    glsl = out.str();
+    error.clear();
+    return true;
 }

@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
+#include <array>
+#include <string>
 
 constexpr int kWaveformSamples = 576;
 constexpr int kSpectrumBins = 512;
@@ -22,6 +25,20 @@ struct PresetFeedback {
     float waveG = 0.95f;
     float waveB = 1.0f;
     float waveA = 1.0f;
+};
+
+// A preset-specific GLSL vertex program. The CPU runs per-frame EEL, while
+// vertex-local per_pixel equations execute on the Vulkan GPU. At most 96
+// float inputs are uploaded; the shader is compiled once per preset change.
+struct GpuWarpProgram {
+    static constexpr std::size_t kMaxInputs = 96;
+    std::string vertexSource;
+    std::array<float, kMaxInputs> inputs{};
+    unsigned columns = 64;
+    unsigned rows = 48;
+    float maxOffset = 4.0f;
+    float audioBass = 0.0f;
+    float audioMid = 0.0f;
 };
 
 // CPU-generated per-pixel deviation from the preset's uniform warp. The

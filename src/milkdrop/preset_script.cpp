@@ -139,6 +139,13 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (ignoredSettings) candidate.warnings_.push_back(std::to_string(ignoredSettings) + " unsupported static/metadata fields ignored");
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
     if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " custom shape/wave/shader fields skipped (not implemented)");
+    // GPU support is optional; unsupported constructs keep the CPU renderer.
+    if (!candidate.perPixel_.empty()) {
+        std::string ignored;
+        std::string expressions;
+        if (candidate.perPixel_.emitGpuGlsl(expressions, candidate.gpuInputs_, ignored))
+            candidate.gpuSource_ = assembleGpuVertexSource(expressions, candidate.gpuInputs_);
+    }
     *this = std::move(candidate);
     error.clear();
     return true;

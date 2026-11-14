@@ -1,0 +1,104 @@
+#include "milkdrop/preset_script.h"
+
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
+GpuWarpProgram PresetScript::gpuWarpProgram(const SoundInfo& sound,
+        unsigned cols, unsigned rows, float maxOffset) const {
+    GpuWarpProgram result{};
+    if (!loaded_ || gpuSource_.empty()) return result;
+    result.vertexSource = gpuSource_;
+    result.columns = std::clamp(cols, 2u, 128u);
+    result.rows = std::clamp(rows, 2u, 96u);
+    result.maxOffset = std::clamp(maxOffset, 0.001f, 4.0f);
+    result.audioBass = std::clamp(2.5f * (sound.avg[0][0] + sound.avg[1][0]), 0.0f, 1.0f);
+    result.audioMid = std::clamp(2.5f * (sound.avg[0][1] + sound.avg[1][1]), 0.0f, 1.0f);
+    for (std::size_t i = 0; i < gpuInputs_.size(); ++i) {
+        const auto& name = gpuInputs_[i];
+        const auto it = variables_.find(name);
+        double val = it == variables_.end() ? 0.0 : it->second;
+        if (name == "pi" && it == variables_.end()) val = 3.14159265358979323846;
+        if (name == "e" && it == variables_.end()) val = 2.71828182845904523536;
+        result.inputs[i] = std::isfinite(val) ? static_cast<float>(val) : 0.0f;
+    }
+    return result;
+}
+
+// GPU GLSL is constructed exclusively from the validated AST, not interpolated
+// arbitrary source lines from an untrusted .milk file.
+std::string PresetScript::assembleGpuVertexSource(
+    const std::string& expressions, const std::vector<std::string>& names) {
+    const auto index = [&](const char* n) -> std::size_t {
+        return static_cast<std::size_t>(std::find(names.begin(), names.end(), n) - names.begin());
+    };
+    std::ostringstream code;
+    code << R"GLSL(#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "warp_uv_common.glsl"
+layout(std140,set=0,binding=2) uniform MeshInputs {
+    vec4 values[96];
+    vec4 controls; // x=maxUVOffset, y=average bass, z=average mid
+} mesh;
+layout(location=0) out vec2 vUV;
+layout(location=1) out vec2 vUVOffset;
+float mdBool(bool x) { return x ? 1.0 : 0.0; }
+float mdDiv(float x,float y) { return y==0.0 ? 0.0 : x/y; }
+float mdMod(float x,float y) { return y==0.0 ? 0.0 : x-y*trunc(x/y); }
+float mdClean(float x) { return isnan(x)||isinf(x) ? 0.0 : clamp(x,-1e12,1e12); }
+vec2 mdPresetUV(vec2 uv, float zoom,float rot,float dx,float dy,
+                float cx,float cy,float sx,float sy,float warp) {
+    cx=clamp(mdClean(cx),0.0,1.0);
+    cy=clamp(mdClean(cy),0.0,1.0);
+    sx=clamp(mdClean(sx),0.1,10.0);
+    sy=clamp(mdClean(sy),0.1,10.0);
+    zoom=max(0.1,clamp(mdClean(zoom),0.1,10.0)+0.012*mesh.controls.y);
+    rot=clamp(mdClean(rot),-3.1415926536,3.1415926536)+0.006*mesh.controls.z;
+    dx=clamp(mdClean(dx),-0.5,0.5);
+    dy=clamp(mdClean(dy),-0.5,0.5);
+    warp=clamp(mdClean(warp),0.0,10.0);
+    vec2 p=(uv-vec2(cx,cy))/vec2(sx,sy);
+    float rad=length(p);
+    float ang=atan(p.y,p.x);
+    float scale=1.0+0.003*warp*sin(14.0*rad-ubo.time*0.7+5.0*ang);
+    vec2 d=p*scale/zoom;
+    float c=cos(rot), s=sin(rot);
+    return vec2(c*d.x-s*d.y,s*d.x+c*d.y)+vec2(cx,cy)+vec2(dx,dy);
+}
+void main() {
+    int cols=max(2,int(ubo.meshDebug.x+0.5));
+    int rows=max(2,int(ubo.meshDebug.y+0.5));
+    int cell=gl_VertexIndex/6;
+    int corner=gl_VertexIndex%6;
+    int ix=cell%cols;
+    int iy=cell/cols;
+    if(corner==1 || corner==4 || corner==5) ++ix;
+    if(corner==2 || corner==3 || corner==5) ++iy;
+    vec2 uv=vec2(float(ix)/float(cols), float(iy)/float(rows));
+    gl_Position=vec4(uv*2.0-1.0,0.0,1.0);
+    vUV=uv;
+)GLSL";
+    const char* params[] = {"zoom","rot","dx","dy","cx","cy","sx","sy","warp"};
+    code << "    vec2 baseline=mdPresetUV(uv,";
+    for (std::size_t i=0;i<9;++i) {
+        if (i) code << ',';
+        code << "mesh.values[" << index(params[i]) << "].x";
+    }
+    code << ");\n";
+    code << expressions;
+    code << "    vec2 changed=mdPresetUV(uv,";
+    for (std::size_t i=0;i<9;++i) {
+        if (i) code << ',';
+        code << "v" << index(params[i]);
+    }
+    code << R"GLSL();
+    vec2 delta=changed-baseline;
+    delta=vec2(mdClean(delta.x),mdClean(delta.y));
+    delta=clamp(delta,vec2(-4.0),vec2(4.0));
+    float limit=clamp(mesh.controls.x,0.001,4.0);
+    if(limit<4.0 && length(delta)>limit) delta*=limit/length(delta);
+    vUVOffset=delta;
+}
+)GLSL";
+    return code.str();
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <map>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -15,6 +16,10 @@ public:
     bool compile(std::string_view source, std::string& error);
     void execute(Variables& variables) const;
     bool empty() const { return statements_.empty(); }
+    // Lower the already-parsed AST, never raw untrusted preset text, to GLSL.
+    // Every variable is assigned a stable slot in the std140 mesh input UBO.
+    bool emitGpuGlsl(std::string& glsl, std::vector<std::string>& names,
+                     std::string& error) const;
 
 private:
     struct Node {
