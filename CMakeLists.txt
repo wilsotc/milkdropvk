@@ -202,6 +202,11 @@ if(BUILD_TESTING)
     target_include_directories(warp_frame_benchmark PRIVATE src)
     target_compile_options(warp_frame_benchmark PRIVATE -O2 -Wall -Wextra -Wpedantic)
 
+    add_executable(fps_limit_test tests/fps_limit_test.cpp)
+    target_include_directories(fps_limit_test PRIVATE src)
+    target_compile_options(fps_limit_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME fps_limit COMMAND fps_limit_test)
+
     add_executable(gpu_timing_math_test tests/gpu_timing_math_test.cpp)
     target_include_directories(gpu_timing_math_test PRIVATE src)
     target_compile_options(gpu_timing_math_test PRIVATE -Wall -Wextra -Wpedantic)

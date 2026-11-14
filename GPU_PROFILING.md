@@ -43,8 +43,10 @@ be allocated, the program still runs and reports FPS with
 
 The `H` mesh diagnostics are independent and can consume considerable CPU.
 For reproducible comparisons, keep `H` off. To compare frame throughput,
-set `MILKDROPVK_MAX_FPS=0` temporarily; this removes app pacing, not GPU
-sync or presentation mode restrictions. It may increase CPU use dramatically.
+launch with `--fps 0` temporarily; this removes app pacing, not GPU sync or
+presentation mode restrictions. It may increase CPU use dramatically. The
+`MILKDROPVK_MAX_FPS` environment variable is still supported when `--fps` is
+omitted, with CLI taking precedence.
 
 `gpu_timing_math` exercises timestamp units and counter wraparound without
 Vulkan hardware. For a full validation run Vulkan validation layers and test

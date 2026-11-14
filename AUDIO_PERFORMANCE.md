@@ -17,8 +17,9 @@ The profiler previously showed `AudioAnalyzer::fft()` consuming approximately
    capturing independently of the render/analysis rate.
 3. **CPU usage / frame pacing:** The render loop now defaults to a 60 FPS
    monotonic-clock limiter rather than spinning as fast as possible. Set
-   `MILKDROPVK_MAX_FPS=120` to match a 120 Hz display, or set it to `0` for
-   uncapped profiling. This limiter is independent of the audio-analysis limit.
+   `--fps 120` to match a 120 Hz display, or `--fps 0` for uncapped profiling.
+   The legacy `MILKDROPVK_MAX_FPS` environment variable remains supported when
+   `--fps` is omitted. This limiter is independent of the audio-analysis limit.
 
 ## Manjaro installation
 

@@ -4,6 +4,7 @@
 #include "platform/sdl_platform.h"
 #include "platform/pipewire_audio_capture.h"
 #include "renderer/vulkan/vk_renderer.h"
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -13,6 +14,7 @@ public:
     void setMeshResolution(unsigned cols, unsigned rows) {
         meshCols_ = cols; meshRows_ = rows;
     }
+    void setFpsLimit(unsigned fps) { fpsLimitOverride_ = fps; }
     bool initialize();
     void run();
     void shutdown();
@@ -27,4 +29,5 @@ private:
     std::string initialPreset_;
     unsigned meshCols_ = 64;
     unsigned meshRows_ = 48;
+    std::optional<unsigned> fpsLimitOverride_;
 };

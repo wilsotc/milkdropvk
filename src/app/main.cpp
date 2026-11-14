@@ -1,8 +1,10 @@
 #include "app/app.h"
+#include "app/fps_limit.h"
 
 #include <charconv>
 #include <exception>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -12,14 +14,36 @@ int main(int argc, char** argv) {
 
         std::string presetPath;
         unsigned meshCols = 64, meshRows = 48;
+        std::optional<unsigned> fpsLimitOverride;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             if (arg == "--help" || arg == "-h") {
-                std::cout << "Usage: milkdropvk [--preset path/to/file.milk] [--mesh 64x48]\n"
+                std::cout << "Usage: milkdropvk [--preset path/to/file.milk] [--mesh 64x48] [--fps 60]\n"
+                          << "  --fps N   Frame-rate cap (0 = uncapped, 1..360 = FPS; default: 60).\n"
+                          << "            Overrides MILKDROPVK_MAX_FPS when both are supplied.\n"
                           << "Drop .milk files onto the window or press R to reload.\n";
                 return 0;
             }
-            if (arg == "--mesh") {
+            if (arg == "--fps" || arg.rfind("--fps=", 0) == 0) {
+                std::string_view spec;
+                if (arg == "--fps") {
+                    if (++i >= argc) {
+                        std::cerr << "--fps requires an integer in the range 0..360\n";
+                        return 2;
+                    }
+                    spec = argv[i];
+                } else {
+                    spec = std::string_view(arg).substr(6);
+                }
+
+                unsigned fps = 0;
+                if (!milkdropvk::parseFpsLimit(spec, fps)) {
+                    std::cerr << "Invalid --fps value: " << spec
+                              << " (expected 0..360; 0 is uncapped)\n";
+                    return 2;
+                }
+                fpsLimitOverride = fps;
+            } else if (arg == "--mesh") {
                 if (++i >= argc) {
                     std::cerr << "--mesh requires COLSxROWS (2..128 x 2..96)\n";
                     return 2;
@@ -56,6 +80,7 @@ int main(int argc, char** argv) {
         App app;
         app.setInitialPreset(presetPath);
         app.setMeshResolution(meshCols, meshRows);
+        if (fpsLimitOverride) app.setFpsLimit(*fpsLimitOverride);
         std::cerr << "[main] created App\n";
 
         if (!app.initialize()) {

@@ -89,7 +89,8 @@ bool App::initialize() {
 
 void App::run() {
     using Clock = std::chrono::steady_clock;
-    const unsigned fpsLimit = maximumFps();
+    // Command line takes precedence over the legacy environment variable.
+    const unsigned fpsLimit = fpsLimitOverride_ ? *fpsLimitOverride_ : maximumFps();
     const auto period = fpsLimit != 0
         ? std::chrono::duration_cast<Clock::duration>(
             std::chrono::duration<double>(1.0 / fpsLimit))

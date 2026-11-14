@@ -40,3 +40,18 @@ cmake --build build -j
 
 See [FEEDBACK.md](FEEDBACK.md) for the two-image Vulkan feedback pipeline,
 shader controls, synchronization design, and smoke-test checklist.
+
+## Frame-rate cap
+
+The application defaults to 60 FPS. Use `--fps` to override that cap:
+
+```bash
+./build/milkdropvk --preset presets/starter-mesh.milk --mesh 64x48 --fps 120
+./build/milkdropvk --fps 0  # uncapped benchmark
+```
+
+Accepted values are 0 through 360; `--fps=N` is also accepted. Invalid or
+missing values cause a command-line error before SDL/Vulkan initialization.
+`MILKDROPVK_MAX_FPS` remains supported when `--fps` is omitted; the command-line
+value always takes precedence. Display/Vulkan presentation may still constrain
+actual frame throughput.
