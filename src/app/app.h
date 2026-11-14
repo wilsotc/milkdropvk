@@ -23,6 +23,7 @@ private:
     PluginHost host_;
     PipeWireAudioCapture audioCapture_;
     bool running_ = true;
+    bool performanceEnabled_ = false;
     std::string initialPreset_;
     unsigned meshCols_ = 64;
     unsigned meshRows_ = 48;

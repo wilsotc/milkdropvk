@@ -5,7 +5,36 @@
 
 #include <SDL.h>
 #include <algorithm>
+#include <chrono>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
+#include <thread>
+
+namespace {
+// Default to 60 FPS to keep an otherwise uncapped MAILBOX/Vulkan render loop
+// from consuming a whole CPU core. 0 disables pacing for benchmarking.
+bool performanceReportingEnabled() {
+    const char* flag = std::getenv("MILKDROPVK_PERF");
+    return flag && std::strcmp(flag, "1") == 0;
+}
+
+unsigned maximumFps() {
+    const char* configured = std::getenv("MILKDROPVK_MAX_FPS");
+    if (configured == nullptr || *configured == '\0') return 60;
+    errno = 0;
+    char* end = nullptr;
+    const long value = std::strtol(configured, &end, 10);
+    if (errno != 0 || end == configured || *end != '\0' || value < 0 || value > 360) {
+        std::cerr << "[app] invalid MILKDROPVK_MAX_FPS; using 60\n";
+        return 60;
+    }
+    return static_cast<unsigned>(value);
+}
+} // namespace
 
 bool App::initialize() {
 	std::cerr << "[app] initialize begin\n";
@@ -24,8 +53,10 @@ bool App::initialize() {
 
 	std::cerr << "[app] platform initialized, window=" << platform_.window() << '\n';
 
-	std::cerr << "[app] initializing renderer\n";
-	if (!renderer_.initialize(platform_.window(),
+    performanceEnabled_ = performanceReportingEnabled();
+    renderer_.setGpuTimingEnabled(performanceEnabled_);
+    std::cerr << "[app] initializing renderer\n";
+    if (!renderer_.initialize(platform_.window(),
 				platform_.drawableWidth(),
 				platform_.drawableHeight())) {
 		std::cerr << "[app] renderer initialize failed\n";
@@ -57,10 +88,25 @@ bool App::initialize() {
 }
 
 void App::run() {
+    using Clock = std::chrono::steady_clock;
+    const unsigned fpsLimit = maximumFps();
+    const auto period = fpsLimit != 0
+        ? std::chrono::duration_cast<Clock::duration>(
+            std::chrono::duration<double>(1.0 / fpsLimit))
+        : Clock::duration::zero();
+    auto nextFrame = Clock::now();
+    auto reportStart = nextFrame;
+    std::uint64_t intervalFrames = 0;
+    double intervalFrameWallMs = 0.0;
+    double maximumFrameWallMs = 0.0;
+    std::cerr << "[app] render FPS cap: " << fpsLimit
+              << (fpsLimit == 0 ? " (uncapped)\n" : "\n");
+
 	std::uint64_t frameIndex = 0;
 	double previousTime = platform_.nowSeconds();
 
 	while (running_) {
+        const auto frameStartWall = performanceEnabled_ ? Clock::now() : Clock::time_point{};
 		platform_.pumpEvents(running_);
 
 		switch (platform_.consumeDebugModeKey()) {
@@ -134,8 +180,66 @@ void App::run() {
 
 		renderer_.beginFrame(frame);
 		host_.render();
-		renderer_.endFrame();
-	}
+        renderer_.endFrame();
+
+        // Wall time spent on this frame includes any acquire/present waiting.
+        // It is not CPU time, nor is it a substitute for GPU timestamps.
+        if (performanceEnabled_) {
+            const double wallMs = std::chrono::duration<double, std::milli>(
+                Clock::now() - frameStartWall).count();
+            intervalFrameWallMs += wallMs;
+            maximumFrameWallMs = std::max(maximumFrameWallMs, wallMs);
+            ++intervalFrames;
+        }
+
+        // Keep audio capture on PipeWire's own thread. The analysis scheduler
+        // is separately capped at ~60 Hz, independent of this render pacing.
+        if (fpsLimit != 0) {
+            nextFrame += period;
+            const auto nowFrame = Clock::now();
+            if (nextFrame > nowFrame) {
+                std::this_thread::sleep_until(nextFrame);
+            } else {
+                // Do not accumulate sleep debt after a slow frame or resize.
+                nextFrame = nowFrame;
+            }
+        }
+
+        if (performanceEnabled_) {
+            const auto reportNow = Clock::now();
+            const double seconds = std::chrono::duration<double>(reportNow - reportStart).count();
+            if (seconds >= 1.0) {
+                const double fps = static_cast<double>(intervalFrames) / seconds;
+                const double meanWallMs = intervalFrames ? intervalFrameWallMs / intervalFrames : 0.0;
+                const auto gpu = renderer_.takeGpuTimingAverages();
+                std::ostringstream report;
+                report << std::fixed << std::setprecision(2)
+                       << "[perf] FPS=" << fps
+                       << " frame-wall=" << meanWallMs << "ms"
+                       << " max-wall=" << maximumFrameWallMs << "ms";
+                std::ostringstream title;
+                title << std::fixed << std::setprecision(1)
+                      << "MilkDropVK | " << fps << " FPS";
+                if (gpu.samples) {
+                    report << " gpu-ms(warp=" << gpu.warpMs
+                           << " geometry=" << gpu.geometryMs
+                           << " barrier=" << gpu.barrierMs
+                           << " composite=" << gpu.compositeMs
+                           << " total=" << gpu.totalMs << ")"
+                           << " samples=" << gpu.samples;
+                    title << " | GPU " << gpu.totalMs << " ms";
+                } else {
+                    report << " gpu=unavailable-or-pending";
+                }
+                std::cerr << report.str() << '\n';
+                SDL_SetWindowTitle(platform_.window(), title.str().c_str());
+                reportStart = reportNow;
+                intervalFrames = 0;
+                intervalFrameWallMs = 0.0;
+                maximumFrameWallMs = 0.0;
+            }
+        }
+    }
 }
 
 void App::shutdown() {

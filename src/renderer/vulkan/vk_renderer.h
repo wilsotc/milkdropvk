@@ -7,6 +7,7 @@
 #include "renderer/vulkan/vk_swapchain.h"
 #include "renderer/vulkan/vk_text.h"
 #include "renderer/vulkan/vk_texture.h"
+#include "renderer/vulkan/gpu_timing_math.h"
 
 #include <array>
 #include <cstddef>
@@ -38,6 +39,19 @@ public:
     void cycleFeedbackAddressMode();
     void cycleUvDiagnosticMode();  // N: display each UV stage on swapchain only
     void toggleUvCpuDiagnostics(); // H: report final effective GPU uniform transform
+
+    // Optional, fence-synchronized Vulkan timestamps. Request before initialize().
+    void setGpuTimingEnabled(bool enabled) { gpuTimingRequested_ = enabled; }
+    bool gpuTimingAvailable() const { return gpuTimingReady_; }
+    struct GpuTimingAverages {
+        std::uint64_t samples = 0;
+        double warpMs = 0.0;
+        double geometryMs = 0.0;
+        double barrierMs = 0.0;
+        double compositeMs = 0.0;
+        double totalMs = 0.0;
+    };
+    GpuTimingAverages takeGpuTimingAverages();
 
 private:
     static constexpr std::uint32_t kMaxFramesInFlight = 2;
@@ -82,6 +96,8 @@ private:
         VkSemaphore imageAvailable = VK_NULL_HANDLE;
         VkSemaphore renderFinished = VK_NULL_HANDLE;
         VkFence inFlight = VK_NULL_HANDLE;
+        VkQueryPool gpuTimestampPool = VK_NULL_HANDLE;
+        bool gpuTimestampsPending = false;
 
         VkBuffer uniformBuffer = VK_NULL_HANDLE;
         VkDeviceMemory uniformBufferMemory = VK_NULL_HANDLE;
@@ -108,6 +124,10 @@ private:
         VkDeviceMemory gpuMeshUniformMemory = VK_NULL_HANDLE;
         void* gpuMeshUniformMapped = nullptr;
     };
+
+    bool initializeGpuTiming();
+    void destroyGpuTiming();
+    void collectGpuTiming(FrameResources& frame);
 
     bool createFrameResources();
     void destroyFrameResources();
@@ -234,6 +254,11 @@ private:
     std::uint32_t currentFrameSlot_ = 0;
     std::uint32_t acquiredImageIndex_ = 0;
     bool frameActive_ = false;
+    bool gpuTimingRequested_ = false;
+    bool gpuTimingReady_ = false;
+    float gpuTimestampPeriodNs_ = 0.0f;
+    std::uint32_t gpuTimestampValidBits_ = 0;
+    GpuTimingAverages gpuTimingSums_{};
     float audioBass_ = 0.0f;
     float audioMids_ = 0.0f;
     float audioTreble_ = 0.0f;

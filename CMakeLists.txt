@@ -6,12 +6,29 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(MILKDROPVK_ENABLE_ASAN "Enable AddressSanitizer" OFF)
 option(MILKDROPVK_BUILD_SHADERS "Compile shaders during build" ON)
+option(MILKDROPVK_USE_FFTW "Use the FFTW3f single-precision FFT when available" ON)
 
 find_package(Vulkan REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 find_package(Threads REQUIRED)
+
+if(MILKDROPVK_USE_FFTW)
+    pkg_check_modules(FFTW3F QUIET IMPORTED_TARGET fftw3f)
+endif()
+if(MILKDROPVK_USE_FFTW AND FFTW3F_FOUND)
+    message(STATUS "Audio FFT backend: FFTW3f (persistent real-to-complex plan)")
+else()
+    message(STATUS "Audio FFT backend: precomputed radix-2 fallback")
+endif()
+
+function(milkdropvk_audio_fft_backend target)
+    if(MILKDROPVK_USE_FFTW AND FFTW3F_FOUND)
+        target_link_libraries(${target} PRIVATE PkgConfig::FFTW3F)
+        target_compile_definitions(${target} PRIVATE MILKDROPVK_HAVE_FFTW=1)
+    endif()
+endfunction()
 
 set(MILKDROPVK_SOURCES
 	src/app/main.cpp
@@ -44,6 +61,7 @@ set(MILKDROPVK_SOURCES
 )
 
 add_executable(milkdropvk ${MILKDROPVK_SOURCES})
+milkdropvk_audio_fft_backend(milkdropvk)
 
 target_include_directories(milkdropvk PRIVATE
 	${SDL2_INCLUDE_DIRS}
@@ -126,8 +144,22 @@ if(BUILD_TESTING)
         src/milkdrop/audio_analysis.cpp
     )
     target_include_directories(audio_analysis_test PRIVATE src)
+    milkdropvk_audio_fft_backend(audio_analysis_test)
     target_compile_options(audio_analysis_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME audio_analysis COMMAND audio_analysis_test)
+    add_executable(audio_analysis_scheduler_test
+        tests/audio_analysis_scheduler_test.cpp)
+    target_include_directories(audio_analysis_scheduler_test PRIVATE src)
+    target_compile_options(audio_analysis_scheduler_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME audio_analysis_scheduler COMMAND audio_analysis_scheduler_test)
+
+    add_executable(audio_analysis_benchmark
+        tests/audio_analysis_benchmark.cpp
+        src/milkdrop/audio_analysis.cpp)
+    target_include_directories(audio_analysis_benchmark PRIVATE src)
+    target_compile_options(audio_analysis_benchmark PRIVATE -O2 -Wall -Wextra -Wpedantic)
+    milkdropvk_audio_fft_backend(audio_analysis_benchmark)
+
     add_executable(preset_script_test
         tests/preset_script_test.cpp
         src/milkdrop/preset_script.cpp
@@ -169,6 +201,11 @@ if(BUILD_TESTING)
         src/milkdrop/preset_expression.cpp)
     target_include_directories(warp_frame_benchmark PRIVATE src)
     target_compile_options(warp_frame_benchmark PRIVATE -O2 -Wall -Wextra -Wpedantic)
+
+    add_executable(gpu_timing_math_test tests/gpu_timing_math_test.cpp)
+    target_include_directories(gpu_timing_math_test PRIVATE src)
+    target_compile_options(gpu_timing_math_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME gpu_timing_math COMMAND gpu_timing_math_test)
 
     add_executable(warp_uv_math_test tests/warp_uv_math_test.cpp)
     target_include_directories(warp_uv_math_test PRIVATE src)

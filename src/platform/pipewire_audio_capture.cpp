@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -92,6 +93,9 @@ bool PipeWireAudioCapture::initialize() {
     impl_ = std::make_unique<Impl>();
     reportedFirstSamples_ = false;
     lastReportedState_ = -1;
+    analysisSchedule_.reset();
+    analyzer_.reset();
+    soundInfo_ = {};
     impl_->ring = &ring_;
     pw_init(nullptr, nullptr);
     impl_->initializedPipeWire = true;
@@ -185,6 +189,9 @@ void PipeWireAudioCapture::shutdown() {
     }
     if (impl_->initializedPipeWire) pw_deinit();
     impl_.reset();
+    analysisSchedule_.reset();
+    analyzer_.reset();
+    soundInfo_ = {};
 }
 
 void PipeWireAudioCapture::update() {
@@ -208,5 +215,19 @@ void PipeWireAudioCapture::update() {
                   << " Hz, " << impl_->channels.load(std::memory_order_relaxed)
                   << " channels)\n";
     }
-    analyzer_.update(ring_, impl_->sampleRate.load(std::memory_order_relaxed), soundInfo_);
+    switch (analysisSchedule_.poll(AudioAnalysisScheduler::Clock::now(),
+                                   ring_.totalFrames())) {
+        case AudioAnalysisAction::Analyze:
+            analyzer_.update(ring_, impl_->sampleRate.load(std::memory_order_relaxed),
+                             soundInfo_);
+            break;
+        case AudioAnalysisAction::Silence:
+            // When playback stops, do not hold the last waveform forever.
+            soundInfo_ = {};
+            analyzer_.reset();
+            break;
+        case AudioAnalysisAction::None:
+            // Reuse the last analyzed audio for intermediate render frames.
+            break;
+    }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "milkdrop/audio_analysis.h"
+#include "milkdrop/audio_analysis_scheduler.h"
 #include "platform/audio_sample_ring.h"
 #include "renderer/render_types.h"
 
@@ -25,6 +26,7 @@ private:
     std::unique_ptr<Impl> impl_;
     AudioSampleRing ring_;
     AudioAnalyzer analyzer_;
+    AudioAnalysisScheduler analysisSchedule_;
     SoundInfo soundInfo_{};
     int lastReportedState_ = -1;
     bool reportedFirstSamples_ = false;

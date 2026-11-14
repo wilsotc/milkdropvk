@@ -94,6 +94,9 @@ bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32
 		return false;
 	}
 
+    // Optional; failure must never prevent the renderer from starting.
+    initializeGpuTiming();
+
 	if (!createUniformResources()) {
 		shutdown();
 		return false;
@@ -294,6 +297,7 @@ void VkRenderer::shutdown() {
 	destroyRenderPass();
 	destroyDescriptorPool();
 	destroyDescriptorSetLayout();
+    destroyGpuTiming();
 	destroyGpuMeshResources();
 	destroyWarpMeshResources();
 	destroyShapeResources();
@@ -313,6 +317,7 @@ void VkRenderer::shutdown() {
 	acquiredImageIndex_ = 0;
 	currentFrameSlot_ = 0;
 	frameActive_ = false;
+    gpuTimingSums_ = {};
 	width_ = 0;
 	height_ = 0;
 	window_ = nullptr;
@@ -453,6 +458,87 @@ void VkRenderer::adjustFeedback(float zoomDelta, float rotationDelta, float deca
     feedbackZoom_ = std::clamp(feedbackZoom_ + zoomDelta, 0.985f, 1.035f);
     feedbackRotation_ = std::clamp(feedbackRotation_ + rotationDelta, -0.05f, 0.05f);
     feedbackDecay_ = std::clamp(feedbackDecay_ + decayDelta, 0.88f, 0.999f);
+}
+
+bool VkRenderer::initializeGpuTiming() {
+    if (!gpuTimingRequested_ || context_.device() == VK_NULL_HANDLE) return false;
+
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(context_.physicalDevice(), &properties);
+    std::uint32_t familyCount = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(context_.physicalDevice(), &familyCount, nullptr);
+    if (context_.graphicsQueueFamily() >= familyCount || properties.limits.timestampPeriod <= 0.0f)
+        return false;
+    std::vector<VkQueueFamilyProperties> families(familyCount);
+    vkGetPhysicalDeviceQueueFamilyProperties(context_.physicalDevice(), &familyCount, families.data());
+    gpuTimestampValidBits_ = families[context_.graphicsQueueFamily()].timestampValidBits;
+    gpuTimestampPeriodNs_ = properties.limits.timestampPeriod;
+    if (gpuTimestampValidBits_ == 0) {
+        std::cerr << "[perf] GPU timestamps unavailable on this graphics queue\n";
+        return false;
+    }
+
+    VkQueryPoolCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    info.queryCount = kGpuTimingQueryCount;
+    for (auto& frame : frames_) {
+        if (vkCreateQueryPool(context_.device(), &info, nullptr, &frame.gpuTimestampPool) != VK_SUCCESS) {
+            std::cerr << "[perf] could not allocate timestamp queries; CPU FPS remains available\n";
+            destroyGpuTiming();
+            return false;
+        }
+    }
+    gpuTimingReady_ = true;
+    std::cerr << "[perf] GPU timestamps active: " << gpuTimestampValidBits_
+              << " valid bits, " << gpuTimestampPeriodNs_ << " ns per tick\n";
+    return true;
+}
+
+void VkRenderer::destroyGpuTiming() {
+    if (context_.device() != VK_NULL_HANDLE) {
+        for (auto& frame : frames_) {
+            if (frame.gpuTimestampPool != VK_NULL_HANDLE)
+                vkDestroyQueryPool(context_.device(), frame.gpuTimestampPool, nullptr);
+            frame.gpuTimestampPool = VK_NULL_HANDLE;
+            frame.gpuTimestampsPending = false;
+        }
+    }
+    gpuTimingReady_ = false;
+    gpuTimestampPeriodNs_ = 0.0f;
+    gpuTimestampValidBits_ = 0;
+}
+
+void VkRenderer::collectGpuTiming(FrameResources& frame) {
+    if (!gpuTimingReady_ || !frame.gpuTimestampsPending) return;
+    frame.gpuTimestampsPending = false;
+    std::array<std::uint64_t, kGpuTimingQueryCount> ticks{};
+    // Fence has already signaled. No WAIT_BIT: this read must never stall rendering.
+    if (vkGetQueryPoolResults(context_.device(), frame.gpuTimestampPool,
+                              0, kGpuTimingQueryCount, sizeof(ticks), ticks.data(),
+                              sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
+    const auto times = gpuTimingIntervals(ticks, gpuTimestampValidBits_, gpuTimestampPeriodNs_);
+    if (!times.valid) return;
+    ++gpuTimingSums_.samples;
+    gpuTimingSums_.warpMs += times.warpMs;
+    gpuTimingSums_.geometryMs += times.geometryMs;
+    gpuTimingSums_.barrierMs += times.barrierMs;
+    gpuTimingSums_.compositeMs += times.compositeMs;
+    gpuTimingSums_.totalMs += times.totalMs;
+}
+
+VkRenderer::GpuTimingAverages VkRenderer::takeGpuTimingAverages() {
+    auto averages = gpuTimingSums_;
+    gpuTimingSums_ = {};
+    if (averages.samples != 0) {
+        const double count = static_cast<double>(averages.samples);
+        averages.warpMs /= count;
+        averages.geometryMs /= count;
+        averages.barrierMs /= count;
+        averages.compositeMs /= count;
+        averages.totalMs /= count;
+    }
+    return averages;
 }
 
 bool VkRenderer::createFrameResources() {
@@ -1717,6 +1803,8 @@ bool VkRenderer::acquireImage() {
 		return false;
 	}
 
+    collectGpuTiming(frame);
+
 	VkResult result = vkAcquireNextImageKHR(
 			context_.device(),
 			swapchain_.swapchain(),
@@ -1755,6 +1843,14 @@ bool VkRenderer::recordAndSubmitDraw() {
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (vkBeginCommandBuffer(cmd, &begin) != VK_SUCCESS) return false;
 
+    const bool timestamps = gpuTimingReady_ && frame.gpuTimestampPool != VK_NULL_HANDLE;
+    if (timestamps) {
+        // Safe here: slot fence was waited in acquireImage().
+        vkCmdResetQueryPool(cmd, frame.gpuTimestampPool, 0, kGpuTimingQueryCount);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            frame.gpuTimestampPool, kGpuQueryWarpStart);
+    }
+
     VkClearValue clear{};
     clear.color = {{0.0f, 0.0f, 0.0f, 1.0f}};
     VkRenderPassBeginInfo feedbackBegin{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
@@ -1791,6 +1887,10 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdDraw(cmd, 3, 1, 0, 0);
     }
 
+    if (timestamps)
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            frame.gpuTimestampPool, kGpuQueryWarpEnd);
+
     if (frame.shapeVertexCount >= 3) {
         const VkDeviceSize offset = 0;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shapePipeline_);
@@ -1808,6 +1908,9 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdDraw(cmd, frame.waveVertexCount, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
+    if (timestamps)
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            frame.gpuTimestampPool, kGpuQueryGeometryEnd);
 
     // The feedback render pass ends in SHADER_READ_ONLY_OPTIMAL. Synchronize its
     // color writes with the composite shader's subsequent texture reads.
@@ -1825,6 +1928,9 @@ bool VkRenderer::recordAndSubmitDraw() {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr,
                          0, nullptr, 1, &available);
+    if (timestamps)
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            frame.gpuTimestampPool, kGpuQueryCompositeStart);
 
     // Second pass: sample the newly drawn feedback image and present it.
     VkRenderPassBeginInfo compositeBegin{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
@@ -1856,6 +1962,9 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdDraw(cmd, 3, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
+    if (timestamps)
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            frame.gpuTimestampPool, kGpuQueryCompositeEnd);
 
     if (vkEndCommandBuffer(cmd) != VK_SUCCESS) return false;
     const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -1869,6 +1978,7 @@ bool VkRenderer::recordAndSubmitDraw() {
     submit.pSignalSemaphores = &frame.renderFinished;
     if (vkQueueSubmit(context_.graphicsQueue(), 1, &submit, frame.inFlight) != VK_SUCCESS)
         return false;
+    frame.gpuTimestampsPending = timestamps;
     feedbackReadIndex_ = writeIndex;
     return true;
 }
