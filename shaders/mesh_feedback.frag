@@ -29,6 +29,24 @@ void main() {
     float theta = atan(p.y, p.x);
     float distortion = 1.0 + 0.003 * ubo.style.z * sin(14.0 * radius - ubo.time * 0.7 + 5.0 * theta);
     vec2 prevUV = rotation * (p * distortion / zoom) + center + ubo.motion.xy + vUVOffset;
+    // TEMPORARY UV DIAGNOSTIC (delete/revert after investigating).
+    // Inspect the *unmodified* source UV before address-mode clamping or repeat.
+    // Yellow = non-finite UV; magenta = outside [0, 1].
+    // This diagnostic is rendered into the ping-pong feedback texture, so the
+    // colors can leave trails. Restart after reverting it to clear those trails.
+#define MILKDROPVK_DEBUG_UV_RANGE 1
+#if MILKDROPVK_DEBUG_UV_RANGE
+    if (any(isnan(prevUV)) || any(isinf(prevUV))) {
+        outColor = vec4(1.0, 1.0, 0.0, 1.0);
+        return;
+    }
+    if (any(lessThan(prevUV, vec2(0.0))) ||
+        any(greaterThan(prevUV, vec2(1.0)))) {
+        outColor = vec4(1.0, 0.0, 1.0, 1.0);
+        return;
+    }
+#endif
+
     // Original black-border mode, clamped-edge mode, or true repeat-sampling.
     // Repeat uses the renderer's repeat sampler; border/clamp use border sampler.
     if (ubo.meshDebug.w > 0.5 && ubo.meshDebug.w < 1.5) {
