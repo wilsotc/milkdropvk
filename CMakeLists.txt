@@ -150,6 +150,19 @@ target_compile_options(preset_audit PRIVATE -Wall -Wextra -Wpedantic)
 # Standalone DSP tests need no running audio daemon or graphics device.
 include(CTest)
 if(BUILD_TESTING)
+    # The visual-capture harness has pure-Python unit tests. Only register
+    # them when Pillow is available; it is optional for the Vulkan app.
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        execute_process(
+            COMMAND "${Python3_EXECUTABLE}" -c "import PIL"
+            RESULT_VARIABLE FIDELITY_PIL_AVAILABLE
+            OUTPUT_QUIET ERROR_QUIET)
+        if(FIDELITY_PIL_AVAILABLE EQUAL 0)
+            add_test(NAME fidelity_capture_framework
+                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fidelity_capture_test.py" -q)
+        endif()
+    endif()
     add_executable(audio_analysis_test
         tests/audio_analysis_test.cpp
         src/milkdrop/audio_analysis.cpp

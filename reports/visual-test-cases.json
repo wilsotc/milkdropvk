@@ -1,0 +1,460 @@
+{
+  "note": "Selection for manual visual comparison, NOT visual compatibility certification",
+  "group_totals": {
+    "baseline": 32,
+    "builtin_wave_modes": 112,
+    "custom_waves": 29,
+    "custom_shapes": 66,
+    "combined_geometry": 63,
+    "shader_only": 79,
+    "complex_mixed": 170
+  },
+  "selected": [
+    {
+      "group": "baseline",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+      "preset": "Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": false,
+        "custom_shapes": false,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored"
+      ]
+    },
+    {
+      "group": "baseline",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Ert (Wary Mix).milk",
+      "preset": "Aderrasi - Ert (Wary Mix).milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": false,
+        "custom_shapes": false,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored"
+      ]
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/3dRaGoNs & Unchained - Dragon Science.milk",
+      "preset": "3dRaGoNs & Unchained - Dragon Science.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": false,
+        "custom_shapes": false,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": true,
+        "wave_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "nWaveMode beyond line mode is parsed but not yet rendered with native MilkDrop geometry"
+      ]
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Bitterfeld (Crystal Border Mix).milk",
+      "preset": "Aderrasi - Bitterfeld (Crystal Border Mix).milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": false,
+        "custom_shapes": false,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": true,
+        "wave_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 0,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "nWaveMode beyond line mode is parsed but not yet rendered with native MilkDrop geometry"
+      ]
+    },
+    {
+      "group": "custom_waves",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - zen prophetmind WTF is it_v2 - Bitcore Tweak.milk",
+      "preset": "Eo.S. + Phat - zen prophetmind WTF is it_v2 - Bitcore Tweak.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 2,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "199 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "custom_waves",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/ORB - Saturns Rings.milk",
+      "preset": "ORB - Saturns Rings.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 2,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 4
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        }
+      },
+      "warnings": [
+        "50 unsupported static/metadata fields ignored",
+        "293 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "custom_shapes",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - Emergent factors.milk",
+      "preset": "Eo.S. + Phat - Emergent factors.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 4,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "148 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "custom_shapes",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S.+Phat - Flare_dig_mix.milk",
+      "preset": "Eo.S.+Phat - Flare_dig_mix.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 4,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 3
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "176 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "combined_geometry",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - vacuum deity watching you.milk",
+      "preset": "Eo.S. + Phat - vacuum deity watching you.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 1,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 1
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 1,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "173 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "combined_geometry",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Krash & Rovastar - Cerebral Demons - Phat + Eo.S. Killer Death Bunny Remix.milk",
+      "preset": "Krash & Rovastar - Cerebral Demons - Phat + Eo.S. Killer Death Bunny Remix.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": false,
+        "warp_shader_code": false,
+        "composite_shader_code": false,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 2,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 4
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 2,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        }
+      },
+      "warnings": [
+        "43 unsupported static/metadata fields ignored",
+        "233 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "shader_only",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Flexi + Martin - dive.milk",
+      "preset": "Flexi + Martin - dive.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": true,
+        "warp_shader_code": true,
+        "composite_shader_code": true,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 3
+        }
+      },
+      "warnings": [
+        "50 unsupported static/metadata fields ignored",
+        "211 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "shader_only",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Flexi + Rovastar - postcard from Fractopia.milk",
+      "preset": "Flexi + Rovastar - postcard from Fractopia.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": true,
+        "warp_shader_code": true,
+        "composite_shader_code": true,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 4
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 4
+        }
+      },
+      "warnings": [
+        "50 unsupported static/metadata fields ignored",
+        "360 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "complex_mixed",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/fed - slowfast 1.1.milk",
+      "preset": "fed - slowfast 1.1.milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": true,
+        "warp_shader_code": true,
+        "composite_shader_code": true,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 1,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        }
+      },
+      "warnings": [
+        "50 unsupported static/metadata fields ignored",
+        "163 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    },
+    {
+      "group": "complex_mixed",
+      "path": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Flexi + bdrv - what to do [Phat edit].milk",
+      "preset": "Flexi + bdrv - what to do [Phat edit].milk",
+      "gpu_warp_candidate": true,
+      "features": {
+        "per_frame": true,
+        "per_pixel": true,
+        "custom_waves": true,
+        "custom_shapes": true,
+        "shader_code": true,
+        "warp_shader_code": true,
+        "composite_shader_code": true,
+        "nondefault_wave_mode": false,
+        "wave_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 0,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 0
+        },
+        "shape_usage": {
+          "slots_defined": 4,
+          "slots_enabled_static": 1,
+          "slots_potentially_dynamic": 0,
+          "slots_scripted": 2
+        }
+      },
+      "warnings": [
+        "50 unsupported static/metadata fields ignored",
+        "189 custom shape/wave/shader fields skipped (not implemented)"
+      ]
+    }
+  ]
+}

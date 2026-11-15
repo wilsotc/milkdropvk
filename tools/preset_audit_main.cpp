@@ -49,13 +49,26 @@ std::string quotedCsv(std::string_view field) {
 }
 void writeJson(std::ostream& out, const std::vector<PresetAudit>& data) {
     const auto summary = milkdropvk::summarizePresets(data);
-    out << "{\n  \"schema_version\": 1,\n  \"note\": \"Parse success does not imply visual fidelity\",\n  \"summary\": {"
+    out << "{\n  \"schema_version\": 2,\n  \"note\": \"Parse success does not imply visual fidelity\",\n  \"summary\": {"
         << "\"total\":" << summary.total << ",\"parsed_no_detected_limitations\":" << summary.parsed
         << ",\"parsed_subset\":" << summary.partial << ",\"parse_failed\":" << summary.parseFailed
         << ",\"unsupported_format\":" << summary.unsupportedFormat
         << ",\"gpu_warp_candidates\":" << summary.gpuWarpCandidates
         << ",\"custom_waves\":" << summary.customWaves << ",\"custom_shapes\":" << summary.customShapes
-        << ",\"shader_code\":" << summary.shaderCode << "},\n  \"presets\": [\n";
+        << ",\"shader_code\":" << summary.shaderCode
+        << ",\"warp_shader_code\":" << summary.warpShaderCode
+        << ",\"composite_shader_code\":" << summary.compositeShaderCode
+        << ",\"custom_waves_enabled_static\":" << summary.customWavesEnabled
+        << ",\"custom_shapes_enabled_static\":" << summary.customShapesEnabled
+        << ",\"custom_waves_potentially_dynamic\":" << summary.customWavesPotentiallyDynamic
+        << ",\"custom_shapes_potentially_dynamic\":" << summary.customShapesPotentiallyDynamic
+        << ",\"custom_waves_scripted\":" << summary.customWavesScripted
+        << ",\"custom_shapes_scripted\":" << summary.customShapesScripted
+        << ",\"wave_slots_defined\":" << summary.waveSlotsDefined
+        << ",\"shape_slots_defined\":" << summary.shapeSlotsDefined
+        << ",\"wave_slots_enabled_static\":" << summary.waveSlotsEnabled
+        << ",\"shape_slots_enabled_static\":" << summary.shapeSlotsEnabled
+        << "},\n  \"presets\": [\n";
     for (std::size_t i = 0; i < data.size(); ++i) {
         const auto& p = data[i];
         out << "    {\"path\":" << escaped(p.path) << ",\"status\":" << escaped(p.status())
@@ -67,8 +80,18 @@ void writeJson(std::ostream& out, const std::vector<PresetAudit>& data) {
             << ",\"custom_waves\":" << (p.features.customWaves ? "true" : "false")
             << ",\"custom_shapes\":" << (p.features.customShapes ? "true" : "false")
             << ",\"shader_code\":" << (p.features.shaderCode ? "true" : "false")
+            << ",\"warp_shader_code\":" << (p.features.warpShaderCode ? "true" : "false")
+            << ",\"composite_shader_code\":" << (p.features.compositeShaderCode ? "true" : "false")
             << ",\"nondefault_wave_mode\":" << (p.features.nonDefaultWaveMode ? "true" : "false")
-            << "},\"warnings\":[";
+            << ",\"wave_usage\":{\"slots_defined\":" << p.features.waves.slotsDefined
+            << ",\"slots_enabled_static\":" << p.features.waves.slotsEnabledStatic
+            << ",\"slots_potentially_dynamic\":" << p.features.waves.slotsPotentiallyDynamic
+            << ",\"slots_scripted\":" << p.features.waves.slotsScripted
+            << "},\"shape_usage\":{\"slots_defined\":" << p.features.shapes.slotsDefined
+            << ",\"slots_enabled_static\":" << p.features.shapes.slotsEnabledStatic
+            << ",\"slots_potentially_dynamic\":" << p.features.shapes.slotsPotentiallyDynamic
+            << ",\"slots_scripted\":" << p.features.shapes.slotsScripted
+            << "}},\"warnings\":[";
         for (std::size_t n = 0; n < p.warnings.size(); ++n) {
             if (n) out << ',';
             out << escaped(p.warnings[n]);
@@ -78,7 +101,7 @@ void writeJson(std::ostream& out, const std::vector<PresetAudit>& data) {
     out << "  ]\n}\n";
 }
 void writeCsv(std::ostream& out, const std::vector<PresetAudit>& data) {
-    out << "path,status,parsed,gpu_warp_candidate,per_frame,per_pixel,custom_waves,custom_shapes,shader_code,nondefault_wave_mode,parse_error,warnings\n";
+    out << "path,status,parsed,gpu_warp_candidate,per_frame,per_pixel,custom_waves,custom_shapes,shader_code,nondefault_wave_mode,parse_error,warnings,warp_shader_code,composite_shader_code,wave_slots_defined,wave_slots_enabled_static,wave_slots_potentially_dynamic,wave_slots_scripted,shape_slots_defined,shape_slots_enabled_static,shape_slots_potentially_dynamic,shape_slots_scripted\n";
     for (const auto& p : data) {
         std::string warnings;
         for (const auto& w : p.warnings) {
@@ -88,7 +111,12 @@ void writeCsv(std::ostream& out, const std::vector<PresetAudit>& data) {
         out << quotedCsv(p.path) << ',' << quotedCsv(p.status()) << ',' << p.parsed << ','
             << p.gpuWarpCandidate << ',' << p.features.perFrame << ',' << p.features.perPixel << ','
             << p.features.customWaves << ',' << p.features.customShapes << ',' << p.features.shaderCode << ','
-            << p.features.nonDefaultWaveMode << ',' << quotedCsv(p.parseError) << ',' << quotedCsv(warnings) << '\n';
+            << p.features.nonDefaultWaveMode << ',' << quotedCsv(p.parseError) << ',' << quotedCsv(warnings)
+            << ',' << p.features.warpShaderCode << ',' << p.features.compositeShaderCode
+            << ',' << p.features.waves.slotsDefined << ',' << p.features.waves.slotsEnabledStatic
+            << ',' << p.features.waves.slotsPotentiallyDynamic << ',' << p.features.waves.slotsScripted
+            << ',' << p.features.shapes.slotsDefined << ',' << p.features.shapes.slotsEnabledStatic
+            << ',' << p.features.shapes.slotsPotentiallyDynamic << ',' << p.features.shapes.slotsScripted << '\n';
     }
 }
 void usage(const char* name) {
@@ -147,7 +175,15 @@ int main(int argc, char** argv) {
               << " gpu_warp_candidates=" << counts.gpuWarpCandidates << '\n'
               << "[preset-audit] custom_waves=" << counts.customWaves
               << " custom_shapes=" << counts.customShapes
-              << " shader_code=" << counts.shaderCode << '\n';
+              << " shader_code=" << counts.shaderCode << '\n'
+              << "[preset-audit] active_static(waves=" << counts.customWavesEnabled
+              << ", shapes=" << counts.customShapesEnabled << ")"
+              << " potentially_dynamic(waves=" << counts.customWavesPotentiallyDynamic
+              << ", shapes=" << counts.customShapesPotentiallyDynamic << ")"
+              << " scripted(waves=" << counts.customWavesScripted
+              << ", shapes=" << counts.customShapesScripted << ")"
+              << " shaders(warp=" << counts.warpShaderCode
+              << ", composite=" << counts.compositeShaderCode << ")" << '\n';
     std::size_t shown = 0;
     for (const auto& p : audited) {
         if (p.status() == "parsed_no_detected_limitations") continue;

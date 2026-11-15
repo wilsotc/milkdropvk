@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 
 
-def compare(reference_path: Path, candidate_path: Path, output_path: Path, metrics_path: Path):
+def compare(reference_path: Path, candidate_path: Path, output_path: Path, metrics_path: Path, reference_label: str = "Reference (MilkDrop3)", candidate_label: str = "MilkDropVK"):
     try:
         from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageStat
     except ImportError as exc:
@@ -47,8 +47,8 @@ def compare(reference_path: Path, candidate_path: Path, output_path: Path, metri
     montage = Image.new("RGB", (w * 3 + margin * 4, h + label_height + margin * 2), (24, 24, 28))
     contrast_diff = ImageEnhance.Brightness(diff).enhance(4.0)
     for i, (label, frame) in enumerate((
-        ("Reference (MilkDrop3)", reference),
-        ("MilkDropVK", candidate),
+        (reference_label, reference),
+        (candidate_label, candidate),
         ("Absolute pixel difference x4", contrast_diff),
     )):
         x = margin + i * (w + margin)

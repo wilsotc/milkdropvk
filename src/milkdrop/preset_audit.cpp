@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 
@@ -26,12 +28,84 @@ bool hasNumberedSuffix(std::string_view key, std::string_view prefix) {
     return std::all_of(key.begin() + static_cast<std::ptrdiff_t>(prefix.size()), key.end(),
                        [](unsigned char c) { return std::isdigit(c) != 0; });
 }
-bool isBuiltinWaveKey(std::string_view key) {
-    constexpr std::string_view keys[] = {
-        "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y",
-        "wave_scale", "wave_smoothing", "wave_mode"
-    };
-    return std::find(std::begin(keys), std::end(keys), key) != std::end(keys);
+// Only numbered custom-element fields are custom elements. Ordinary wave_r,
+// wave_x etc. are built-in waveform settings, not custom wave definitions.
+bool parseSlotKey(std::string_view key, std::string_view prefix,
+                  int& index, std::string_view& attribute) {
+    if (!key.starts_with(prefix)) return false;
+    auto rest = key.substr(prefix.size());
+    const auto delimiter = rest.find('_');
+    if (delimiter == std::string_view::npos || delimiter == 0 || delimiter > 3 ||
+        !std::all_of(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(delimiter),
+                     [](unsigned char c) { return std::isdigit(c) != 0; })) return false;
+    int parsed = 0;
+    for (std::size_t n = 0; n < delimiter; ++n) parsed = parsed * 10 + (rest[n] - '0');
+    index = parsed;
+    attribute = rest.substr(delimiter + 1);
+    return !attribute.empty();
+}
+bool scriptField(std::string_view attribute) {
+    return attribute.starts_with("per_frame") || attribute.starts_with("per_point") ||
+           attribute.starts_with("init");
+}
+bool meaningfulScript(std::string_view value) {
+    const auto comment = value.find("//");
+    return !trim(value.substr(0, comment)).empty();
+}
+bool scriptAssignsEnabled(std::string_view script) {
+    // This is conservative syntactic detection, not EEL execution. It detects
+    // "enabled = ..." (including compound assignment), ignoring // comments.
+    std::istringstream lines{std::string(script)};
+    std::string line;
+    while (std::getline(lines, line)) {
+        const auto comment = line.find("//");
+        line = lower(line.substr(0, comment));
+        for (std::size_t at = line.find("enabled"); at != std::string::npos;
+             at = line.find("enabled", at + 7)) {
+            if (at && (std::isalnum(static_cast<unsigned char>(line[at - 1])) || line[at - 1] == '_')) continue;
+            const std::size_t end = at + 7;
+            if (end < line.size() && (std::isalnum(static_cast<unsigned char>(line[end])) || line[end] == '_')) continue;
+            std::size_t pos = line.find_first_not_of(" \t", end);
+            if (pos != std::string::npos && line[pos] == '=') return true;
+            if (pos != std::string::npos && std::string_view("+-*/%&|^").find(line[pos]) != std::string_view::npos &&
+                pos + 1 < line.size() && line[pos + 1] == '=') return true;
+        }
+    }
+    return false;
+}
+struct ElementSlot {
+    bool enabledStatic = false;
+    bool unknownEnabled = false;
+    bool scripted = false;
+    std::string code;
+};
+void observeSlot(std::map<int, ElementSlot>& slots, int index, std::string_view attribute,
+                 std::string_view value) {
+    auto& slot = slots[index];
+    if (attribute == "enabled") {
+        const auto trimmed = trim(value);
+        char* end = nullptr;
+        const double parsed = std::strtod(trimmed.c_str(), &end);
+        if (end != trimmed.c_str() && *end == '\0' && std::isfinite(parsed))
+            slot.enabledStatic = parsed != 0.0;
+        else slot.unknownEnabled = true;
+    }
+    if (scriptField(attribute) && meaningfulScript(value)) {
+        slot.scripted = true;
+        slot.code.append(value);
+        slot.code.push_back('\n');
+    }
+}
+PresetElementUsage usage(const std::map<int, ElementSlot>& slots) {
+    PresetElementUsage result;
+    result.slotsDefined = slots.size();
+    for (const auto& [index, slot] : slots) {
+        (void)index;
+        result.slotsEnabledStatic += slot.enabledStatic;
+        result.slotsPotentiallyDynamic += (slot.unknownEnabled || scriptAssignsEnabled(slot.code));
+        result.slotsScripted += slot.scripted;
+    }
+    return result;
 }
 } // namespace
 
@@ -62,6 +136,7 @@ PresetAudit inspectPresetText(std::string_view path, std::string_view contents) 
         return result;
     }
 
+    std::map<int, ElementSlot> waves, shapes;
     std::istringstream lines{std::string(contents)};
     std::string line;
     bool inside = false;
@@ -83,15 +158,22 @@ PresetAudit inspectPresetText(std::string_view path, std::string_view contents) 
             result.features.perFrame = true;
         if (hasNumberedSuffix(key, "per_pixel_") || hasNumberedSuffix(key, "per_vertex_"))
             result.features.perPixel = true;
-        if (starts(key, "wavecode_") || (starts(key, "wave_") && !isBuiltinWaveKey(key)))
-            result.features.customWaves = true;
-        if (starts(key, "shapecode_") || starts(key, "shape_"))
-            result.features.customShapes = true;
-        if (starts(key, "warp_") || starts(key, "comp_"))
-            result.features.shaderCode = true;
+        int index = -1;
+        std::string_view attribute;
+        if (parseSlotKey(key, "wavecode_", index, attribute) ||
+            parseSlotKey(key, "wave_", index, attribute)) {
+            observeSlot(waves, index, attribute, value);
+        }
+        if (parseSlotKey(key, "shapecode_", index, attribute) ||
+            parseSlotKey(key, "shape_", index, attribute)) {
+            observeSlot(shapes, index, attribute, value);
+        }
+        // Shader text consists of numbered chunks. Merely setting the built-in
+        // "warp" parameter must not be interpreted as a custom shader.
+        if (hasNumberedSuffix(key, "warp_") && meaningfulScript(value)) result.features.warpShaderCode = true;
+        if (hasNumberedSuffix(key, "comp_") && meaningfulScript(value)) result.features.compositeShaderCode = true;
         if (key == "nwavemode" || key == "wave_mode") {
             try {
-                // Treat unknown EEL-like expressions as not-yet-verifiable.
                 std::size_t consumed = 0;
                 const double mode = std::stod(value, &consumed);
                 if (consumed == value.size() && std::isfinite(mode) && mode != 0.0)
@@ -101,6 +183,12 @@ PresetAudit inspectPresetText(std::string_view path, std::string_view contents) 
             }
         }
     }
+    result.features.waves = usage(waves);
+    result.features.shapes = usage(shapes);
+    result.features.customWaves = result.features.waves.slotsDefined != 0;
+    result.features.customShapes = result.features.shapes.slotsDefined != 0;
+    result.features.shaderCode = result.features.warpShaderCode || result.features.compositeShaderCode;
+
     PresetScript parser;
     std::string error;
     result.parsed = parser.loadText(contents, error);
@@ -150,6 +238,18 @@ PresetAuditSummary summarizePresets(const std::vector<PresetAudit>& entries) {
         result.customWaves += e.features.customWaves;
         result.customShapes += e.features.customShapes;
         result.shaderCode += e.features.shaderCode;
+        result.warpShaderCode += e.features.warpShaderCode;
+        result.compositeShaderCode += e.features.compositeShaderCode;
+        result.customWavesEnabled += e.features.waves.slotsEnabledStatic != 0;
+        result.customShapesEnabled += e.features.shapes.slotsEnabledStatic != 0;
+        result.customWavesPotentiallyDynamic += e.features.waves.slotsPotentiallyDynamic != 0;
+        result.customShapesPotentiallyDynamic += e.features.shapes.slotsPotentiallyDynamic != 0;
+        result.customWavesScripted += e.features.waves.slotsScripted != 0;
+        result.customShapesScripted += e.features.shapes.slotsScripted != 0;
+        result.waveSlotsDefined += e.features.waves.slotsDefined;
+        result.shapeSlotsDefined += e.features.shapes.slotsDefined;
+        result.waveSlotsEnabled += e.features.waves.slotsEnabledStatic;
+        result.shapeSlotsEnabled += e.features.shapes.slotsEnabledStatic;
     }
     return result;
 }

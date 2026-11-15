@@ -1,0 +1,9 @@
+INFO: GL_VERSION: OpenGL ES 3.2 Mesa 26.2.4-arch1.1
+INFO: GL_SHADING_LANGUAGE_VERSION: OpenGL ES GLSL ES 3.20
+INFO: GL_VENDOR: AMD
+INFO: Using data directory: /usr/share/projectM
+[projectM] config file: /home/chris/.projectM/config.inp
+INFO: Using config from /home/chris/.projectM/config.inp
+INFO: Opened audio capture device index=0 devId=2: HD Pro Webcam C920 Analog Stereo
+fps: 35
+
