@@ -81,3 +81,37 @@ inline std::vector<WaveVertex> makeCircularMilkdropWave(
     }
     return vertices;
 }
+
+
+// MilkDrop built-in waveform mode 6: one horizontal oscilloscope trace.
+// Input PCM is already normalized to [-1,+1]. Unlike mode 0, this mode
+// preserves the waveform's sample order along the horizontal axis.
+// This is geometry-level support; it is not a claim of pixel-exact parity.
+inline std::vector<WaveVertex> makeLineMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset) {
+    constexpr int kLineSamples = 480;
+    constexpr int offset = (kWaveformSamples - kLineSamples) / 2;
+    constexpr float amplitudeScale = 0.35f;
+    const float smoothing = std::clamp(preset.waveSmoothing, 0.0f, 1.0f);
+    const float centerX = 2.0f * preset.waveX - 1.0f;
+    const float centerY = 1.0f - 2.0f * preset.waveY;
+    std::vector<WaveVertex> vertices;
+    vertices.reserve(kLineSamples);
+    float prior = 0.0f;
+    for (int i = 0; i < kLineSamples; ++i) {
+        const int index = i + offset;
+        const float sample = 0.5f * (sound.waveform[0][index] + sound.waveform[1][index]);
+        const float filtered = i == 0 ? sample :
+            (1.0f - smoothing) * sample + smoothing * prior;
+        prior = filtered;
+        WaveVertex v{};
+        v.x = centerX + 2.0f * static_cast<float>(i) / (kLineSamples - 1) - 1.0f;
+        v.y = centerY - amplitudeScale * preset.waveScale * filtered;
+        v.r = preset.waveR;
+        v.g = preset.waveG;
+        v.b = preset.waveB;
+        v.a = preset.waveA;
+        vertices.push_back(v);
+    }
+    return vertices;
+}

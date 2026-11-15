@@ -122,10 +122,16 @@
       "semantic_expectations": {
         "feedback": {
           "waveMode": 6
+        },
+        "probe": {
+          "lineVertexCount": 480,
+          "lineFirstX": -1,
+          "lineLastX": 1,
+          "lineFirstY": 0
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "Native CPU line geometry implemented; Vulkan output has not been visually verified"
     },
     {
       "group": "builtin_wave_modes",

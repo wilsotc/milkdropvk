@@ -134,6 +134,10 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
             currentFrame_.timeSeconds, currentFrame_.width, currentFrame_.height));
         return;
     }
+    if (preset_.loaded() && preset_.feedback().waveMode == 6) {
+        renderer.drawWaves(makeLineMilkdropWave(currentSound_, preset_.feedback()));
+        return;
+    }
     std::vector<WaveVertex> wave;
     wave.reserve(512);
 

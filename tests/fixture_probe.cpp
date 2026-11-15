@@ -44,6 +44,8 @@ int main(int argc, char** argv) {
         const auto circle = f.waveMode == 0 ?
             makeCircularMilkdropWave(silence, f, time, frame.width, frame.height) :
             std::vector<WaveVertex>{};
+        const auto line = f.waveMode == 6 ? makeLineMilkdropWave(silence, f) :
+            std::vector<WaveVertex>{};
 
         // Canonical names are the public PresetFeedback interface, independent
         // of the textual MilkDrop aliases (fDecay, bTexWrap, nWaveMode, etc.).
@@ -67,6 +69,12 @@ int main(int argc, char** argv) {
         if (!circle.empty())
             std::cout << ",\"circleFirstX\":" << circle.front().x
                       << ",\"circleFirstY\":" << circle.front().y;
+        // The silent line's geometry can be checked exactly without a GPU.
+        std::cout << ",\"lineVertexCount\":" << line.size();
+        if (!line.empty())
+            std::cout << ",\"lineFirstX\":" << line.front().x
+                      << ",\"lineLastX\":" << line.back().x
+                      << ",\"lineFirstY\":" << line.front().y;
         std::cout << "}\n";
         return 0;
     } catch (const std::exception& ex) {
