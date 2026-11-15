@@ -136,6 +136,17 @@ if(MILKDROPVK_BUILD_SHADERS)
 	add_dependencies(milkdropvk milkdropvk_shaders)
 endif()
 
+# Audit target is also available in non-test/release builds.
+add_executable(preset_audit
+    tools/preset_audit_main.cpp
+    src/milkdrop/preset_audit.cpp
+    src/milkdrop/preset_script.cpp
+    src/milkdrop/preset_gpu_warp.cpp
+    src/milkdrop/preset_warp_mesh.cpp
+    src/milkdrop/preset_expression.cpp)
+target_include_directories(preset_audit PRIVATE src)
+target_compile_options(preset_audit PRIVATE -Wall -Wextra -Wpedantic)
+
 # Standalone DSP tests need no running audio daemon or graphics device.
 include(CTest)
 if(BUILD_TESTING)
@@ -159,6 +170,17 @@ if(BUILD_TESTING)
     target_include_directories(audio_analysis_benchmark PRIVATE src)
     target_compile_options(audio_analysis_benchmark PRIVATE -O2 -Wall -Wextra -Wpedantic)
     milkdropvk_audio_fft_backend(audio_analysis_benchmark)
+
+    add_executable(preset_audit_test
+        tests/preset_audit_test.cpp
+        src/milkdrop/preset_audit.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(preset_audit_test PRIVATE src)
+    target_compile_options(preset_audit_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME preset_audit COMMAND preset_audit_test)
 
     add_executable(preset_compatibility_test
         tests/preset_compatibility_test.cpp
