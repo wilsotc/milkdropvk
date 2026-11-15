@@ -13,3 +13,13 @@ build-*/
 *.spv
 *.swp
 *~
+
+# MilkDropVK generated local artifacts (not source or test fixtures)
+/reports/fidelity/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/perf.data
+/perf.data.old
