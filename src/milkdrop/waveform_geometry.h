@@ -432,3 +432,69 @@ inline std::vector<WaveVertex> makeDerivativeMilkdropWave(
     }
     return result;
 }
+
+
+// Built-in MilkDrop mode 5: explosive hash. Both stereo channels contribute
+// quadratically to the X/Y displacement, including samples 32 frames ahead.
+// The resulting shape rotates slowly with time; unlike mode 1 it is an open
+// line strip, and unlike mode 3 its alpha is controlled by fWaveAlpha.
+// Reference: projectM Waveforms/ExplosiveHash.cpp and Waveform.cpp.
+inline std::vector<WaveVertex> makeExplosiveHashMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset,
+    double timeSeconds, unsigned width, unsigned height) {
+    constexpr int samples = 480;
+    static_assert(samples + 32 <= kWaveformSamples);
+    const auto left = wave_line_detail::processSamples(sound, 0, preset);
+    const auto right = wave_line_detail::processSamples(sound, 1, preset);
+    const float aspectX = (height > width && height) ?
+        static_cast<float>(width) / static_cast<float>(height) : 1.0f;
+    const float aspectY = (width > height && width) ?
+        static_cast<float>(height) / static_cast<float>(width) : 1.0f;
+    const float centerX = 2.0f * preset.waveX - 1.0f;
+    const float centerY = 1.0f - 2.0f * preset.waveY;
+    const float angle = static_cast<float>(timeSeconds * 0.3);
+    const float cosine = std::cos(angle);
+    const float sine = std::sin(angle);
+    // Match the reduced opacity used for centered spiro and explosive hash.
+    const unsigned size = std::max(width, height);
+    const float alphaScale = size <= 256 ? 0.07f :
+                             size <= 512 ? 0.09f :
+                             size <= 1024 ? 0.11f :
+                             size <= 2048 ? 0.13f : 0.15f;
+    const float alpha = std::clamp(preset.waveA * alphaScale, 0.0f, 1.0f);
+
+    std::array<WaveVertex, samples> raw{};
+    for (int i = 0; i < samples; ++i) {
+        const float l = left[i];
+        const float r = right[i];
+        const float lAhead = left[i + 32];
+        const float rAhead = right[i + 32];
+        const float x0 = r * lAhead + l * rAhead;
+        const float y0 = r * r - lAhead * lAhead;
+        auto& v = raw[i];
+        v.x = centerX + (x0 * cosine - y0 * sine) * aspectY;
+        // projectM waveform coordinates are Y-down; Vulkan NDC is Y-up.
+        v.y = centerY - (x0 * sine + y0 * cosine) * aspectX;
+        v.r = preset.waveR;
+        v.g = preset.waveG;
+        v.b = preset.waveB;
+        v.a = alpha;
+    }
+
+    // Use the same four-tap interpolator as the other MilkDrop wave modes.
+    std::vector<WaveVertex> vertices;
+    vertices.reserve(samples * 2 - 1);
+    for (int i = 0; i < samples; ++i) {
+        vertices.push_back(raw[i]);
+        if (i == samples - 1) break;
+        const auto& a = raw[std::max(0, i - 1)];
+        const auto& b = raw[i];
+        const auto& c = raw[i + 1];
+        const auto& d = raw[std::min(samples - 1, i + 2)];
+        WaveVertex mid = b;
+        mid.x = -0.075f * a.x + 0.575f * b.x + 0.575f * c.x - 0.075f * d.x;
+        mid.y = -0.075f * a.y + 0.575f * b.y + 0.575f * c.y - 0.075f * d.y;
+        vertices.push_back(mid);
+    }
+    return vertices;
+}

@@ -172,6 +172,12 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
             currentSound_, preset_.feedback(), currentFrame_.width));
         return;
     }
+    if (preset_.loaded() && preset_.feedback().waveMode == 5) {
+        renderer.drawWaves(makeExplosiveHashMilkdropWave(
+            currentSound_, preset_.feedback(), currentFrame_.timeSeconds,
+            currentFrame_.width, currentFrame_.height));
+        return;
+    }
     if (preset_.loaded() && preset_.feedback().waveMode == 6) {
         renderer.drawWaves(makeLineMilkdropWave(currentSound_, preset_.feedback()));
         return;

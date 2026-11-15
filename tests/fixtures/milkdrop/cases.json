@@ -128,14 +128,20 @@
       "preset": "wave_mode_5.milk",
       "feature": "nWaveMode=5",
       "pair": "wave_mode_0_to_7",
-      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "notes": "Only waveform mode changes; explosive hash combines stereo channels quadratically with time rotation",
       "semantic_expectations": {
         "feedback": {
           "waveMode": 5
+        },
+        "probe": {
+          "explosiveVertexCount": 959,
+          "explosiveFirstX": 0.0,
+          "explosiveFirstY": 0.0,
+          "explosiveFirstA": 0.13
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU-tested explosive hash stereo cross-terms and time rotation; GPU output not yet visually verified"
     },
     {
       "group": "builtin_wave_modes",
@@ -494,6 +500,7 @@
       "feature": "bInvert",
       "pair": "invert",
       "semantic_expectations": {
+        "feedback": {"invert": false},
         "probe": {
           "hasPerPixel": false
         }
@@ -506,14 +513,15 @@
       "preset": "invert_on.milk",
       "feature": "bInvert",
       "pair": "invert",
-      "notes": "Known unsupported output setting in MilkDropVK; should be recorded as feature gap",
+      "notes": "Parsed as a static or per-frame output flag; inverted presentation still requires GPU verification",
       "semantic_expectations": {
+        "feedback": {"invert": true},
         "probe": {
           "hasPerPixel": false
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "bInvert is currently ignored in the rendering pipeline"
+      "rendering_status": "not_verified",
+      "rendering_gap": "bInvert is applied in the Vulkan composite pass; GPU output not yet verified"
     }
   ],
   "semantic_schema_version": 1,

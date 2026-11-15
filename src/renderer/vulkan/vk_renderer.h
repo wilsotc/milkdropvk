@@ -71,7 +71,7 @@ private:
         float motion[4] = {0.0f, 0.0f, 0.5f, 0.5f}; // dx,dy,cx,cy
         float style[4] = {1.0f, 1.0f, 0.0f, 0.0f}; // sx,sy,warp,-
         float meshDebug[4] = {64.0f, 48.0f, 0.0f, 0.0f}; // cols,rows,grid,address
-        float uvDiagnostic[4] = {}; // stage mode, reserved
+        float uvDiagnostic[4] = {}; // stage mode, invert output, reserved, reserved
     };
     static_assert(sizeof(GlobalUniforms) == 112);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);

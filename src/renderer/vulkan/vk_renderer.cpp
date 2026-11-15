@@ -860,6 +860,9 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
         ? (presetFeedback_.texWrap ? 2u : 0u) : feedbackAddressMode_;
     ubo.meshDebug[3] = static_cast<float>(addressMode);
     ubo.uvDiagnostic[0] = static_cast<float>(uvDiagnosticMode_);
+    // The final composite pass must not feed presentation effects back into
+    // the next frame. uvDiagnostic.y is reserved for bInvert, not a UV mode.
+    ubo.uvDiagnostic[1] = presetFeedbackActive_ && presetFeedback_.invert ? 1.0f : 0.0f;
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
         reportEffectiveUvMapping(ubo);
     }

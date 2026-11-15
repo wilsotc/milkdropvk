@@ -27,13 +27,14 @@ std::string baseName(const std::string& key) {
         {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
         {"nwavemode", "wave_mode"}, {"fwavex", "wave_x"}, {"fwavey", "wave_y"},
         {"fwaveparam", "wave_mystery"}, {"bwavedots", "wave_usedots"}, {"badditivewaves", "wave_additive"},
-        {"bwavethick", "wave_thick"}, {"btexwrap", "tex_wrap"}
+        {"bwavethick", "wave_thick"}, {"btexwrap", "tex_wrap"},
+        {"binvert", "invert"}
     };
     if (const auto it = aliases.find(key); it != aliases.end()) return it->second;
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap"};
+    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -100,7 +101,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             {"wave_usedots", defaults.waveDots ? 1.0 : 0.0},
             {"wave_additive", defaults.waveAdditive ? 1.0 : 0.0},
             {"wave_thick", defaults.waveThick ? 1.0 : 0.0},
-            {"tex_wrap", defaults.texWrap ? 1.0 : 0.0}};
+            {"tex_wrap", defaults.texWrap ? 1.0 : 0.0},
+            {"invert", defaults.invert ? 1.0 : 0.0}};
 
     std::map<int, std::string> initLines;
     std::map<int, std::string> frameLines;
@@ -184,8 +186,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (ignoredSettings) candidate.warnings_.push_back(std::to_string(ignoredSettings) + " unsupported static/metadata fields ignored");
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
     if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " custom shape/wave/shader fields skipped (not implemented)");
-    if (candidate.feedback_.waveMode != 0 && candidate.feedback_.waveMode != 1 && candidate.feedback_.waveMode != 2 && candidate.feedback_.waveMode != 3 && candidate.feedback_.waveMode != 4 && candidate.feedback_.waveMode != 6 && candidate.feedback_.waveMode != 7)
-        candidate.warnings_.push_back("native waveform geometry supports nWaveMode=0, 1, 2, 3, 4, 6, and 7; other modes retain a legacy fallback");
+    if (candidate.feedback_.waveMode != 0 && candidate.feedback_.waveMode != 1 && candidate.feedback_.waveMode != 2 && candidate.feedback_.waveMode != 3 && candidate.feedback_.waveMode != 4 && candidate.feedback_.waveMode != 5 && candidate.feedback_.waveMode != 6 && candidate.feedback_.waveMode != 7)
+        candidate.warnings_.push_back("native waveform geometry supports nWaveMode=0, 1, 2, 3, 4, 5, 6, and 7; other modes retain a legacy fallback");
     // GPU support is optional; unsupported constructs keep the CPU renderer.
     if (!candidate.perPixel_.empty()) {
         std::string ignored;
@@ -254,6 +256,7 @@ void PresetScript::refreshFeedback() {
     feedback_.waveAdditive = get("wave_additive") > 0.5;
     feedback_.waveThick = get("wave_thick") > 0.5;
     feedback_.texWrap = get("tex_wrap") > 0.5;
+    feedback_.invert = get("invert") > 0.5;
 }
 
 double PresetScript::variable(const std::string& name) const {

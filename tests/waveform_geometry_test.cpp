@@ -303,5 +303,71 @@ int main() {
     auto lowOpacity = makeDerivativeMilkdropWave(impulse, derivativePreset, 1600);
     assert(std::abs(lowOpacity.front().a - 0.31f) < 1e-6f);
 
+    // Mode 5 explosive hash: 480 PCM samples -> 959 interpolated vertices.
+    // Silent PCM collapses all vertices at wave_x / wave_y, but alpha
+    // remains fWaveAlpha * the mode's resolution-dependent attenuation.
+    PresetFeedback explosivePreset{};
+    explosivePreset.waveMode = 5;
+    explosivePreset.waveSmoothing = 0.0f;
+    explosivePreset.waveA = 1.0f;
+    const auto explosiveSilent = makeExplosiveHashMilkdropWave(
+        SoundInfo{}, explosivePreset, 0.0, 1600, 900);
+    assert(explosiveSilent.size() == 959);
+    for (const auto& v : explosiveSilent) {
+        assert(std::abs(v.x) < 1e-6f);
+        assert(std::abs(v.y) < 1e-6f);
+        assert(std::abs(v.a - 0.13f) < 1e-6f);
+    }
+    // Right[0] makes y0=+1; Left[32] makes y0=-1. When both are
+    // present, their product x0=1 and y0=0: stereo cross-channel mixing.
+    SoundInfo hashPCM{};
+    hashPCM.waveform[1][0] = 1.0f;
+    const auto rightHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, 0.0, 1600, 900);
+    assert(std::abs(rightHash.front().x) < 1e-6f);
+    assert(std::abs(rightHash.front().y + 1.0f) < 1e-6f);
+    hashPCM.waveform[1][0] = 0.0f;
+    hashPCM.waveform[0][32] = 1.0f;
+    const auto leftHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, 0.0, 1600, 900);
+    assert(std::abs(leftHash.front().x) < 1e-6f);
+    assert(std::abs(leftHash.front().y - 1.0f) < 1e-6f);
+    hashPCM.waveform[1][0] = 1.0f;
+    const auto stereoHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, 0.0, 1600, 900);
+    assert(std::abs(stereoHash.front().x - 0.5625f) < 1e-6f);
+    assert(std::abs(stereoHash.front().y) < 1e-6f);
+    // Rotation by 90 degrees changes XY projection, not input channels.
+    constexpr double quarterTurnTime = 3.14159265358979323846 / (2.0 * 0.3);
+    const auto turnedHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, quarterTurnTime, 1600, 900);
+    assert(std::abs(turnedHash.front().x) < 1e-5f);
+    assert(std::abs(turnedHash.front().y + 1.0f) < 1e-5f);
+    // Positioning and wave-scale operate independently of rotation.
+    explosivePreset.waveX = 0.7f;
+    explosivePreset.waveY = 0.2f;
+    const auto movedHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, 0.0, 1600, 900);
+    assert(std::abs(movedHash.front().x - (0.5625f + 0.4f)) < 1e-5f);
+    assert(std::abs(movedHash.front().y - 0.6f) < 1e-5f);
+    explosivePreset.waveScale = 2.0f;
+    const auto scaledHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, 0.0, 1600, 900);
+    assert(std::abs(scaledHash.front().x - (4.0f * 0.5625f + 0.4f)) < 1e-5f);
+    // waveMystery is intentionally not used by mode 5.
+    explosivePreset.waveMystery = 0.99f;
+    const auto mysteryHash = makeExplosiveHashMilkdropWave(
+        hashPCM, explosivePreset, 0.0, 1600, 900);
+    assert(std::abs(mysteryHash.front().x - scaledHash.front().x) < 1e-6f);
+    assert(std::abs(mysteryHash.front().y - scaledHash.front().y) < 1e-6f);
+    // Opacity varies with fWaveAlpha and texture size, unlike mode 3.
+    explosivePreset.waveA = 0.5f;
+    auto smallHash = makeExplosiveHashMilkdropWave(
+        SoundInfo{}, explosivePreset, 0.0, 512, 512);
+    assert(std::abs(smallHash.front().a - 0.045f) < 1e-6f);
+    auto largeHash = makeExplosiveHashMilkdropWave(
+        SoundInfo{}, explosivePreset, 0.0, 2560, 1440);
+    assert(std::abs(largeHash.front().a - 0.075f) < 1e-6f);
+
     std::cout << "waveform_geometry_test passed\n";
 }

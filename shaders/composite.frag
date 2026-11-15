@@ -14,6 +14,11 @@ layout(location = 0) in vec2 vUV;
 layout(location = 0) out vec4 outColor;
 void main() {
     vec3 result = texture(currentFrame, vUV).rgb;
+    // bInvert is a presentation-only MilkDrop output operation. Apply it
+    // after the feedback buffer is rendered, never during feedback sampling.
+    if (ubo.uvDiagnostic.y > 0.5) {
+        result = vec3(1.0) - result;
+    }
     // Screen-space *destination* mesh grid. It is drawn after feedback so
     // diagnostic lines never accumulate in the recursive feedback textures.
     if (ubo.meshDebug.z > 0.5) {

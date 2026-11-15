@@ -65,6 +65,9 @@ int main(int argc, char** argv) {
         const auto derivative = f.waveMode == 4 ?
             makeDerivativeMilkdropWave(silence, f, frame.width) :
             std::vector<WaveVertex>{};
+        const auto explosive = f.waveMode == 5 ?
+            makeExplosiveHashMilkdropWave(silence, f, time, frame.width, frame.height) :
+            std::vector<WaveVertex>{};
         const auto line = f.waveMode == 6 ? makeLineMilkdropWave(silence, f) :
             std::vector<WaveVertex>{};
         const auto doubleLine = f.waveMode == 7 ? makeDoubleLineMilkdropWave(silence, f) :
@@ -85,6 +88,7 @@ int main(int argc, char** argv) {
                   << ",\"waveDots\":" << (f.waveDots ? "true" : "false")
                   << ",\"waveAdditive\":" << (f.waveAdditive ? "true" : "false")
                   << ",\"texWrap\":" << (f.texWrap ? "true" : "false")
+                  << ",\"invert\":" << (f.invert ? "true" : "false")
                   << "},\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
                   << ",\"hasGpuWarp\":" << (script.hasGpuWarp() ? "true" : "false")
                   << ",\"meshMaxOffset\":" << maxMeshOffset
@@ -113,6 +117,11 @@ int main(int argc, char** argv) {
         if (!derivative.empty())
             std::cout << ",\"derivativeFirstX\":" << derivative.front().x
                       << ",\"derivativeFirstY\":" << derivative.front().y;
+        std::cout << ",\"explosiveVertexCount\":" << explosive.size();
+        if (!explosive.empty())
+            std::cout << ",\"explosiveFirstX\":" << explosive.front().x
+                      << ",\"explosiveFirstY\":" << explosive.front().y
+                      << ",\"explosiveFirstA\":" << explosive.front().a;
         // The silent line's geometry can be checked exactly without a GPU.
         std::cout << ",\"lineVertexCount\":" << line.size();
         if (!line.empty())

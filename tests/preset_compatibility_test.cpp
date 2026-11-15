@@ -117,6 +117,28 @@ per_pixel_4=rot=rot+0.1*(x>0.5?1:-1);
     assert(emitted.find("mdMod(") != std::string::npos);
     assert(emitted.find("inversesqrt(") != std::string::npos);
 
+    // MilkDrop postprocessing flags are first-class render parameters,
+    // not silently ignored static metadata. A per-frame EEL equation can
+    // change bInvert without losing the base value on subsequent frames.
+    PresetScript invertPreset;
+    assert(invertPreset.loadText(R"([preset00]
+per_frame_1=invert=above(time,1);
+)", error));
+    assert(!invertPreset.feedback().invert);
+    frame.timeSeconds = 2.0;
+    invertPreset.update(frame, sound);
+    assert(invertPreset.feedback().invert);
+    frame.timeSeconds = 0.5;
+    invertPreset.update(frame, sound);
+    assert(!invertPreset.feedback().invert);
+    PresetScript staticInvert;
+    assert(staticInvert.loadText("[preset00]\nbInvert=1\n", error));
+    assert(staticInvert.feedback().invert);
+    assert(near(staticInvert.variable("invert"), 1.0));
+    PresetScript defaultInvert;
+    assert(defaultInvert.loadText("[preset00]\n", error));
+    assert(!defaultInvert.feedback().invert);
+
     PresetProgram program;
     PresetProgram::Variables vars;
     assert(program.compile("a=2^3^2; b=-2^2; c=(5>2?7:9); d=10;d%=3;", error));
