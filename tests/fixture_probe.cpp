@@ -44,8 +44,14 @@ int main(int argc, char** argv) {
         const auto circle = f.waveMode == 0 ?
             makeCircularMilkdropWave(silence, f, time, frame.width, frame.height) :
             std::vector<WaveVertex>{};
+        const auto xySpiral = f.waveMode == 1 ?
+            makeXYOscillationSpiralMilkdropWave(silence, f, time,
+                                                frame.width, frame.height) :
+            std::vector<WaveVertex>{};
         const auto line = f.waveMode == 6 ? makeLineMilkdropWave(silence, f) :
             std::vector<WaveVertex>{};
+        const auto doubleLine = f.waveMode == 7 ? makeDoubleLineMilkdropWave(silence, f) :
+            DoubleLineMilkdropWave{};
 
         // Canonical names are the public PresetFeedback interface, independent
         // of the textual MilkDrop aliases (fDecay, bTexWrap, nWaveMode, etc.).
@@ -69,12 +75,26 @@ int main(int argc, char** argv) {
         if (!circle.empty())
             std::cout << ",\"circleFirstX\":" << circle.front().x
                       << ",\"circleFirstY\":" << circle.front().y;
+        std::cout << ",\"xySpiralVertexCount\":" << xySpiral.size();
+        if (!xySpiral.empty())
+            std::cout << ",\"xySpiralFirstX\":" << xySpiral.front().x
+                      << ",\"xySpiralFirstY\":" << xySpiral.front().y
+                      << ",\"xySpiralClosedX\":" << xySpiral.back().x
+                      << ",\"xySpiralClosedY\":" << xySpiral.back().y;
         // The silent line's geometry can be checked exactly without a GPU.
         std::cout << ",\"lineVertexCount\":" << line.size();
         if (!line.empty())
             std::cout << ",\"lineFirstX\":" << line.front().x
                       << ",\"lineLastX\":" << line.back().x
                       << ",\"lineFirstY\":" << line.front().y;
+        std::cout << ",\"doubleLineVertexCount\":" << doubleLine.vertices.size()
+                  << ",\"doubleLineSecondStripStart\":" << doubleLine.secondStripStart;
+        if (!doubleLine.vertices.empty()) {
+            std::cout << ",\"doubleLineFirstX\":" << doubleLine.vertices.front().x
+                      << ",\"doubleLineSecondX\":" << doubleLine.vertices[doubleLine.secondStripStart].x
+                      << ",\"doubleLineFirstY\":" << doubleLine.vertices.front().y
+                      << ",\"doubleLineSecondY\":" << doubleLine.vertices[doubleLine.secondStripStart].y;
+        }
         std::cout << "}\n";
         return 0;
     } catch (const std::exception& ex) {

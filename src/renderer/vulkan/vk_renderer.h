@@ -25,6 +25,8 @@ public:
     void endFrame() override;
 
     void drawWaves(const std::vector<WaveVertex>& vertices) override;
+    void drawWaveStrips(const std::vector<WaveVertex>& vertices,
+                        std::uint32_t secondStripStart) override;
     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
     void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) override;
     bool drawGpuWarpMesh(const GpuWarpProgram& program) override;
@@ -55,7 +57,7 @@ public:
 
 private:
     static constexpr std::uint32_t kMaxFramesInFlight = 2;
-    static constexpr std::uint32_t kFallbackWaveVertexCount = 512;
+    static constexpr std::uint32_t kMaxWaveVertexCount = 1024;
     static constexpr std::uint32_t kMaxShapeVertices = 8192;
     static constexpr std::uint32_t kMaxWarpMeshVertices = 128 * 96 * 6;
 
@@ -110,6 +112,7 @@ private:
         VkDeviceMemory waveBufferMemory = VK_NULL_HANDLE;
         void* waveMapped = nullptr;
         std::uint32_t waveVertexCount = 0;
+        std::uint32_t waveSecondStripStart = 0;
 
         VkBuffer shapeBuffer = VK_NULL_HANDLE;
         VkDeviceMemory shapeBufferMemory = VK_NULL_HANDLE;
@@ -278,6 +281,7 @@ private:
     bool uvCpuDiagnostics_ = false;
 
     std::vector<WaveVertex> pendingWaves_;
+    std::uint32_t pendingWaveSecondStripStart_ = 0;
     std::vector<ShapeVertex> pendingShapes_;
     std::vector<WarpMeshVertex> pendingWarpMesh_;
 };

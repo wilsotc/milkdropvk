@@ -134,8 +134,19 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
             currentFrame_.timeSeconds, currentFrame_.width, currentFrame_.height));
         return;
     }
+    if (preset_.loaded() && preset_.feedback().waveMode == 1) {
+        renderer.drawWaves(makeXYOscillationSpiralMilkdropWave(
+            currentSound_, preset_.feedback(), currentFrame_.timeSeconds,
+            currentFrame_.width, currentFrame_.height));
+        return;
+    }
     if (preset_.loaded() && preset_.feedback().waveMode == 6) {
         renderer.drawWaves(makeLineMilkdropWave(currentSound_, preset_.feedback()));
+        return;
+    }
+    if (preset_.loaded() && preset_.feedback().waveMode == 7) {
+        const auto stereo = makeDoubleLineMilkdropWave(currentSound_, preset_.feedback());
+        renderer.drawWaveStrips(stereo.vertices, stereo.secondStripStart);
         return;
     }
     std::vector<WaveVertex> wave;

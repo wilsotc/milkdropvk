@@ -1,4 +1,5 @@
 #include "renderer/vulkan/vk_renderer.h"
+#include "renderer/wave_strip_plan.h"
 #include "renderer/warp_uv_math.h"
 
 #include <iostream>
@@ -362,7 +363,14 @@ void VkRenderer::endFrame() {
 }
 
 void VkRenderer::drawWaves(const std::vector<WaveVertex>& vertices) {
-	pendingWaves_ = vertices;
+    pendingWaves_ = vertices;
+    pendingWaveSecondStripStart_ = 0;
+}
+
+void VkRenderer::drawWaveStrips(const std::vector<WaveVertex>& vertices,
+                                std::uint32_t secondStripStart) {
+    pendingWaves_ = vertices;
+    pendingWaveSecondStripStart_ = secondStripStart;
 }
 
 void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
@@ -932,7 +940,7 @@ void VkRenderer::reportEffectiveUvMapping(const GlobalUniforms& ubo) const {
 }
 
 bool VkRenderer::createWaveResources() {
-	const VkDeviceSize size = sizeof(GpuWaveVertex) * kFallbackWaveVertexCount;
+	const VkDeviceSize size = sizeof(GpuWaveVertex) * kMaxWaveVertexCount;
 
 	for (auto& frame : frames_) {
 		if (!createBuffer(size,
@@ -978,6 +986,7 @@ void VkRenderer::destroyWaveResources() {
 		}
 
 		frame.waveVertexCount = 0;
+        frame.waveSecondStripStart = 0;
 	}
 }
 
@@ -991,10 +1000,11 @@ bool VkRenderer::updateWaveBuffer(const FrameInfo& /*frame*/) {
 
 	if (pendingWaves_.empty()) {
 		fr.waveVertexCount = 0;
+        fr.waveSecondStripStart = 0;
 		return true;
 	}
 
-	const std::uint32_t maxCount = kFallbackWaveVertexCount;
+	const std::uint32_t maxCount = kMaxWaveVertexCount;
 	const std::uint32_t count = static_cast<std::uint32_t>(
 			std::min<std::size_t>(pendingWaves_.size(), maxCount));
 
@@ -1011,6 +1021,8 @@ bool VkRenderer::updateWaveBuffer(const FrameInfo& /*frame*/) {
 	}
 
 	fr.waveVertexCount = count;
+    fr.waveSecondStripStart = pendingWaveSecondStripStart_ <= count ?
+        pendingWaveSecondStripStart_ : 0;
 	return true;
 }
 
@@ -1928,7 +1940,14 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                                 0, 1, &frame.warpDescriptorSet, 0, nullptr);
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.waveBuffer, &offset);
-        vkCmdDraw(cmd, frame.waveVertexCount, 1, 0, 0);
+        // The two stereo channels of nWaveMode=7 must be distinct line
+        // strips. Two draws also work for point-list mode without bridging.
+        const auto plan = planWaveDraws(frame.waveVertexCount,
+                                        frame.waveSecondStripStart);
+        for (std::uint32_t i = 0; i < plan.rangeCount; ++i) {
+            const auto& range = plan.ranges[i];
+            vkCmdDraw(cmd, range.count, 1, range.first, 0);
+        }
     }
     vkCmdEndRenderPass(cmd);
     if (timestamps)
@@ -2029,6 +2048,7 @@ bool VkRenderer::presentImage() {
 
 void VkRenderer::resetPendingDraws() {
 	pendingWaves_.clear();
+    pendingWaveSecondStripStart_ = 0;
 	pendingShapes_.clear();
 	pendingWarpMesh_.clear();
     gpuMeshActive_ = false;

@@ -83,35 +83,187 @@ inline std::vector<WaveVertex> makeCircularMilkdropWave(
 }
 
 
-// MilkDrop built-in waveform mode 6: one horizontal oscilloscope trace.
-// Input PCM is already normalized to [-1,+1]. Unlike mode 0, this mode
-// preserves the waveform's sample order along the horizontal axis.
-// This is geometry-level support; it is not a claim of pixel-exact parity.
-inline std::vector<WaveVertex> makeLineMilkdropWave(
-    const SoundInfo& sound, const PresetFeedback& preset) {
-    constexpr int kLineSamples = 480;
-    constexpr int offset = (kWaveformSamples - kLineSamples) / 2;
-    constexpr float amplitudeScale = 0.35f;
-    const float smoothing = std::clamp(preset.waveSmoothing, 0.0f, 1.0f);
-    const float centerX = 2.0f * preset.waveX - 1.0f;
-    const float centerY = 1.0f - 2.0f * preset.waveY;
-    std::vector<WaveVertex> vertices;
-    vertices.reserve(kLineSamples);
-    float prior = 0.0f;
-    for (int i = 0; i < kLineSamples; ++i) {
-        const int index = i + offset;
-        const float sample = 0.5f * (sound.waveform[0][index] + sound.waveform[1][index]);
-        const float filtered = i == 0 ? sample :
-            (1.0f - smoothing) * sample + smoothing * prior;
-        prior = filtered;
+// Built-in line modes 6 and 7 share a clipped, optionally rotated centerline.
+// Waveform input is normalized PCM [-1,1] instead of projectM's raw PCM units.
+// Mode 6 uses the left channel; mode 7 draws the two channels independently.
+namespace wave_line_detail {
+constexpr int kSamples = 240;
+constexpr int kOffset = (kWaveformSamples - kSamples) / 2;
+constexpr float kPi = 3.14159265358979323846f;
+
+struct Axis {
+    float x0 = 0.0f;
+    float y0 = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float normalX = 0.0f;
+    float normalY = 1.0f;
+};
+
+inline Axis makeAxis(const PresetFeedback& preset) {
+    const float angle = 1.57f * preset.waveMystery;
+    const float dirX = std::cos(angle);
+    const float dirY = std::sin(angle);
+    // wave_x controls the perpendicular displacement of the line.
+    const float offset = 2.0f * preset.waveX - 1.0f;
+    const float x = -dirY * offset;
+    const float y = dirX * offset;
+    float tMin = -3.0f;
+    float tMax = 3.0f;
+    // Clip the centerline against a rectangle slightly beyond the viewport.
+    // Use parametric clipping rather than repeatedly moving the endpoints.
+    auto clip = [&](float center, float direction) {
+        if (std::abs(direction) < 1e-6f) return;
+        const float lo = (-1.1f - center) / direction;
+        const float hi = (+1.1f - center) / direction;
+        tMin = std::max(tMin, std::min(lo, hi));
+        tMax = std::min(tMax, std::max(lo, hi));
+    };
+    clip(x, dirX);
+    clip(y, dirY);
+    if (tMin > tMax) tMax = tMin;
+    Axis axis{};
+    axis.x0 = x + tMin * dirX;
+    axis.y0 = y + tMin * dirY;
+    axis.dx = (tMax - tMin) * dirX / kSamples;
+    axis.dy = (tMax - tMin) * dirY / kSamples;
+    axis.normalX = -dirY;
+    axis.normalY = dirX;
+    return axis;
+}
+
+inline std::array<float, kWaveformSamples> processSamples(
+    const SoundInfo& sound, int channel, const PresetFeedback& preset) {
+    std::array<float, kWaveformSamples> processed{};
+    const float smooth = std::clamp(preset.waveSmoothing, 0.0f, 1.0f);
+    processed[0] = sound.waveform[channel][0] * preset.waveScale;
+    for (int i = 1; i < kWaveformSamples; ++i)
+        processed[i] = sound.waveform[channel][i] * preset.waveScale * (1.0f - smooth) +
+                       processed[i - 1] * smooth;
+    return processed;
+}
+
+inline void appendChannel(std::vector<WaveVertex>& out, const Axis& axis,
+                          const std::array<float, kWaveformSamples>& pcm,
+                          const PresetFeedback& preset, float separation) {
+    std::array<WaveVertex, kSamples> raw{};
+    for (int i = 0; i < kSamples; ++i) {
+        const float displacement = 0.25f * pcm[i + kOffset] + separation;
         WaveVertex v{};
-        v.x = centerX + 2.0f * static_cast<float>(i) / (kLineSamples - 1) - 1.0f;
-        v.y = centerY - amplitudeScale * preset.waveScale * filtered;
+        v.x = axis.x0 + axis.dx * i + axis.normalX * displacement;
+        v.y = axis.y0 + axis.dy * i + axis.normalY * displacement;
         v.r = preset.waveR;
         v.g = preset.waveG;
         v.b = preset.waveB;
         v.a = preset.waveA;
-        vertices.push_back(v);
+        raw[i] = v;
     }
+    // projectM/MilkDrop use a four-tap interpolator to add a point between
+    // every adjacent original sample. Result: 2*240-1 points per strip.
+    for (int i = 0; i < kSamples; ++i) {
+        out.push_back(raw[i]);
+        if (i == kSamples - 1) break;
+        const auto& a = raw[std::max(0, i - 1)];
+        const auto& b = raw[i];
+        const auto& c = raw[i + 1];
+        const auto& d = raw[std::min(kSamples - 1, i + 2)];
+        WaveVertex middle = b;
+        middle.x = -0.075f*a.x + 0.575f*b.x + 0.575f*c.x - 0.075f*d.x;
+        middle.y = -0.075f*a.y + 0.575f*b.y + 0.575f*c.y - 0.075f*d.y;
+        out.push_back(middle);
+    }
+}
+} // namespace wave_line_detail
+
+inline std::vector<WaveVertex> makeLineMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset) {
+    std::vector<WaveVertex> vertices;
+    vertices.reserve(wave_line_detail::kSamples * 2 - 1);
+    const auto axis = wave_line_detail::makeAxis(preset);
+    const auto pcm = wave_line_detail::processSamples(sound, 0, preset);
+    wave_line_detail::appendChannel(vertices, axis, pcm, preset, 0.0f);
+    return vertices;
+}
+
+struct DoubleLineMilkdropWave {
+    std::vector<WaveVertex> vertices;
+    std::uint32_t secondStripStart = 0;
+};
+
+inline DoubleLineMilkdropWave makeDoubleLineMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset) {
+    DoubleLineMilkdropWave result{};
+    result.vertices.reserve((wave_line_detail::kSamples * 2 - 1) * 2);
+    const auto axis = wave_line_detail::makeAxis(preset);
+    // Unlike mode 6, mode 7 interprets wave_y as the distance between lines.
+    const float separation = preset.waveY * preset.waveY;
+    const auto pcmLeft = wave_line_detail::processSamples(sound, 0, preset);
+    wave_line_detail::appendChannel(result.vertices, axis, pcmLeft, preset, separation);
+    result.secondStripStart = static_cast<std::uint32_t>(result.vertices.size());
+    const auto pcmRight = wave_line_detail::processSamples(sound, 1, preset);
+    wave_line_detail::appendChannel(result.vertices, axis, pcmRight, preset, -separation);
+    return result;
+}
+
+
+// Built-in MilkDrop mode 1: stereo X/Y oscillation spiral. The right channel
+// sets radius; the left channel bends the angle. Phase advances with time.
+// Reference math: projectM Waveforms/XYOscillationSpiral.cpp. PCM samples in
+// MilkDropVK are already normalized to [-1,1], unlike projectM's raw units.
+inline std::vector<WaveVertex> makeXYOscillationSpiralMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset,
+    double timeSeconds, unsigned width, unsigned height) {
+    constexpr int samples = 240;
+    static_assert(samples + 32 <= kWaveformSamples);
+    const auto left = wave_line_detail::processSamples(sound, 0, preset);
+    const auto right = wave_line_detail::processSamples(sound, 1, preset);
+    const float aspectX = (height > width && height) ?
+        static_cast<float>(width) / static_cast<float>(height) : 1.0f;
+    const float aspectY = (width > height && width) ?
+        static_cast<float>(height) / static_cast<float>(width) : 1.0f;
+    const float centerX = 2.0f * preset.waveX - 1.0f;
+    const float centerY = 1.0f - 2.0f * preset.waveY;
+    float mystery = preset.waveMystery;
+    if (mystery < -1.0f || mystery > 1.0f) {
+        mystery = mystery * 0.5f + 0.5f;
+        mystery -= std::floor(mystery);
+        mystery = std::abs(mystery) * 2.0f - 1.0f;
+    }
+
+    std::array<WaveVertex, samples> raw{};
+    for (int i = 0; i < samples; ++i) {
+        const float radius = 0.53f + 0.43f * right[i] + mystery;
+        const float angle = left[i + 32] * 1.57f +
+                            static_cast<float>(timeSeconds * 2.3);
+        auto& v = raw[i];
+        v.x = centerX + radius * std::cos(angle) * aspectY;
+        // MilkDropVK uses NDC Y-up; projectM's waveform math is Y-down.
+        v.y = centerY - radius * std::sin(angle) * aspectX;
+        v.r = preset.waveR;
+        v.g = preset.waveG;
+        v.b = preset.waveB;
+        v.a = preset.waveA;
+    }
+
+    // The MilkDrop waveform renderer inserts a cubic interpolant between
+    // neighboring raw vertices, then renders mode 1 as a closed loop.
+    std::vector<WaveVertex> vertices;
+    vertices.reserve(samples * 2);
+    for (int i = 0; i < samples; ++i) {
+        vertices.push_back(raw[i]);
+        if (i + 1 == samples) break;
+        const auto& a = raw[std::max(0, i - 1)];
+        const auto& b = raw[i];
+        const auto& c = raw[i + 1];
+        const auto& d = raw[std::min(samples - 1, i + 2)];
+        WaveVertex middle = b;
+        middle.x = -0.075f*a.x + 0.575f*b.x + 0.575f*c.x - 0.075f*d.x;
+        middle.y = -0.075f*a.y + 0.575f*b.y + 0.575f*c.y - 0.075f*d.y;
+        vertices.push_back(middle);
+    }
+    // Vulkan currently uses LINE_STRIP rather than LINE_LOOP for waveforms.
+    // Explicitly repeat the first point so the loop closes without a new
+    // pipeline topology and without changing mode-0/6/7 rendering.
+    vertices.push_back(vertices.front());
     return vertices;
 }

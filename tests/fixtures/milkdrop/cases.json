@@ -43,14 +43,21 @@
       "preset": "wave_mode_1.milk",
       "feature": "nWaveMode=1",
       "pair": "wave_mode_0_to_7",
-      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "notes": "Only waveform mode changes; mode 1 has native stereo X/Y spiral geometry",
       "semantic_expectations": {
         "feedback": {
           "waveMode": 1
+        },
+        "probe": {
+          "xySpiralVertexCount": 480,
+          "xySpiralFirstX": 0.298125,
+          "xySpiralFirstY": 0.0,
+          "xySpiralClosedX": 0.298125,
+          "xySpiralClosedY": 0.0
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU-tested stereo X/Y spiral and closed loop; Vulkan output not yet verified"
     },
     {
       "group": "builtin_wave_modes",
@@ -124,14 +131,14 @@
           "waveMode": 6
         },
         "probe": {
-          "lineVertexCount": 480,
-          "lineFirstX": -1,
-          "lineLastX": 1,
-          "lineFirstY": 0
+          "lineVertexCount": 479,
+          "lineFirstX": -1.1,
+          "lineLastX": 1.0908333333333333,
+          "lineFirstY": 0.0
         }
       },
       "rendering_status": "not_verified",
-      "rendering_gap": "Native CPU line geometry implemented; Vulkan output has not been visually verified"
+      "rendering_gap": "Native clipped/rotated mono trace; Vulkan rendering not yet visually checked"
     },
     {
       "group": "builtin_wave_modes",
@@ -143,10 +150,18 @@
       "semantic_expectations": {
         "feedback": {
           "waveMode": 7
+        },
+        "probe": {
+          "doubleLineVertexCount": 958,
+          "doubleLineSecondStripStart": 479,
+          "doubleLineFirstX": -1.1,
+          "doubleLineSecondX": -1.1,
+          "doubleLineFirstY": 0.25,
+          "doubleLineSecondY": -0.25
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "Native rotated stereo lines, wave_y separation and separate GPU strips; visuals unverified"
     },
     {
       "group": "waveform_style",

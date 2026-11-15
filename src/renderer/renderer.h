@@ -31,6 +31,10 @@ public:
     virtual void endFrame() = 0;
 
     virtual void drawWaves(const std::vector<WaveVertex>& vertices) = 0;
+    // Draw two independent line strips without joining their endpoints.
+    // secondStripStart is the index of the first vertex of the second strip.
+    virtual void drawWaveStrips(const std::vector<WaveVertex>& vertices,
+                                std::uint32_t secondStripStart) = 0;
     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
     virtual void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) = 0;
     // Returns false when GPU compilation/resource setup fails; callers can

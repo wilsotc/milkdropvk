@@ -3,7 +3,7 @@
 
 This intentionally does NOT compare reference screenshots or use image MAE.
 It verifies fixture isolation, parsing/alias mapping, per-frame EEL, CPU
-per-pixel warp effects and native mode-0/mode-6 silent waveform geometry. Vulkan/output
+per-pixel warp effects and native mode-0/1/6/7 silent waveform geometry. Vulkan/output
 features are reported as NOT_VERIFIED or KNOWN_UNSUPPORTED, never as passed.
 """
 from __future__ import annotations
