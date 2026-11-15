@@ -1,6 +1,7 @@
 #include "milkdrop/preset_script.h"
 #include "milkdrop/classic_video_echo_math.h"
 #include "milkdrop/custom_shape_geometry.h"
+#include "milkdrop/custom_wave_geometry.h"
 
 #include <algorithm>
 #include <cctype>
@@ -108,6 +109,43 @@ const std::array<std::pair<const char*, double>, 32>& shapeDefaults() {
     }};
     return data;
 }
+const std::array<std::pair<const char*, double>, 21>& waveDefaults() {
+    static const std::array<std::pair<const char*, double>, 21> data{{
+        {"enabled",0},{"samples",256},{"bspectrum",0},{"busedots",0},
+        {"bdrawthick",0},{"badditive",0},{"sep",0},{"scaling",1},
+        {"smoothing",0},{"r",1},{"g",1},{"b",1},{"a",1},
+        {"t1",0},{"t2",0},{"t3",0},{"t4",0},
+        {"t5",0},{"t6",0},{"t7",0},{"t8",0}
+    }};
+    return data;
+}
+custom_shape::Params shapeParams(const PresetProgram::Variables& vars) {
+    const auto get = [&](const char* name, double def) {
+        const auto it = vars.find(name);
+        return it != vars.end() && std::isfinite(it->second) ? it->second : def;
+    };
+    custom_shape::Params p;
+    p.enabled = get("enabled", 0) > 0.5;
+    p.sides = static_cast<int>(std::clamp(get("sides", 4), 3.0, 100.0));
+    p.textured = get("textured", 0) > 0.5;
+    p.additive = get("additive", 0) > 0.5;
+    p.texZoom = get("tex_zoom", 1);
+    p.texAng = get("tex_ang", 0);
+    p.x = get("x", 0.5); p.y = get("y", 0.5);
+    p.rad = get("rad", 0.1); p.ang = get("ang", 0);
+    const auto color = [&](const char* r, const char* g, const char* b, const char* a) {
+        return std::array<float,4>{
+            static_cast<float>(std::clamp(get(r,1),0.0,1.0)),
+            static_cast<float>(std::clamp(get(g,1),0.0,1.0)),
+            static_cast<float>(std::clamp(get(b,1),0.0,1.0)),
+            static_cast<float>(std::clamp(get(a,1),0.0,1.0))};
+    };
+    p.center = color("r","g","b","a");
+    p.edge = color("r2","g2","b2","a2");
+    p.border = color("border_r","border_g","border_b","border_a");
+    return p;
+}
+
 float bound(double x, float lo, float hi, float fallback) {
     if (!std::isfinite(x)) return fallback;
     return std::clamp(static_cast<float>(x), lo, hi);
@@ -166,10 +204,16 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     std::map<int, std::string> pixelLines;
     std::array<std::map<int, std::string>, 4> shapeInitLines{};
     std::array<std::map<int, std::string>, 4> shapeFrameLines{};
+    std::array<std::map<int, std::string>, 4> waveInitLines{};
+    std::array<std::map<int, std::string>, 4> waveFrameLines{};
+    std::array<std::map<int, std::string>, 4> wavePointLines{};
     for (auto& shape : candidate.shapes_)
         for (const auto& [name, value] : shapeDefaults())
             shape.base[name] = value;
 
+    for (auto& wave : candidate.waves_)
+        for (const auto& [name, value] : waveDefaults())
+            wave.base[name] = value;
     std::istringstream stream{std::string(source)};
     std::string line;
     bool inPreset = false;
@@ -193,6 +237,35 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         if (eq == std::string::npos) continue;
         const auto key = lower(trim(line.substr(0, eq)));
         const auto val = trim(line.substr(eq + 1));
+        std::string waveField;
+        const int waveStaticSlot = shapeKeySlot(key, "wavecode_", waveField);
+        if (waveStaticSlot >= 0) {
+            auto& wave = candidate.waves_[waveStaticSlot];
+            wave.declared = true;
+            if (!wave.base.contains(waveField)) { ++skippedShaders; continue; }
+            char* end = nullptr;
+            const double numeric = std::strtod(val.c_str(), &end);
+            if (end == val.c_str() || !trim(end).empty() || !std::isfinite(numeric)) {
+                candidate.warnings_.push_back("invalid custom wave field " + key + " ignored");
+                continue;
+            }
+            wave.base[waveField] = numeric;
+            continue;
+        }
+        const int waveCodeSlot = shapeKeySlot(key, "wave_", waveField);
+        if (waveCodeSlot >= 0) {
+            candidate.waves_[waveCodeSlot].declared = true;
+            const int initIndex = shapeCodeIndex(waveField, "init") >= 0 ?
+                shapeCodeIndex(waveField, "init") :
+                shapeCodeIndex(waveField, "per_frame_init");
+            const int frameIndex = shapeCodeIndex(waveField, "per_frame");
+            const int pointIndex = shapeCodeIndex(waveField, "per_point");
+            if (initIndex >= 0) waveInitLines[waveCodeSlot][initIndex] += val;
+            else if (frameIndex >= 0) waveFrameLines[waveCodeSlot][frameIndex] += val;
+            else if (pointIndex >= 0) wavePointLines[waveCodeSlot][pointIndex] += val;
+            else ++skippedShaders;
+            continue;
+        }
         std::string shapeField;
         const int shapeStaticSlot = shapeKeySlot(key, "shapecode_", shapeField);
         if (shapeStaticSlot >= 0) {
@@ -288,6 +361,18 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             error.clear();
         }
     }
+    for (std::size_t n = 0; n < candidate.waves_.size(); ++n) {
+        auto& wave = candidate.waves_[n];
+        if (!wave.declared) continue;
+        const std::string slotName = "wave_" + std::to_string(n);
+        if (!compileSection(waveInitLines[n], wave.init, (slotName+"_init").c_str()) ||
+            !compileSection(waveFrameLines[n], wave.perFrame, (slotName+"_per_frame").c_str()) ||
+            !compileSection(wavePointLines[n], wave.perPoint, (slotName+"_per_point").c_str())) {
+            candidate.warnings_.push_back(error + "; custom wave slot disabled");
+            wave.declared = false;
+            error.clear();
+        }
+    }
     candidate.variables_ = candidate.base_;
     candidate.init_.execute(candidate.variables_);
     for (const auto& [key, value] : candidate.variables_) {
@@ -303,11 +388,27 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         shape.init.execute(shape.variables);
         for (auto& [key, value] : shape.base)
             if (shape.variables.contains(key)) value = shape.variables[key];
-        if (shape.base["enabled"] > 0.5 &&
-            (shape.base["textured"] > 0.5 || shape.base["additive"] > 0.5 ||
-             shape.base["thickoutline"] > 0.5 || shape.base["num_inst"] > 1.0))
-            candidate.warnings_.push_back(
-                "custom shape texture/additive/thick outline/multiple instances not fully supported");
+        if (shape.base["enabled"] > 0.5 && shape.base["thickoutline"] > 0.5)
+            candidate.warnings_.push_back("custom shape thickoutline is not yet implemented");
+        // Before the first update, expose the same static polygon as the
+        // original single-instance implementation. EEL executes on update().
+        shape.instances.clear();
+        const int count = static_cast<int>(bound(shape.base["num_inst"], 1.0f, 1024.0f, 1.0f));
+        if (shape.base["enabled"] > 0.5)
+            shape.instances.assign(count, shapeParams(shape.base));
+    }
+    for (auto& wave : candidate.waves_) {
+        if (!wave.declared) continue;
+        wave.variables = wave.base;
+        for (int q=1; q<=32; ++q) {
+            const std::string name = "q" + std::to_string(q);
+            wave.variables[name] = candidate.variable(name);
+        }
+        wave.init.execute(wave.variables);
+        for (auto& [key,value] : wave.base)
+            if (wave.variables.contains(key)) value = wave.variables[key];
+        if (wave.base["enabled"] > 0.5 && wave.base["bdrawthick"] > 0.5)
+            candidate.warnings_.push_back("custom wave bDrawThick is parsed but thick rasterization is not yet supported");
     }
     candidate.refreshFeedback();
     candidate.loaded_ = true;
@@ -354,18 +455,44 @@ void PresetScript::update(const FrameInfo& frame, const SoundInfo& sound) {
     perFrame_.execute(variables_);
     for (auto& shape : shapes_) {
         if (!shape.declared) continue;
-        // Each shape has its own EEL pool. Inherit only q1..q32 and audio
-        // builtins from this frame's preset scope; local user vars persist.
-        for (const auto& [key,value] : shape.base)
-            shape.variables[key] = value;
-        for (int q = 1; q <= 32; ++q) {
-            const std::string name = "q" + std::to_string(q);
-            if (const auto it = variables_.find(name); it != variables_.end())
-                shape.variables[name] = it->second;
-            else shape.variables[name] = 0.0;
+        shape.instances.clear();
+        // num_inst is a nonwritable shape setting, shared by all instances;
+        // EEL runs once for each instance with a reset shape variable pool.
+        const int count = static_cast<int>(bound(shape.base["num_inst"], 1.0f, 1024.0f, 1.0f));
+        shape.instances.reserve(count);
+        for (int instance = 0; instance < count; ++instance) {
+            for (const auto& [key, value] : shape.base)
+                shape.variables[key] = value;
+            for (int q = 1; q <= 32; ++q) {
+                const std::string name = "q" + std::to_string(q);
+                if (const auto it = variables_.find(name); it != variables_.end())
+                    shape.variables[name] = it->second;
+                else shape.variables[name] = 0.0;
+            }
+            shape.variables["num_inst"] = count;
+            shape.variables["instance"] = instance;
+            installBuiltins(shape.variables, frame, sound);
+            shape.perFrame.execute(shape.variables);
+            // Read-only instance indices must stay authoritative even if an
+            // authored equation accidentally assigns to one.
+            shape.variables["instance"] = instance;
+            shape.variables["num_inst"] = count;
+            const auto params = shapeParams(shape.variables);
+            if (params.enabled) shape.instances.push_back(params);
         }
-        installBuiltins(shape.variables, frame, sound);
-        shape.perFrame.execute(shape.variables);
+    }
+    for (auto& wave : waves_) {
+        if (!wave.declared) continue;
+        for (const auto& [key,value] : wave.base) wave.variables[key] = value;
+        for (int q=1; q<=32; ++q) {
+            const std::string name = "q" + std::to_string(q);
+            const auto it = variables_.find(name);
+            wave.variables[name] = it == variables_.end() ? 0.0 : it->second;
+        }
+        installBuiltins(wave.variables, frame, sound);
+        wave.perFrame.execute(wave.variables);
+        // Read-only audio/index inputs are supplied independently per point.
+        wave.variables["samples"] = std::clamp(custom_wave::finiteOr(wave.variables,"samples",256),0.0,512.0);
     }
     refreshFeedback();
 }
@@ -434,28 +561,23 @@ void PresetScript::refreshFeedback() {
 std::vector<ShapeVertex> PresetScript::customShapeGeometry(const FrameInfo& frame) const {
     std::vector<ShapeVertex> out;
     for (const auto& shape : shapes_) {
-        if (!shape.declared) continue;
-        const auto get = [&](const char* name, double def) {
-            const auto it = shape.variables.find(name);
-            return it != shape.variables.end() && std::isfinite(it->second) ? it->second : def;
-        };
-        custom_shape::Params p;
-        p.enabled = get("enabled", 0) > 0.5;
-        p.sides = static_cast<int>(bound(get("sides",4),3,100,4));
-        p.x = get("x",0.5); p.y = get("y",0.5);
-        p.rad = get("rad",0.1); p.ang = get("ang",0);
-        const auto color = [&](const char* r, const char* g, const char* b, const char* a) {
-            return std::array<float,4>{bound(get(r,1),0,1,1),
-                bound(get(g,1),0,1,1), bound(get(b,1),0,1,1),
-                bound(get(a,1),0,1,1)};
-        };
-        p.center = color("r","g","b","a");
-        p.edge = color("r2","g2","b2","a2");
-        p.border = color("border_r","border_g","border_b","border_a");
-        const auto vertices = custom_shape::triangles(p, frame);
-        out.insert(out.end(), vertices.begin(), vertices.end());
+        for (const auto& instance : shape.instances) {
+            const auto vertices = custom_shape::triangles(instance, frame);
+            out.insert(out.end(), vertices.begin(), vertices.end());
+        }
     }
     return out;
+}
+
+std::vector<CustomWaveDraw> PresetScript::customWaveGeometry(const SoundInfo& sound) const {
+    std::vector<CustomWaveDraw> draws;
+    for (const auto& wave : waves_) {
+        if (!wave.declared) continue;
+        const auto params = custom_wave::params(wave.variables);
+        auto draw = custom_wave::geometry(sound, feedback_, params, wave.variables, wave.perPoint);
+        if (!draw.vertices.empty()) draws.push_back(std::move(draw));
+    }
+    return draws;
 }
 
 double PresetScript::variable(const std::string& name) const {

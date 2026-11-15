@@ -1200,6 +1200,371 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_texture_off.milk",
+      "preset": "shape_texture_off.milk",
+      "feature": "shapecode_0_textured",
+      "pair": "shape_texture",
+      "notes": "GPU textured/additive/instanced fill remains pending visual verification; CPU checks use actual parser and tessellation",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeTexturedVertices": 0,
+          "customShapeAdditiveVertices": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Texture, blend mode, and multiple-instance GPU output not verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_texture_on.milk",
+      "preset": "shape_texture_on.milk",
+      "feature": "shapecode_0_textured",
+      "pair": "shape_texture",
+      "notes": "GPU textured/additive/instanced fill remains pending visual verification; CPU checks use actual parser and tessellation",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeTexturedVertices": 15,
+          "customShapeAdditiveVertices": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Texture, blend mode, and multiple-instance GPU output not verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_additive_off.milk",
+      "preset": "shape_additive_off.milk",
+      "feature": "shapecode_0_additive",
+      "pair": "shape_additive",
+      "notes": "GPU textured/additive/instanced fill remains pending visual verification; CPU checks use actual parser and tessellation",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeTexturedVertices": 0,
+          "customShapeAdditiveVertices": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Texture, blend mode, and multiple-instance GPU output not verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_additive_on.milk",
+      "preset": "shape_additive_on.milk",
+      "feature": "shapecode_0_additive",
+      "pair": "shape_additive",
+      "notes": "GPU textured/additive/instanced fill remains pending visual verification; CPU checks use actual parser and tessellation",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeTexturedVertices": 0,
+          "customShapeAdditiveVertices": 15
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Texture, blend mode, and multiple-instance GPU output not verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_instances_one.milk",
+      "preset": "shape_instances_one.milk",
+      "feature": "shapecode_0_num_inst",
+      "pair": "shape_instances",
+      "notes": "GPU textured/additive/instanced fill remains pending visual verification; CPU checks use actual parser and tessellation",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeTexturedVertices": 0,
+          "customShapeAdditiveVertices": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Texture, blend mode, and multiple-instance GPU output not verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_instances_four.milk",
+      "preset": "shape_instances_four.milk",
+      "feature": "shapecode_0_num_inst",
+      "pair": "shape_instances",
+      "notes": "GPU textured/additive/instanced fill remains pending visual verification; CPU checks use actual parser and tessellation",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 60,
+          "customShapeTexturedVertices": 0,
+          "customShapeAdditiveVertices": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Texture, blend mode, and multiple-instance GPU output not verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_instance_dynamic.milk",
+      "preset": "shape_instance_dynamic.milk",
+      "feature": "shape_0_per_frame1",
+      "notes": "Three per-frame evaluated EEL instances sharing q values with isolated t and per-instance blending",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 27,
+          "customShapeTexturedVertices": 9,
+          "customShapeAdditiveVertices": 9
+        },
+        "frames": [
+          {
+            "time": 0,
+            "probe": {
+              "customShapeFirstY": -0.4
+            }
+          },
+          {
+            "time": 2,
+            "probe": {
+              "customShapeFirstY": -0.2
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU output not verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_disabled.milk",
+      "preset": "wave_disabled.milk",
+      "feature": "wavecode_0_enabled",
+      "pair": "custom_wave_enable",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 0,
+          "customWaveVertexCount": 0,
+          "customWaveDots": false,
+          "customWaveAdditive": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_enabled.milk",
+      "preset": "wave_enabled.milk",
+      "feature": "wavecode_0_enabled",
+      "pair": "custom_wave_enable",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_samples_16.milk",
+      "preset": "wave_samples_16.milk",
+      "feature": "wavecode_0_samples",
+      "pair": "custom_wave_samples",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_samples_32.milk",
+      "preset": "wave_samples_32.milk",
+      "feature": "wavecode_0_samples",
+      "pair": "custom_wave_samples",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 63,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_lines.milk",
+      "preset": "wave_lines.milk",
+      "feature": "wavecode_0_bUseDots",
+      "pair": "custom_wave_dots",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_dots.milk",
+      "preset": "wave_dots.milk",
+      "feature": "wavecode_0_bUseDots",
+      "pair": "custom_wave_dots",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 16,
+          "customWaveDots": true,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_alpha.milk",
+      "preset": "wave_alpha.milk",
+      "feature": "wavecode_0_bAdditive",
+      "pair": "custom_wave_additive",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_additive.milk",
+      "preset": "wave_additive.milk",
+      "feature": "wavecode_0_bAdditive",
+      "pair": "custom_wave_additive",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": true,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_pcm.milk",
+      "preset": "wave_pcm.milk",
+      "feature": "wavecode_0_bSpectrum",
+      "pair": "custom_wave_spectrum",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_spectrum.milk",
+      "preset": "wave_spectrum.milk",
+      "feature": "wavecode_0_bSpectrum",
+      "pair": "custom_wave_spectrum",
+      "notes": "CPU custom-wave strip and EEL semantics; GPU output not yet verified",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveDots": false,
+          "customWaveAdditive": false,
+          "customWaveFirstX": -1.0,
+          "customWaveFirstY": 0.0,
+          "customWaveFirstA": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom wave draw ranges and GPU output not yet visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_dynamic.milk",
+      "preset": "wave_dynamic.milk",
+      "feature": "wave_0_per_frame + wave_0_per_point",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0,
+            "probe": {
+              "customWaveFirstA": 0.25,
+              "customWaveVertexCount": 31
+            }
+          },
+          {
+            "time": 2,
+            "probe": {
+              "customWaveFirstA": 0.75,
+              "customWaveVertexCount": 31
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Dynamic EEL colour on custom wave is CPU tested, not visually verified"
     }
   ],
   "semantic_schema_version": 1,

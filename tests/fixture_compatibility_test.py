@@ -15,7 +15,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(26, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(34, len({c['pair'] for c in cases if 'pair' in c}))
 
     def test_composite_shader_filter_order_and_uniform_wiring(self):
         shader = (ROOT / 'shaders/composite.frag').read_text()
@@ -42,7 +42,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
         start = renderer.index('bool VkRenderer::recordAndSubmitDraw()')
         feedback = renderer[start:renderer.index('    vkCmdEndRenderPass(cmd);', start)]
-        self.assertLess(feedback.index('if (frame.waveVertexCount > 1)'),
+        self.assertLess(feedback.index('if (frame.waveVertexCount > 0)'),
                         feedback.index('if (frame.shapeVertexCount >= 3)'))
         self.assertIn('shapePipeline_', feedback)
         self.assertIn('kMaxShapeVertices', renderer)
@@ -50,6 +50,39 @@ class FixtureCompatibilityTests(unittest.TestCase):
         script = (ROOT / 'src/milkdrop/runtime.cpp').read_text()
         self.assertIn('classic_overlay::generate(', script)
         self.assertIn('renderer.drawShapes(overlays)', script)
+
+    def test_textured_and_additive_shape_feedback_wiring(self):
+        renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
+        header = (ROOT / 'src/renderer/vulkan/vk_renderer.h').read_text()
+        vert = (ROOT / 'shaders/shape.vert').read_text()
+        frag = (ROOT / 'shaders/shape.frag').read_text()
+        self.assertIn('shapeAdditivePipeline_', renderer)
+        self.assertIn('frame.shapeDescriptorSet', renderer)
+        self.assertIn('feedbackTargets_[readIndex].view', renderer)
+        self.assertIn('feedbackRepeatSampler_', renderer)
+        self.assertIn('out[i].textured = v.textured', renderer)
+        self.assertIn('pendingShapes_[first].additive', renderer)
+        self.assertIn('kShapeVertexHardLimit', header)
+        self.assertIn('inTextured', vert)
+        self.assertIn('texture(previousFeedback, vUV)', frag)
+
+    def test_custom_wave_draw_ranges_do_not_join_slots(self):
+        renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
+        header = (ROOT / 'src/renderer/vulkan/vk_renderer.h').read_text()
+        runtime = (ROOT / 'src/milkdrop/runtime.cpp').read_text()
+        self.assertIn('kMaxWaveVertexCount = 6144', header)
+        self.assertIn('customWaveRanges_.push_back(', renderer)
+        self.assertIn('for (const auto& range : customWaveRanges_)', renderer)
+        self.assertIn('vkCmdDraw(cmd, range.count, 1, range.first, 0)', renderer)
+        self.assertIn('wavePointAlphaPipeline_', renderer)
+        self.assertIn('wavePointPipeline_', renderer)
+        self.assertIn('waveAlphaPipeline_', renderer)
+        self.assertIn('renderer.drawCustomWaves(customWaves)', runtime)
+        # Custom lines are drawn during the recursive feedback pass, before
+        # polygons; separate draws avoid extraneous joins between wave slots.
+        feedback = renderer[renderer.index('bool VkRenderer::recordAndSubmitDraw()'):]
+        self.assertLess(feedback.index('for (const auto& range : customWaveRanges_)'),
+                        feedback.index('if (frame.shapeVertexCount >= 3)'))
 
     def test_wrong_setting_fails_instead_of_being_reported_as_supported(self):
         output = compat.check_fields('fixture.feedback',

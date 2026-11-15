@@ -45,6 +45,14 @@ PAIR_FIELDS = {
     'motion_offset_x': 'mv_dx',
     'custom_shape_enabled': 'shapecode_0_enabled',
     'custom_shape_border_alpha': 'shapecode_0_border_a',
+    'shape_texture': 'shapecode_0_textured',
+    'shape_additive': 'shapecode_0_additive',
+    'shape_instances': 'shapecode_0_num_inst',
+    'custom_wave_enable': 'wavecode_0_enabled',
+    'custom_wave_samples': 'wavecode_0_samples',
+    'custom_wave_dots': 'wavecode_0_bUseDots',
+    'custom_wave_additive': 'wavecode_0_bAdditive',
+    'custom_wave_spectrum': 'wavecode_0_bSpectrum',
 }
 
 

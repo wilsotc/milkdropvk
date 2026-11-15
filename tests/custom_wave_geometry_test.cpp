@@ -1,0 +1,112 @@
+#include "milkdrop/custom_wave_geometry.h"
+#include "milkdrop/preset_script.h"
+#include <cassert>
+#ifdef NDEBUG
+#error "custom wave regression assertions must run in Release (-UNDEBUG)"
+#endif
+#include <cmath>
+#include <iostream>
+#include <string>
+
+static bool near(double a, double b, double eps = 1e-5) { return std::abs(a-b) <= eps; }
+int main() {
+    FrameInfo frame{}; frame.width=1600; frame.height=900; frame.fps=60;
+    SoundInfo sound{}; std::string error;
+    PresetProgram point;
+    assert(point.compile("x=sample;y=.5+value1;r=sample;a=.8;", error));
+    custom_wave::Params params; params.enabled=true; params.samples=4; params.scaling=1;
+    auto trace = custom_wave::geometry(sound, PresetFeedback{}, params, {}, point);
+    assert(trace.vertices.size()==7); // four points, three 4-tap midpoints
+    assert(near(trace.vertices.front().x,-1));
+    assert(near(trace.vertices.back().x,1));
+    assert(near(trace.vertices.front().r,0));
+    assert(near(trace.vertices.back().r,1));
+    assert(near(trace.vertices.front().a,.8));
+    params.dots=true;
+    trace=custom_wave::geometry(sound, PresetFeedback{}, params, {}, point);
+    assert(trace.vertices.size()==4 && trace.dots);
+    params.samples=0;
+    assert(custom_wave::geometry(sound, PresetFeedback{}, params, {}, point).vertices.empty());
+    params.samples=4; params.dots=false;
+    sound.waveform[0][0]=1;
+    assert(point.compile("x=.5+value1;y=.5+value2;",error));
+    trace=custom_wave::geometry(sound,PresetFeedback{},params,{},point);
+    assert(near(trace.vertices[0].x,1)); // normalized PCM multiplied by .5, then x -> NDC
+    assert(near(trace.vertices[0].y,0));
+    sound.waveform[1][0]=-.5f;
+    trace=custom_wave::geometry(sound,PresetFeedback{},params,{},point);
+    assert(near(trace.vertices[0].y,-.5));
+    // Spectrum path reads FFT data rather than PCM and uses independent scaling.
+    params.spectrum=true;
+    sound.spectrum[0][0]=2;
+    trace=custom_wave::geometry(sound,PresetFeedback{},params,{},point);
+    assert(near(trace.vertices[0].x,.6)); // 2 * .15 *2
+    // Stateful point equations: q and t evolve from one vertex to the next.
+    PresetScript script;
+    assert(script.loadText(R"([preset00]
+per_frame_1=q1=0.2;
+wavecode_0_enabled=1
+wavecode_0_samples=4
+wavecode_0_r=1
+wavecode_0_a=0.8
+wave_0_init1=t1=0.1;
+wave_0_per_frame1=r=q1+t1;
+wave_0_per_point1=q1=q1+0.1;x=sample;y=q1;
+wavecode_1_enabled=1
+wavecode_1_samples=4
+wave_1_per_point1=x=q1;y=.5;
+)",error));
+    script.update(frame,sound);
+    const auto waves=script.customWaveGeometry(sound);
+    assert(waves.size()==2);
+    assert(waves[0].vertices.size()==7);
+    assert(near(waves[0].vertices[0].x,-1));
+    assert(near(waves[0].vertices[0].y,-.4)); // q1=.2 -> .3 on first point
+    assert(near(waves[0].vertices[2].y,-.2)); // q1=.4 on second point
+    assert(near(waves[0].vertices[0].r,.3)); // inherited q and t init
+    assert(near(waves[1].vertices[0].x,-.6)); // other slot receives original q1=.2
+    assert(near(script.variable("q1"),.2));
+    // Dynamic samples, independent colour/opacity and dots.
+    PresetScript dynamic;
+    assert(dynamic.loadText(R"([preset00]
+wavecode_0_enabled=1
+wavecode_0_samples=8
+wave_0_per_frame_1=samples=4+4*above(time,1);a=0.25;
+wave_0_per_point_1=x=sample;y=.5;
+)",error));
+    frame.timeSeconds=0; dynamic.update(frame,sound);
+    auto d=dynamic.customWaveGeometry(sound);
+    assert(d.size()==1 && d[0].vertices.size()==7);
+    assert(near(d[0].vertices[0].a,.25));
+    frame.timeSeconds=2; dynamic.update(frame,sound);
+    d=dynamic.customWaveGeometry(sound);
+    assert(d[0].vertices.size()==15);
+    // Malformed per-point code disables only that slot.
+    PresetScript bad;
+    assert(bad.loadText(R"([preset00]
+wavecode_0_enabled=1
+wave_0_per_point1=x=bad(;
+wavecode_1_enabled=1
+wavecode_1_samples=3
+)",error));
+    bad.update(frame,sound);
+    assert(bad.customWaveGeometry(sound).size()==1);
+    assert(!bad.warnings().empty());
+    // Stress maximum per slot, all 4 slots, no endpoint crossing.
+    PresetScript maximum;
+    assert(maximum.loadText(R"([preset00]
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_2_enabled=1
+wavecode_2_samples=512
+wavecode_3_enabled=1
+wavecode_3_samples=512
+)",error));
+    maximum.update(frame,sound);
+    auto maxWaves = maximum.customWaveGeometry(sound);
+    assert(maxWaves.size()==4);
+    for (const auto& w : maxWaves) assert(w.vertices.size()==1023);
+    std::cout << "custom_wave_geometry_test passed\n";
+}

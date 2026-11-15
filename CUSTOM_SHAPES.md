@@ -1,4 +1,4 @@
-# MilkDropVK: initial custom-shape support
+# MilkDropVK: custom-shape rendering and instancing
 
 This patch implements a **subset** of `shapecode_0` through `shapecode_3`
 using the existing feedback-pass triangle pipeline. All of these basic
@@ -17,12 +17,22 @@ polygons can be audio-reactive through custom `shape_N_per_frame` EEL.
 - CPU geometry and `.milk` fixture tests. Malformed custom-shape EEL disables
   only the affected shape, with a warning, instead of aborting the preset.
 
-## Not supported in this patch
+## New in stage 2
 
-- `textured` / `tex_zoom` / `tex_ang` feedback-textured shapes.
-- Additive blend mode, thick outlines, and more than one shape instance per
-  slot (`num_inst` / `instance`). The shader currently does source-alpha
-  triangle blending only. The loader warns for these static options.
+- Textured polygon fills (`textured`, `tex_zoom`, `tex_ang`) with local UV fan
+  mapping, sampling the previous feedback image with the repeat sampler.
+- Per-triangle alpha and additive Vulkan blend pipelines. Mixed instances
+  preserve authored submission order; outlines remain solid colored.
+- `num_inst` (1–1024) runs custom shape per-frame code once per instance with
+  `instance` provided as read-only EEL input. Built-in/q/t variables reset for
+  each instance while shape-local user variables can persist between them.
+- Host-visible triangle vertex buffers now grow per synchronized frame slot
+  when a preset requires more than the 32768-vertex initial capacity.
+
+## Still incomplete
+
+- Thick outlines and exact MilkDrop D3D9 subpixel rasterization.
+- Shader-level visual output remains unverified until tested on the actual GPU.
 - Exact MilkDrop rasterization, color wrapping, and legacy aspect
   adjustment. Radii here are scaled using the framebuffer's height/width.
 - Correct interleaving of shapes and built-in wave draw order: the existing
@@ -30,7 +40,7 @@ polygons can be audio-reactive through custom `shape_N_per_frame` EEL.
   passes, with shapes after the built-in wave.
 
 **Passing CPU fixtures do not imply the Vulkan output has been verified.**
-The current 69-fixture harness still marks every GPU case `NOT_VERIFIED`.
+The current 75-fixture harness still marks every GPU case `NOT_VERIFIED`.
 
 ## Try it
 
@@ -46,3 +56,14 @@ The current 69-fixture harness still marks every GPU case `NOT_VERIFIED`.
 The first example should show a stationary red-to-green pentagon on black.
 The second adds a blue outline. The dynamic fixture shifts its center in
 response to `time` through the main preset `q1` variable.
+
+## New visual fixture pairs
+
+```sh
+./build/milkdropvk --preset tests/fixtures/milkdrop/custom_shapes/shape_texture_on.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/custom_shapes/shape_additive_on.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/custom_shapes/shape_instances_four.milk --fps 120
+```
+
+Each fixture isolates a particular static feature. Compare with its `_off` or
+`_one` counterpart with the same audio to validate the feature, not exact frames.

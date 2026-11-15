@@ -39,6 +39,9 @@ int main(int argc, char** argv) {
         script.update(frame, silence);
         const PresetFeedback& f = script.feedback();
         const auto shapeGeometry = script.customShapeGeometry(frame);
+        const auto customWaves = script.customWaveGeometry(silence);
+        std::size_t customWaveVertices = 0;
+        for (const auto& w : customWaves) customWaveVertices += w.vertices.size();
         const auto borderGeometry = classic_overlay::borders(f);
         const auto motionGeometry = classic_overlay::motionVectors(f, frame, silence);
         const auto mesh = script.buildWarpMesh(frame, silence, 8, 6);
@@ -110,9 +113,22 @@ int main(int argc, char** argv) {
                   << ",\"brighten\":" << (f.brighten ? "true" : "false")
                   << ",\"darken\":" << (f.darken ? "true" : "false")
                   << ",\"solarize\":" << (f.solarize ? "true" : "false")
-                  << "},\"customShapeVertexCount\":" << shapeGeometry.size()
+                  << "},\"customWaveStripCount\":" << customWaves.size()
+                  << ",\"customWaveVertexCount\":" << customWaveVertices
+                  << ",\"customWaveFirstX\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().x)
+                  << ",\"customWaveFirstY\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().y)
+                  << ",\"customWaveFirstA\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().a)
+                  << ",\"customWaveDots\":" << (!customWaves.empty() && customWaves[0].dots ? "true" : "false")
+                  << ",\"customWaveAdditive\":" << (!customWaves.empty() && customWaves[0].additive ? "true" : "false")
+                  << ",\"customShapeVertexCount\":" << shapeGeometry.size()
                   << ",\"customShapeFirstX\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().x)
                   << ",\"customShapeFirstY\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().y)
+                  << ",\"customShapeFirstU\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().u)
+                  << ",\"customShapeFirstV\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().v)
+                  << ",\"customShapeTexturedVertices\":" << std::count_if(shapeGeometry.begin(), shapeGeometry.end(),
+                      [](const ShapeVertex& v){ return v.textured > .5f; })
+                  << ",\"customShapeAdditiveVertices\":" << std::count_if(shapeGeometry.begin(), shapeGeometry.end(),
+                      [](const ShapeVertex& v){ return v.additive > .5f; })
                   << ",\"borderVertexCount\":" << borderGeometry.size()
                   << ",\"motionVertexCount\":" << motionGeometry.size()
                   << ",\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")

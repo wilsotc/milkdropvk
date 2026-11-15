@@ -115,6 +115,10 @@ void MilkdropRuntime::render(IRenderer& renderer) {
             break;
     }
     if (preset_.loaded()) {
+        auto customWaves = preset_.customWaveGeometry(currentSound_);
+        if (!customWaves.empty()) renderer.drawCustomWaves(customWaves);
+    }
+    if (preset_.loaded()) {
         auto customShapes = preset_.customShapeGeometry(currentFrame_);
         if (!customShapes.empty()) renderer.drawShapes(customShapes);
     }

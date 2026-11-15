@@ -113,5 +113,70 @@ shape_0_per_frame1=x=whoops(;
 )" ,error));
     assert(malformed.customShapeGeometry(frame).empty());
     assert(!malformed.warnings().empty());
+    // Textured fan uses one UV at center and coherent rotated/zoomed
+    // coordinates on the edge; border strokes must remain untextured.
+    params.enabled = true; params.sides = 4; params.border[3] = 0;
+    params.textured = true; params.additive = true;
+    params.texZoom = 1.0; params.texAng = 0.0;
+    auto textured = custom_shape::triangles(params, frame);
+    assert(textured.size() == 12);
+    assert(near(textured[0].u,.5) && near(textured[0].v,.5));
+    assert(near(textured[1].u,1.0) && near(textured[1].v,.5));
+    assert(near(textured[2].u,.5) && near(textured[2].v,0.0));
+    for (const auto& v : textured) {
+        assert(v.textured == 1.0f && v.additive == 1.0f);
+    }
+    params.texZoom = 2.0; params.texAng = 1.5707963267948966;
+    textured = custom_shape::triangles(params, frame);
+    assert(near(textured[1].u,.5) && near(textured[1].v,.25));
+    assert(near(textured[2].u,.25) && near(textured[2].v,.5));
+    params.border[3] = .5f;
+    textured = custom_shape::triangles(params, frame);
+    assert(textured.size() == 36);
+    for (std::size_t i = 12; i < textured.size(); ++i) {
+        assert(textured[i].textured == 0.0f && textured[i].additive == 1.0f);
+    }
+
+    // Each instance gets fresh shape built-ins and q/t vars, while regular
+    // user variables intentionally persist across instances and frames.
+    PresetScript instances;
+    assert(instances.loadText(R"([preset00]
+per_frame_1=q1=0.2;
+shapecode_0_enabled=1
+shapecode_0_sides=3
+shapecode_0_num_inst=4
+shapecode_0_border_a=0
+shape_0_init1=t1=0.1;
+shape_0_per_frame1=x=instance/num_inst;y=q1+t1;counter=counter+1;
+shape_0_per_frame2=additive=instance%2;textured=instance%2;g=counter/10;t1=99;q1=1;
+)" , error));
+    frame.timeSeconds = 0;
+    instances.update(frame, silence);
+    auto many = instances.customShapeGeometry(frame);
+    assert(many.size() == 4 * 9);
+    for (int i = 0; i < 4; ++i) {
+        const auto& first = many[i * 9];
+        assert(near(first.x, 2.0 * (double(i) / 4.0) - 1.0));
+        assert(near(first.y, -0.4)); // q1=.2+t1=.1 => y=.3 -> NDC -.4
+        assert(near(first.g, (i+1) / 10.0));
+        assert(first.additive == float(i%2));
+        assert(first.textured == float(i%2));
+    }
+    assert(near(instances.variable("q1"), .2));
+    instances.update(frame, silence);
+    many = instances.customShapeGeometry(frame);
+    assert(near(many[0].g, .5)); // unrecognized counter persists
+
+    PresetScript maximum;
+    assert(maximum.loadText(R"([preset00]
+shapecode_0_enabled=1
+shapecode_0_sides=3
+shapecode_0_num_inst=1024
+shapecode_0_border_a=0
+shape_0_per_frame1=x=instance/num_inst;
+)" , error));
+    maximum.update(frame, silence);
+    assert(maximum.customShapeGeometry(frame).size() == 1024u * 9u);
+
     std::cout << "custom_shape_geometry_test passed\n";
 }

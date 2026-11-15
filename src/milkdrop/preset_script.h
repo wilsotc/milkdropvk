@@ -3,6 +3,7 @@
 #include "milkdrop/preset_expression.h"
 #include "renderer/render_types.h"
 #include "milkdrop/custom_shape_geometry.h"
+#include "milkdrop/custom_wave_geometry.h"
 
 #include <cstddef>
 #include <array>
@@ -41,8 +42,9 @@ public:
                                   unsigned rows, float maxOffset) const;
     const std::vector<std::string>& warnings() const { return warnings_; }
     double variable(const std::string& name) const;
-    // Four independent untextured custom-shape slots, evaluated once per frame.
+    // Four independent shape slots, each supporting 1..1024 instances.
     std::vector<ShapeVertex> customShapeGeometry(const FrameInfo& frame) const;
+    std::vector<CustomWaveDraw> customWaveGeometry(const SoundInfo& sound) const;
 
 private:
     static std::string assembleGpuVertexSource(const std::string&, const std::vector<std::string>&);
@@ -55,8 +57,18 @@ private:
         PresetProgram::Variables variables;
         PresetProgram init;
         PresetProgram perFrame;
+        std::vector<custom_shape::Params> instances;
     };
     std::array<ShapeSlot, 4> shapes_{};
+    struct WaveSlot {
+        bool declared = false;
+        PresetProgram::Variables base;
+        PresetProgram::Variables variables;
+        PresetProgram init;
+        PresetProgram perFrame;
+        PresetProgram perPoint;
+    };
+    std::array<WaveSlot, 4> waves_{};
 
     bool loaded_ = false;
     PresetFeedback feedback_{};

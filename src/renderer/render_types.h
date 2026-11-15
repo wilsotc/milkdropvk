@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <array>
 #include <string>
+#include <vector>
 
 constexpr int kWaveformSamples = 576;
 constexpr int kSpectrumBins = 512;
@@ -92,6 +93,15 @@ struct WaveVertex {
     float a = 1.0f;
 };
 
+// A custom MilkDrop wave is a separate draw range. Do not stitch its endpoints
+// to the builtin wave or to a neighbouring custom wave slot.
+struct CustomWaveDraw {
+    std::vector<WaveVertex> vertices;
+    bool dots = false;
+    bool additive = false;
+    bool thick = false; // parsed; wide-line rasterization remains pending
+};
+
 struct ShapeVertex {
     float x = 0.0f;
     float y = 0.0f;
@@ -99,6 +109,11 @@ struct ShapeVertex {
     float g = 1.0f;
     float b = 1.0f;
     float a = 1.0f;
+    // Only used by custom shape triangles, never by waveform or border quads.
+    float u = 0.0f;
+    float v = 0.0f;
+    float textured = 0.0f;
+    float additive = 0.0f;
 };
 
 struct SoundInfo {

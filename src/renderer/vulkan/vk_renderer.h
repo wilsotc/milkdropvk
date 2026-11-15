@@ -27,6 +27,7 @@ public:
     void drawWaves(const std::vector<WaveVertex>& vertices) override;
     void drawWaveStrips(const std::vector<WaveVertex>& vertices,
                         std::uint32_t secondStripStart) override;
+    void drawCustomWaves(const std::vector<CustomWaveDraw>& waves) override;
     void drawShapes(const std::vector<ShapeVertex>& vertices) override;
     void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) override;
     bool drawGpuWarpMesh(const GpuWarpProgram& program) override;
@@ -57,8 +58,12 @@ public:
 
 private:
     static constexpr std::uint32_t kMaxFramesInFlight = 2;
-    static constexpr std::uint32_t kMaxWaveVertexCount = 1024;
-    static constexpr std::uint32_t kMaxShapeVertices = 32768; // 64x48 motion-vector quads + borders + debug bars
+    // 1024 native vertices + four independently interpolated 512-point waves.
+    static constexpr std::uint32_t kMaxWaveVertexCount = 6144;
+    static constexpr std::uint32_t kMaxShapeVertices = 32768; // initial capacity; grow per frame slot on demand
+    // Four slots x 1024 instances x 100 sides x nine vertices incl. border,
+    // plus headroom for motion vectors, borders and spectrum bars.
+    static constexpr std::uint32_t kShapeVertexHardLimit = 4 * 1024 * 100 * 9 + 32768;
     static constexpr std::uint32_t kMaxWarpMeshVertices = 128 * 96 * 6;
 
     // Matches the std140 block shared by feedback.frag and composite.frag.
@@ -92,6 +97,8 @@ private:
     struct GpuShapeVertex {
         float pos[2];
         float color[4];
+        float uv[2];
+        float textured;
     };
 
     struct FrameResources {
@@ -109,17 +116,20 @@ private:
 
         VkDescriptorSet warpDescriptorSet = VK_NULL_HANDLE;
         VkDescriptorSet compositeDescriptorSet = VK_NULL_HANDLE;
+        VkDescriptorSet shapeDescriptorSet = VK_NULL_HANDLE; // previous feedback + repeat sampler
 
         VkBuffer waveBuffer = VK_NULL_HANDLE;
         VkDeviceMemory waveBufferMemory = VK_NULL_HANDLE;
         void* waveMapped = nullptr;
         std::uint32_t waveVertexCount = 0;
         std::uint32_t waveSecondStripStart = 0;
+        std::uint32_t waveNativeCount = 0;
 
         VkBuffer shapeBuffer = VK_NULL_HANDLE;
         VkDeviceMemory shapeBufferMemory = VK_NULL_HANDLE;
         void* shapeMapped = nullptr;
         std::uint32_t shapeVertexCount = 0;
+        std::uint32_t shapeCapacity = 0;
 
         VkBuffer warpMeshBuffer = VK_NULL_HANDLE;
         VkDeviceMemory warpMeshMemory = VK_NULL_HANDLE;
@@ -256,6 +266,7 @@ private:
     VkPipeline wavePointPipeline_ = VK_NULL_HANDLE;
     VkPipeline wavePointAlphaPipeline_ = VK_NULL_HANDLE;
     VkPipeline shapePipeline_ = VK_NULL_HANDLE;
+    VkPipeline shapeAdditivePipeline_ = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> framebuffers_;
 
     std::array<FrameResources, kMaxFramesInFlight> frames_{};
@@ -282,6 +293,14 @@ private:
     unsigned uvDiagnosticMode_ = 0; // 0 off, 1 base, 2 global, 3 final, 4 delta, 5 outside
     bool uvCpuDiagnostics_ = false;
 
+    struct WaveDrawRange {
+        std::uint32_t first = 0;
+        std::uint32_t count = 0;
+        bool dots = false;
+        bool additive = false;
+    };
+    std::vector<WaveDrawRange> customWaveRanges_;
+    std::vector<CustomWaveDraw> pendingCustomWaves_;
     std::vector<WaveVertex> pendingWaves_;
     std::uint32_t pendingWaveSecondStripStart_ = 0;
     std::vector<ShapeVertex> pendingShapes_;

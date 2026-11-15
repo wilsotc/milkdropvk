@@ -227,6 +227,7 @@ bool VkRenderer::createShapeResources() {
 					&frame.shapeMapped) != VK_SUCCESS) {
 			return false;
 		}
+        frame.shapeCapacity = kMaxShapeVertices;
 	}
 
 	return true;
@@ -253,34 +254,57 @@ void VkRenderer::destroyShapeResources() {
 			frame.shapeBufferMemory = VK_NULL_HANDLE;
 		}
 
+        frame.shapeCapacity = 0;
 		frame.shapeVertexCount = 0;
 	}
 }
 
 bool VkRenderer::updateShapeBuffer() {
-	auto& fr = frames_[currentFrameSlot_];
-	if (!fr.shapeMapped) {
-		std::cerr << "[vk] updateShapeBuffer no mapped buffer\n";
-		return false;
-	}
-
-	auto* out = static_cast<GpuShapeVertex*>(fr.shapeMapped);
-	const std::uint32_t maxCount = kMaxShapeVertices;
-	const std::uint32_t count =
-		static_cast<std::uint32_t>(std::min<std::size_t>(pendingShapes_.size(), maxCount));
-
-	for (std::uint32_t i = 0; i < count; ++i) {
-		const auto& s = pendingShapes_[i];
-		out[i].pos[0] = s.x;
-		out[i].pos[1] = s.y;
-		out[i].color[0] = s.r;
-		out[i].color[1] = s.g;
-		out[i].color[2] = s.b;
-		out[i].color[3] = s.a;
-	}
-
-	fr.shapeVertexCount = count;
-	return true;
+    auto& fr = frames_[currentFrameSlot_];
+    if (!fr.shapeMapped) return false;
+    // Resizing only this frame-slot buffer is safe: acquireImage() already
+    // waited for the slot's in-flight fence. Never destroy an in-use buffer.
+    const std::size_t requested = std::min<std::size_t>(
+        pendingShapes_.size(), kShapeVertexHardLimit);
+    if (requested > fr.shapeCapacity) {
+        const auto capacity = static_cast<std::uint32_t>(std::min<std::size_t>(
+            kShapeVertexHardLimit, std::max<std::size_t>(requested, fr.shapeCapacity * 2ull)));
+        VkBuffer buffer = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        void* mapped = nullptr;
+        const VkDeviceSize bytes = VkDeviceSize(capacity) * sizeof(GpuShapeVertex);
+        if (createBuffer(bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                         buffer, memory)) {
+            if (vkMapMemory(context_.device(), memory, 0, bytes, 0, &mapped) == VK_SUCCESS) {
+                vkUnmapMemory(context_.device(), fr.shapeBufferMemory);
+                vkDestroyBuffer(context_.device(), fr.shapeBuffer, nullptr);
+                vkFreeMemory(context_.device(), fr.shapeBufferMemory, nullptr);
+                fr.shapeBuffer = buffer;
+                fr.shapeBufferMemory = memory;
+                fr.shapeMapped = mapped;
+                fr.shapeCapacity = capacity;
+            } else {
+                vkDestroyBuffer(context_.device(), buffer, nullptr);
+                vkFreeMemory(context_.device(), memory, nullptr);
+            }
+        }
+    }
+    const auto count = static_cast<std::uint32_t>(std::min<std::size_t>(
+        requested, fr.shapeCapacity)) / 3u * 3u;
+    if (count < pendingShapes_.size())
+        std::cerr << "[vk] shape vertex capacity exhausted; truncating whole triangles\n";
+    auto* out = static_cast<GpuShapeVertex*>(fr.shapeMapped);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const auto& v = pendingShapes_[i];
+        out[i].pos[0] = v.x; out[i].pos[1] = v.y;
+        out[i].color[0] = v.r; out[i].color[1] = v.g;
+        out[i].color[2] = v.b; out[i].color[3] = v.a;
+        out[i].uv[0] = v.u; out[i].uv[1] = v.v;
+        out[i].textured = v.textured;
+    }
+    fr.shapeVertexCount = count;
+    return true;
 }
 
 void VkRenderer::shutdown() {
@@ -372,6 +396,10 @@ void VkRenderer::drawWaveStrips(const std::vector<WaveVertex>& vertices,
                                 std::uint32_t secondStripStart) {
     pendingWaves_ = vertices;
     pendingWaveSecondStripStart_ = secondStripStart;
+}
+
+void VkRenderer::drawCustomWaves(const std::vector<CustomWaveDraw>& waves) {
+    pendingCustomWaves_.insert(pendingCustomWaves_.end(), waves.begin(), waves.end());
 }
 
 void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
@@ -633,7 +661,7 @@ bool VkRenderer::createShapePipeline() {
 	binding.stride = sizeof(GpuShapeVertex);
 	binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
-	std::array<VkVertexInputAttributeDescription, 2> attrs{};
+	std::array<VkVertexInputAttributeDescription, 4> attrs{};
 	attrs[0].location = 0;
 	attrs[0].binding = 0;
 	attrs[0].format = VK_FORMAT_R32G32_SFLOAT;
@@ -643,6 +671,11 @@ bool VkRenderer::createShapePipeline() {
 	attrs[1].binding = 0;
 	attrs[1].format = VK_FORMAT_R32G32B32A32_SFLOAT;
 	attrs[1].offset = offsetof(GpuShapeVertex, color);
+
+    attrs[2] = {2, 0, VK_FORMAT_R32G32_SFLOAT,
+                static_cast<std::uint32_t>(offsetof(GpuShapeVertex, uv))};
+    attrs[3] = {3, 0, VK_FORMAT_R32_SFLOAT,
+                static_cast<std::uint32_t>(offsetof(GpuShapeVertex, textured))};
 
 	VkPipelineVertexInputStateCreateInfo vertexInput{};
 	vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -715,21 +748,26 @@ bool VkRenderer::createShapePipeline() {
 	pipelineInfo.renderPass = feedbackRenderPass_;
 	pipelineInfo.subpass = 0;
 
-	const VkResult result = vkCreateGraphicsPipelines(
-			context_.device(),
-			pipelineCache_.handle(),
-			1,
-			&pipelineInfo,
-			nullptr,
-			&shapePipeline_);
-
-	vkDestroyShaderModule(context_.device(), vertModule, nullptr);
-	vkDestroyShaderModule(context_.device(), fragModule, nullptr);
-
-	return result == VK_SUCCESS;
+    const bool alphaOk = vkCreateGraphicsPipelines(
+        context_.device(), pipelineCache_.handle(), 1,
+        &pipelineInfo, nullptr, &shapePipeline_) == VK_SUCCESS;
+    // Additive shapes preserve other drawing by adding source * alpha.
+    colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+    colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    const bool addOk = alphaOk && vkCreateGraphicsPipelines(
+        context_.device(), pipelineCache_.handle(), 1,
+        &pipelineInfo, nullptr, &shapeAdditivePipeline_) == VK_SUCCESS;
+    vkDestroyShaderModule(context_.device(), vertModule, nullptr);
+    vkDestroyShaderModule(context_.device(), fragModule, nullptr);
+    if (!alphaOk || !addOk) destroyShapePipeline();
+    return alphaOk && addOk;
 }
 
 void VkRenderer::destroyShapePipeline() {
+    if (shapeAdditivePipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE) {
+        vkDestroyPipeline(context_.device(), shapeAdditivePipeline_, nullptr);
+        shapeAdditivePipeline_ = VK_NULL_HANDLE;
+    }
 	if (shapePipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE) {
 		vkDestroyPipeline(context_.device(), shapePipeline_, nullptr);
 		shapePipeline_ = VK_NULL_HANDLE;
@@ -1006,43 +1044,41 @@ void VkRenderer::destroyWaveResources() {
 
 		frame.waveVertexCount = 0;
         frame.waveSecondStripStart = 0;
+        frame.waveNativeCount = 0;
 	}
 }
 
 bool VkRenderer::updateWaveBuffer(const FrameInfo& /*frame*/) {
-	auto& fr = frames_[currentFrameSlot_];
-	if (!fr.waveMapped) {
-		return false;
-	}
-
-	GpuWaveVertex* out = static_cast<GpuWaveVertex*>(fr.waveMapped);
-
-	if (pendingWaves_.empty()) {
-		fr.waveVertexCount = 0;
-        fr.waveSecondStripStart = 0;
-		return true;
-	}
-
-	const std::uint32_t maxCount = kMaxWaveVertexCount;
-	const std::uint32_t count = static_cast<std::uint32_t>(
-			std::min<std::size_t>(pendingWaves_.size(), maxCount));
-
-	for (std::uint32_t i = 0; i < count; ++i) {
-		const auto& v = pendingWaves_[i];
-
-		out[i].pos[0] = v.x;
-		out[i].pos[1] = v.y;
-
-		out[i].color[0] = v.r;
-		out[i].color[1] = v.g;
-		out[i].color[2] = v.b;
-		out[i].color[3] = v.a;
-	}
-
-	fr.waveVertexCount = count;
-    fr.waveSecondStripStart = pendingWaveSecondStripStart_ <= count ?
+    auto& fr = frames_[currentFrameSlot_];
+    if (!fr.waveMapped) return false;
+    auto* out = static_cast<GpuWaveVertex*>(fr.waveMapped);
+    customWaveRanges_.clear();
+    std::uint32_t count = 0;
+    const auto upload = [&](const std::vector<WaveVertex>& vertices) {
+        const std::uint32_t first = count;
+        const std::uint32_t available = kMaxWaveVertexCount - count;
+        const std::uint32_t n = static_cast<std::uint32_t>(
+            std::min<std::size_t>(vertices.size(), available));
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const auto& v = vertices[i];
+            out[count+i].pos[0] = v.x; out[count+i].pos[1] = v.y;
+            out[count+i].color[0] = v.r; out[count+i].color[1] = v.g;
+            out[count+i].color[2] = v.b; out[count+i].color[3] = v.a;
+        }
+        count += n;
+        return std::pair{first,n};
+    };
+    const auto native = upload(pendingWaves_);
+    fr.waveNativeCount = native.second;
+    fr.waveSecondStripStart = pendingWaveSecondStripStart_ < native.second ?
         pendingWaveSecondStripStart_ : 0;
-	return true;
+    for (const auto& wave : pendingCustomWaves_) {
+        const auto [first,n] = upload(wave.vertices);
+        if (n > (wave.dots ? 0u : 1u))
+            customWaveRanges_.push_back({first,n,wave.dots,wave.additive});
+    }
+    fr.waveVertexCount = count;
+    return true;
 }
 
 bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
@@ -1339,16 +1375,20 @@ void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
                                                std::uint32_t readIndex,
                                                std::uint32_t writeIndex) {
     // Called only after this frame slot's fence has been waited in acquireImage().
-    const VkImageView views[2] = {feedbackTargets_[readIndex].view,
-                                  feedbackTargets_[writeIndex].view};
-    const VkDescriptorSet sets[2] = {frame.warpDescriptorSet,
-                                     frame.compositeDescriptorSet};
-    std::array<VkDescriptorImageInfo, 2> images{};
-    std::array<VkWriteDescriptorSet, 2> writes{};
-    for (std::size_t i = 0; i < 2; ++i) {
+    const VkImageView views[3] = {feedbackTargets_[readIndex].view,
+                                  feedbackTargets_[writeIndex].view,
+                                  feedbackTargets_[readIndex].view};
+    const VkDescriptorSet sets[3] = {frame.warpDescriptorSet,
+                                     frame.compositeDescriptorSet,
+                                     frame.shapeDescriptorSet};
+    std::array<VkDescriptorImageInfo, 3> images{};
+    std::array<VkWriteDescriptorSet, 3> writes{};
+    for (std::size_t i = 0; i < 3; ++i) {
         const unsigned addressMode = presetFeedbackActive_
             ? (presetFeedback_.texWrap ? 2u : 0u) : feedbackAddressMode_;
-        images[i].sampler = (i == 0 && addressMode == 2)
+        // Custom shapes always repeat at the texture edges, regardless of
+        // bTexWrap used for the warp pass.
+        images[i].sampler = (i == 2 || (i == 0 && addressMode == 2))
             ? feedbackRepeatSampler_ : feedbackSampler_;
         images[i].imageView = views[i];
         images[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1426,10 +1466,10 @@ void VkRenderer::destroyDescriptorSetLayout() {
 
 bool VkRenderer::createDescriptorPool() {
     std::array<VkDescriptorPoolSize, 2> sizes{};
-    sizes[0] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxFramesInFlight * 4};
-    sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 2};
+    sizes[0] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxFramesInFlight * 6};
+    sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 3};
     VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-    info.maxSets = kMaxFramesInFlight * 2;
+    info.maxSets = kMaxFramesInFlight * 3;
     info.poolSizeCount = static_cast<std::uint32_t>(sizes.size());
     info.pPoolSizes = sizes.data();
     return vkCreateDescriptorPool(context_.device(), &info, nullptr, &descriptorPool_) == VK_SUCCESS;
@@ -1442,25 +1482,26 @@ void VkRenderer::destroyDescriptorPool() {
 }
 
 bool VkRenderer::allocateDescriptorSets() {
-    std::array<VkDescriptorSetLayout, kMaxFramesInFlight * 2> layouts{};
+    std::array<VkDescriptorSetLayout, kMaxFramesInFlight * 3> layouts{};
     layouts.fill(descriptorSetLayout_);
     VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     info.descriptorPool = descriptorPool_;
     info.descriptorSetCount = static_cast<std::uint32_t>(layouts.size());
     info.pSetLayouts = layouts.data();
-    std::array<VkDescriptorSet, kMaxFramesInFlight * 2> sets{};
+    std::array<VkDescriptorSet, kMaxFramesInFlight * 3> sets{};
     if (vkAllocateDescriptorSets(context_.device(), &info, sets.data()) != VK_SUCCESS)
         return false;
 
     for (std::size_t i = 0; i < frames_.size(); ++i) {
         auto& frame = frames_[i];
-        frame.warpDescriptorSet = sets[2 * i];
-        frame.compositeDescriptorSet = sets[2 * i + 1];
+        frame.warpDescriptorSet = sets[3 * i];
+        frame.compositeDescriptorSet = sets[3 * i + 1];
+        frame.shapeDescriptorSet = sets[3 * i + 2];
         VkDescriptorBufferInfo buffer{frame.uniformBuffer, 0, sizeof(GlobalUniforms)};
-        std::array<VkWriteDescriptorSet, 2> writes{};
-        for (std::size_t j = 0; j < 2; ++j) {
+        std::array<VkWriteDescriptorSet, 3> writes{};
+        for (std::size_t j = 0; j < 3; ++j) {
             writes[j].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            writes[j].dstSet = sets[2 * i + j];
+            writes[j].dstSet = sets[3 * i + j];
             writes[j].dstBinding = 0;
             writes[j].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             writes[j].descriptorCount = 1;
@@ -1468,17 +1509,17 @@ bool VkRenderer::allocateDescriptorSets() {
         }
         VkDescriptorBufferInfo gpuBuffer{frame.gpuMeshUniformBuffer, 0,
             sizeof(float) * 4 * (GpuWarpProgram::kMaxInputs + 1)};
-        std::array<VkWriteDescriptorSet, 2> gpuWrites{};
-        for (std::size_t j = 0; j < 2; ++j) {
+        std::array<VkWriteDescriptorSet, 3> gpuWrites{};
+        for (std::size_t j = 0; j < 3; ++j) {
             gpuWrites[j].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            gpuWrites[j].dstSet = sets[2 * i + j];
+            gpuWrites[j].dstSet = sets[3 * i + j];
             gpuWrites[j].dstBinding = 2;
             gpuWrites[j].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             gpuWrites[j].descriptorCount = 1;
             gpuWrites[j].pBufferInfo = &gpuBuffer;
         }
-        vkUpdateDescriptorSets(context_.device(), 2, writes.data(), 0, nullptr);
-        vkUpdateDescriptorSets(context_.device(), 2, gpuWrites.data(), 0, nullptr);
+        vkUpdateDescriptorSets(context_.device(), 3, writes.data(), 0, nullptr);
+        vkUpdateDescriptorSets(context_.device(), 3, gpuWrites.data(), 0, nullptr);
     }
     return true;
 }
@@ -1940,7 +1981,7 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                             frame.gpuTimestampPool, kGpuQueryWarpEnd);
 
-    if (frame.waveVertexCount > 1) {
+    if (frame.waveVertexCount > 0) {
         const VkDeviceSize offset = 0;
         const bool dots = presetFeedbackActive_ && presetFeedback_.waveDots;
         const bool alpha = presetFeedbackActive_ && !presetFeedback_.waveAdditive;
@@ -1953,20 +1994,41 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.waveBuffer, &offset);
         // The two stereo channels of nWaveMode=7 must be distinct line
         // strips. Two draws also work for point-list mode without bridging.
-        const auto plan = planWaveDraws(frame.waveVertexCount,
+        const auto plan = planWaveDraws(frame.waveNativeCount,
                                         frame.waveSecondStripStart);
         for (std::uint32_t i = 0; i < plan.rangeCount; ++i) {
             const auto& range = plan.ranges[i];
             vkCmdDraw(cmd, range.count, 1, range.first, 0);
         }
+        // Each custom wave has its own primitive topology and blending.
+        // Independent vkCmdDraw calls avoid accidental cross-slot segments.
+        for (const auto& range : customWaveRanges_) {
+            const VkPipeline pipeline = range.dots ?
+                (range.additive ? wavePointPipeline_ : wavePointAlphaPipeline_) :
+                (range.additive ? wavePipeline_ : waveAlphaPipeline_);
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            vkCmdDraw(cmd, range.count, 1, range.first, 0);
+        }
     }
     if (frame.shapeVertexCount >= 3) {
         const VkDeviceSize offset = 0;
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shapePipeline_);
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
-                                0, 1, &frame.warpDescriptorSet, 0, nullptr);
+                                0, 1, &frame.shapeDescriptorSet, 0, nullptr);
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.shapeBuffer, &offset);
-        vkCmdDraw(cmd, frame.shapeVertexCount, 1, 0, 0);
+        // Group contiguous whole triangles with the same blend mode. This
+        // preserves order across shape instances and border/motion overlays.
+        std::uint32_t first = 0;
+        while (first < frame.shapeVertexCount) {
+            const bool additive = pendingShapes_[first].additive > 0.5f;
+            std::uint32_t next = first + 3;
+            while (next < frame.shapeVertexCount &&
+                   (pendingShapes_[next].additive > 0.5f) == additive)
+                next += 3;
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              additive ? shapeAdditivePipeline_ : shapePipeline_);
+            vkCmdDraw(cmd, next - first, 1, first, 0);
+            first = next;
+        }
     }
     vkCmdEndRenderPass(cmd);
     if (timestamps)
@@ -2068,6 +2130,8 @@ bool VkRenderer::presentImage() {
 void VkRenderer::resetPendingDraws() {
 	pendingWaves_.clear();
     pendingWaveSecondStripStart_ = 0;
+    pendingCustomWaves_.clear();
+    customWaveRanges_.clear();
 	pendingShapes_.clear();
 	pendingWarpMesh_.clear();
     gpuMeshActive_ = false;

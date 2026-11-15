@@ -35,6 +35,7 @@ public:
     // secondStripStart is the index of the first vertex of the second strip.
     virtual void drawWaveStrips(const std::vector<WaveVertex>& vertices,
                                 std::uint32_t secondStripStart) = 0;
+    virtual void drawCustomWaves(const std::vector<CustomWaveDraw>& waves) = 0;
     virtual void drawShapes(const std::vector<ShapeVertex>& vertices) = 0;
     virtual void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) = 0;
     // Returns false when GPU compilation/resource setup fails; callers can

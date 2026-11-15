@@ -238,6 +238,16 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixture_compatibility_test.py" -q)
     endif()
 
+    add_executable(custom_wave_geometry_test
+        tests/custom_wave_geometry_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(custom_wave_geometry_test PRIVATE src)
+    target_compile_options(custom_wave_geometry_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME custom_wave_geometry COMMAND custom_wave_geometry_test)
+
     add_executable(custom_shape_geometry_test
         tests/custom_shape_geometry_test.cpp
         src/milkdrop/preset_script.cpp
