@@ -62,6 +62,9 @@ int main(int argc, char** argv) {
         const auto litTrebleSpiro = f.waveMode == 3 ?
             makeTrebleModulatedCenteredSpiroMilkdropWave(testTreble, f, frame.width, frame.height) :
             std::vector<WaveVertex>{};
+        const auto derivative = f.waveMode == 4 ?
+            makeDerivativeMilkdropWave(silence, f, frame.width) :
+            std::vector<WaveVertex>{};
         const auto line = f.waveMode == 6 ? makeLineMilkdropWave(silence, f) :
             std::vector<WaveVertex>{};
         const auto doubleLine = f.waveMode == 7 ? makeDoubleLineMilkdropWave(silence, f) :
@@ -106,6 +109,10 @@ int main(int argc, char** argv) {
                       << ",\"trebleSpiroNominalAlpha\":" << litTrebleSpiro.front().a
                       << ",\"trebleSpiroFirstX\":" << trebleSpiro.front().x
                       << ",\"trebleSpiroFirstY\":" << trebleSpiro.front().y;
+        std::cout << ",\"derivativeVertexCount\":" << derivative.size();
+        if (!derivative.empty())
+            std::cout << ",\"derivativeFirstX\":" << derivative.front().x
+                      << ",\"derivativeFirstY\":" << derivative.front().y;
         // The silent line's geometry can be checked exactly without a GPU.
         std::cout << ",\"lineVertexCount\":" << line.size();
         if (!line.empty())

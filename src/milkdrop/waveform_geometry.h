@@ -370,3 +370,65 @@ inline std::vector<WaveVertex> makeTrebleModulatedCenteredSpiroMilkdropWave(
         vertex.a = alpha;
     return vertices;
 }
+
+// Built-in MilkDrop mode 4: derivative / momentum line.
+// Upstream: projectM Waveforms/DerivativeLine.cpp and WaveformMath.cpp.
+// Source waveform buffer is 480 audio samples with 32 extra look-ahead
+// samples, while MilkDropVK stores a larger 576-sample PCM buffer.
+// The right channel perturbs X (25 samples ahead), and left perturbs Y.
+// wave_mystery controls momentum, rather than amplitude or opacity.
+inline std::vector<WaveVertex> makeDerivativeMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset,
+    unsigned viewportWidth) {
+    constexpr int inputSamples = 480;
+    int samples = inputSamples;
+    // Match MilkDrop's coarse, width-dependent sample reduction.
+    if (samples > static_cast<int>(viewportWidth / 3)) samples /= 3;
+    const int sampleOffset = (inputSamples - samples) / 2;
+    static_assert(inputSamples + 25 <= kWaveformSamples);
+
+    const auto left = wave_line_detail::processSamples(sound, 0, preset);
+    const auto right = wave_line_detail::processSamples(sound, 1, preset);
+    float mystery = preset.waveMystery;
+    if (mystery < -1.0f || mystery > 1.0f) {
+        mystery = mystery * 0.5f + 0.5f;
+        mystery -= std::floor(mystery);
+        mystery = std::abs(mystery) * 2.0f - 1.0f;
+    }
+    const float momentum = 0.70f + 0.25f * mystery;
+    const float fresh = 1.0f - momentum;
+    const float centerX = 2.0f * preset.waveX - 1.0f;
+    const float centerY = 1.0f - 2.0f * preset.waveY;
+    std::vector<WaveVertex> raw(static_cast<std::size_t>(samples));
+    for (int i = 0; i < samples; ++i) {
+        const float x = -1.0f + 2.0f * static_cast<float>(i) / samples +
+                        centerX + 0.44f * right[i + sampleOffset + 25];
+        // ProjectM's input Y increases downwards; Vulkan NDC is Y-up.
+        const float y = centerY - 0.47f * left[i + sampleOffset];
+        auto& v = raw[static_cast<std::size_t>(i)];
+        v = {x, y, preset.waveR, preset.waveG, preset.waveB, preset.waveA};
+        if (i > 1) {
+            const auto& p = raw[static_cast<std::size_t>(i - 1)];
+            const auto& q = raw[static_cast<std::size_t>(i - 2)];
+            v.x = x * fresh + momentum * (2.0f * p.x - q.x);
+            v.y = y * fresh + momentum * (2.0f * p.y - q.y);
+        }
+    }
+
+    // Four-tap interpolation inserts a vertex between neighboring samples.
+    std::vector<WaveVertex> result;
+    result.reserve(static_cast<std::size_t>(samples * 2 - 1));
+    for (int i = 0; i < samples; ++i) {
+        result.push_back(raw[static_cast<std::size_t>(i)]);
+        if (i + 1 == samples) break;
+        const auto& a = raw[static_cast<std::size_t>(std::max(0, i - 1))];
+        const auto& b = raw[static_cast<std::size_t>(i)];
+        const auto& c = raw[static_cast<std::size_t>(i + 1)];
+        const auto& d = raw[static_cast<std::size_t>(std::min(samples - 1, i + 2))];
+        WaveVertex mid = b;
+        mid.x = -0.075f * a.x + 0.575f * b.x + 0.575f * c.x - 0.075f * d.x;
+        mid.y = -0.075f * a.y + 0.575f * b.y + 0.575f * c.y - 0.075f * d.y;
+        result.push_back(mid);
+    }
+    return result;
+}

@@ -108,14 +108,19 @@
       "preset": "wave_mode_4.milk",
       "feature": "nWaveMode=4",
       "pair": "wave_mode_0_to_7",
-      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "notes": "Only waveform mode changes; native derivative line with channel-separated X/Y and wave_mystery momentum",
       "semantic_expectations": {
         "feedback": {
           "waveMode": 4
+        },
+        "probe": {
+          "derivativeVertexCount": 959,
+          "derivativeFirstX": -1.0,
+          "derivativeFirstY": 0.0
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU-tested derivative momentum line; actual Vulkan waveform not yet verified"
     },
     {
       "group": "builtin_wave_modes",

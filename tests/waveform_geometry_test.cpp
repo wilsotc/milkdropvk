@@ -258,5 +258,50 @@ int main() {
     trebleSignal.long_avg[0][2] = trebleSignal.long_avg[1][2] = 0.0f;
     assert(milkdropRelativeTreble(trebleSignal) == 0.0f);
 
+    // Mode 4 derivative line: two channels control independent axes.
+    PresetFeedback derivativePreset{};
+    derivativePreset.waveMode = 4;
+    derivativePreset.waveSmoothing = 0.0f;
+    SoundInfo derivativePCM{};
+    auto derivativeSilent = makeDerivativeMilkdropWave(derivativePCM, derivativePreset, 1600);
+    assert(derivativeSilent.size() == 959);
+    assert(std::abs(derivativeSilent[0].x + 1.0f) < 1e-6f);
+    assert(std::abs(derivativeSilent[0].y) < 1e-6f);
+    assert(std::abs(derivativeSilent[2].x - (-1.0f + 2.0f / 480.0f)) < 1e-5f);
+    // Narrow viewport applies MilkDrop's one-third reduction to 160 samples.
+    auto narrowDerivative = makeDerivativeMilkdropWave(derivativePCM, derivativePreset, 800);
+    assert(narrowDerivative.size() == 319);
+    // The channels are not mixed: right[25] affects x[0], left[0] affects y[0].
+    derivativePCM.waveform[1][25] = 1.0f;
+    auto derivativeRight = makeDerivativeMilkdropWave(derivativePCM, derivativePreset, 1600);
+    assert(std::abs(derivativeRight[0].x - (-1.0f + 0.44f)) < 1e-5f);
+    assert(std::abs(derivativeRight[0].y) < 1e-6f);
+    derivativePCM.waveform[0][0] = 1.0f;
+    auto derivativeStereo = makeDerivativeMilkdropWave(derivativePCM, derivativePreset, 1600);
+    assert(std::abs(derivativeStereo[0].x - derivativeRight[0].x) < 1e-5f);
+    assert(std::abs(derivativeStereo[0].y + 0.47f) < 1e-5f);
+    // wave_x and wave_y independently translate the derivative trace.
+    derivativePreset.waveX = 0.7f;
+    derivativePreset.waveY = 0.2f;
+    auto derivativeMoved = makeDerivativeMilkdropWave(derivativePCM, derivativePreset, 1600);
+    assert(std::abs(derivativeMoved[0].x - derivativeStereo[0].x - 0.4f) < 1e-5f);
+    assert(std::abs(derivativeMoved[0].y - derivativeStereo[0].y - 0.6f) < 1e-5f);
+    // An impulse at the third original sample verifies momentum weighting.
+    SoundInfo impulse{};
+    impulse.waveform[1][27] = 1.0f;
+    derivativePreset.waveX = derivativePreset.waveY = 0.5f;
+    derivativePreset.waveMystery = -1.0f;  // momentum=0.45
+    auto lowMomentum = makeDerivativeMilkdropWave(impulse, derivativePreset, 1600);
+    derivativePreset.waveMystery = 1.0f;   // momentum=0.95
+    auto highMomentum = makeDerivativeMilkdropWave(impulse, derivativePreset, 1600);
+    const float centerXAt2 = -1.0f + 4.0f / 480.0f;
+    assert(std::abs(lowMomentum[4].x - (centerXAt2 + 0.44f * 0.55f)) < 1e-5f);
+    assert(std::abs(highMomentum[4].x - (centerXAt2 + 0.44f * 0.05f)) < 1e-5f);
+    assert(lowMomentum[4].x > highMomentum[4].x + 0.20f);
+    // Mode-4's wave_a is independent of the mode-3 treb-based alpha.
+    derivativePreset.waveA = 0.31f;
+    auto lowOpacity = makeDerivativeMilkdropWave(impulse, derivativePreset, 1600);
+    assert(std::abs(lowOpacity.front().a - 0.31f) < 1e-6f);
+
     std::cout << "waveform_geometry_test passed\n";
 }
