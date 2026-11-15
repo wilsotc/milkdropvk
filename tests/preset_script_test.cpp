@@ -75,6 +75,17 @@ int main() {
     nativeWave.update(frame, sound);
     assert(nativeWave.feedback().waveDots);
 
+    // bTexWrap controls the feedback texture sampler and can change in EEL.
+    PresetScript wrapped;
+    assert(wrapped.loadText(
+        "[preset00]\nbTexWrap=1\nper_frame_1=tex_wrap=if(above(time,3),0,1);\n", error));
+    frame.timeSeconds = 2.0;
+    wrapped.update(frame, sound);
+    assert(wrapped.feedback().texWrap);
+    frame.timeSeconds = 4.0;
+    wrapped.update(frame, sound);
+    assert(!wrapped.feedback().texWrap);
+
     PresetScript bad;
     assert(!bad.loadText("foo=bar", error));
     assert(!bad.loaded());

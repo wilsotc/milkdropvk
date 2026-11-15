@@ -846,7 +846,11 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     ubo.meshDebug[0] = static_cast<float>(warpGridCols_);
     ubo.meshDebug[1] = static_cast<float>(warpGridRows_);
     ubo.meshDebug[2] = warpGridOverlay_ && (gpuMeshActive_ || !pendingWarpMesh_.empty()) ? 1.0f : 0.0f;
-    ubo.meshDebug[3] = static_cast<float>(feedbackAddressMode_);
+    // A loaded .milk preset owns its texture-address mode; otherwise retain
+    // the original interactive diagnostic setting (W cycles three modes).
+    const unsigned addressMode = presetFeedbackActive_
+        ? (presetFeedback_.texWrap ? 2u : 0u) : feedbackAddressMode_;
+    ubo.meshDebug[3] = static_cast<float>(addressMode);
     ubo.uvDiagnostic[0] = static_cast<float>(uvDiagnosticMode_);
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
         reportEffectiveUvMapping(ubo);
@@ -1311,7 +1315,9 @@ void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
     std::array<VkDescriptorImageInfo, 2> images{};
     std::array<VkWriteDescriptorSet, 2> writes{};
     for (std::size_t i = 0; i < 2; ++i) {
-        images[i].sampler = (i == 0 && feedbackAddressMode_ == 2)
+        const unsigned addressMode = presetFeedbackActive_
+            ? (presetFeedback_.texWrap ? 2u : 0u) : feedbackAddressMode_;
+        images[i].sampler = (i == 0 && addressMode == 2)
             ? feedbackRepeatSampler_ : feedbackSampler_;
         images[i].imageView = views[i];
         images[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;

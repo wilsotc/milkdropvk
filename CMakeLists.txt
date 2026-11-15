@@ -279,4 +279,17 @@ if(BUILD_TESTING)
     target_compile_options(warp_uv_math_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME warp_uv_math COMMAND warp_uv_math_test)
 
+    # Release defines NDEBUG: without explicitly undefining it, asserts in our
+    # C++ test executables (including loadText() calls inside assert) vanish.
+    # Keep checks and their side effects enabled in every build configuration.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        foreach(mdvk_assert_test IN ITEMS
+            audio_analysis_test audio_analysis_scheduler_test preset_audit_test
+            preset_parser_recovery_test preset_compatibility_test preset_script_test
+            waveform_geometry_test preset_warp_mesh_test gpu_warp_source_test
+            fps_limit_test gpu_timing_math_test warp_uv_math_test)
+            target_compile_options(${mdvk_assert_test} PRIVATE -UNDEBUG)
+        endforeach()
+    endif()
+
 endif()

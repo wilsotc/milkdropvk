@@ -27,13 +27,13 @@ std::string baseName(const std::string& key) {
         {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
         {"nwavemode", "wave_mode"}, {"fwavex", "wave_x"}, {"fwavey", "wave_y"},
         {"fwaveparam", "wave_mystery"}, {"bwavedots", "wave_usedots"}, {"badditivewaves", "wave_additive"},
-        {"bwavethick", "wave_thick"}
+        {"bwavethick", "wave_thick"}, {"btexwrap", "tex_wrap"}
     };
     if (const auto it = aliases.find(key); it != aliases.end()) return it->second;
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick"};
+    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -99,7 +99,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             {"wave_mode", defaults.waveMode}, {"wave_mystery", defaults.waveMystery},
             {"wave_usedots", defaults.waveDots ? 1.0 : 0.0},
             {"wave_additive", defaults.waveAdditive ? 1.0 : 0.0},
-            {"wave_thick", defaults.waveThick ? 1.0 : 0.0}};
+            {"wave_thick", defaults.waveThick ? 1.0 : 0.0},
+            {"tex_wrap", defaults.texWrap ? 1.0 : 0.0}};
 
     std::map<int, std::string> initLines;
     std::map<int, std::string> frameLines;
@@ -252,6 +253,7 @@ void PresetScript::refreshFeedback() {
     feedback_.waveDots = get("wave_usedots") > 0.5;
     feedback_.waveAdditive = get("wave_additive") > 0.5;
     feedback_.waveThick = get("wave_thick") > 0.5;
+    feedback_.texWrap = get("tex_wrap") > 0.5;
 }
 
 double PresetScript::variable(const std::string& name) const {
