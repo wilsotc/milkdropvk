@@ -49,6 +49,20 @@ inline Params params(const PresetProgram::Variables& vars) {
 
 // Sampling is bounded, finite, and interpolated across each channel. sep is
 // applied symmetrically, in PCM sample units, never to the spectrum bins.
+// The original MilkDrop custom-wave renderer converts each per-point RGBA
+// channel to an unsigned 8-bit value by truncating and masking, not by
+// clamping to [0,1]. EEL routinely produces over-range/negative colours.
+// Reduce modulo 256 in double precision to avoid undefined float->integer
+// conversion for very large finite script outputs.
+inline float wrapColor8(double value) {
+    if (!std::isfinite(value)) return 0.0f;
+    const double scaled = value * 255.0;
+    if (!std::isfinite(scaled)) return 0.0f;
+    double byte = std::fmod(std::trunc(scaled), 256.0);
+    if (byte < 0.0) byte += 256.0;
+    return static_cast<float>(byte / 255.0);
+}
+
 inline float audioAt(const SoundInfo& sound, bool spectrum, int channel, double index) {
     const int maxIndex = spectrum ? kSpectrumBins-1 : kWaveformSamples-1;
     const double clamped = std::clamp(index, 0.0, static_cast<double>(maxIndex));
@@ -104,10 +118,12 @@ inline CustomWaveDraw geometry(const SoundInfo& sound, const PresetFeedback& fee
         WaveVertex v;
         v.x = static_cast<float>(2*f("x", .5+leftSmooth)-1);
         v.y = static_cast<float>(2*f("y", .5+rightSmooth)-1);
-        v.r = static_cast<float>(std::clamp(f("r", params.r), 0.0, 1.0));
-        v.g = static_cast<float>(std::clamp(f("g", params.g), 0.0, 1.0));
-        v.b = static_cast<float>(std::clamp(f("b", params.b), 0.0, 1.0));
-        v.a = static_cast<float>(std::clamp(f("a", params.a), 0.0, 1.0));
+        // Quantize *before* the four-tap color interpolation, as the source
+        // waveform's points are packed into 8-bit channels in MilkDrop.
+        v.r = wrapColor8(f("r", params.r));
+        v.g = wrapColor8(f("g", params.g));
+        v.b = wrapColor8(f("b", params.b));
+        v.a = wrapColor8(f("a", params.a));
         raw.push_back(v);
     }
     if (params.dots || count < 2) {

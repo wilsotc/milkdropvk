@@ -1550,14 +1550,14 @@
           {
             "time": 0,
             "probe": {
-              "customWaveFirstA": 0.25,
+              "customWaveFirstA": 0.24705882352941178,
               "customWaveVertexCount": 31
             }
           },
           {
             "time": 2,
             "probe": {
-              "customWaveFirstA": 0.75,
+              "customWaveFirstA": 0.7490196078431373,
               "customWaveVertexCount": 31
             }
           }
@@ -1615,8 +1615,56 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "Dense point rasterization requires GPU verification"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_color_normal.milk",
+      "preset": "wave_color_normal.milk",
+      "feature": "per-point custom-wave 8-bit colour wrap",
+      "pair": "custom_wave_color_wrap",
+      "notes": "The only difference is the per-point red assignment; out-of-range 1.2 wraps instead of saturating",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveFirstR": 0.8
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan output of 8-bit wrapped per-point colours needs visual verification"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_color_wrapped.milk",
+      "preset": "wave_color_wrapped.milk",
+      "feature": "per-point custom-wave 8-bit colour wrap",
+      "pair": "custom_wave_color_wrap",
+      "notes": "The only difference is the per-point red assignment; out-of-range 1.2 wraps instead of saturating",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveFirstR": 0.19607843137254902
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan output of 8-bit wrapped per-point colours needs visual verification"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_alpha_wrapped_negative.milk",
+      "preset": "wave_alpha_wrapped_negative.milk",
+      "feature": "per-point negative alpha wrapping",
+      "notes": "-0.1 wraps to 231/255 rather than vanishing; per-point opacity can be outside 0..1",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveFirstA": 0.9058823529411765
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan alpha blend with wrapped negative opacity needs visual verification"
     }
-
   ],
   "semantic_schema_version": 1,
   "semantic_scope": "CPU production parser, EEL, geometric rendering primitives for waveform and classic border/motion-vector overlays. No claims of actual Vulkan pixel output."

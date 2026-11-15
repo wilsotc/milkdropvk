@@ -15,7 +15,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(35, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(36, len({c['pair'] for c in cases if 'pair' in c}))
 
     def test_composite_shader_filter_order_and_uniform_wiring(self):
         shader = (ROOT / 'shaders/composite.frag').read_text()
@@ -88,6 +88,14 @@ class FixtureCompatibilityTests(unittest.TestCase):
         feedback = renderer[renderer.index('bool VkRenderer::recordAndSubmitDraw()'):]
         self.assertLess(feedback.index('for (const auto& range : customWaveRanges_)'),
                         feedback.index('if (frame.shapeVertexCount >= 3)'))
+
+    def test_custom_wave_legacy_color_wrapping_is_not_clamping(self):
+        source = (ROOT / 'src/milkdrop/custom_wave_geometry.h').read_text()
+        self.assertIn('wrapColor8(f("r", params.r))', source)
+        self.assertIn('wrapColor8(f("g", params.g))', source)
+        self.assertIn('wrapColor8(f("b", params.b))', source)
+        self.assertIn('wrapColor8(f("a", params.a))', source)
+        self.assertNotIn('std::clamp(f("r", params.r)', source)
 
     def test_wrong_setting_fails_instead_of_being_reported_as_supported(self):
         output = compat.check_fields('fixture.feedback',
