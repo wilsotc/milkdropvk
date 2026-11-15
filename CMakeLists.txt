@@ -229,6 +229,11 @@ if(BUILD_TESTING)
     target_compile_definitions(preset_script_test PRIVATE
         PRESET_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/presets/starter-feedback.milk")
     add_test(NAME preset_script COMMAND preset_script_test)
+    add_executable(waveform_geometry_test tests/waveform_geometry_test.cpp)
+    target_include_directories(waveform_geometry_test PRIVATE src)
+    target_compile_options(waveform_geometry_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME waveform_geometry COMMAND waveform_geometry_test)
+
     add_executable(preset_warp_mesh_test
         tests/preset_warp_mesh_test.cpp
         src/milkdrop/preset_script.cpp

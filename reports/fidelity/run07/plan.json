@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "group": "baseline",
+      "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+      "slug": "aderrasi-contortion-escher-s-tunnel-mix-f9a3528b"
+    }
+  ],
+  "times": [
+    2.0,
+    5.0,
+    10.0
+  ]
+}

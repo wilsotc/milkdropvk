@@ -6,7 +6,7 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     float time;
     vec2 resolution;
     vec4 audio;
-    vec4 feedback;      // zoom, rotation, decay, reserved
+    vec4 feedback;      // zoom, rotation, decay, preset-active flag (w)
     vec4 motion;        // dx, dy, cx, cy
     vec4 style;         // sx, sy, warp, reserved
     vec4 meshDebug;     // cols, rows, destination grid, address mode

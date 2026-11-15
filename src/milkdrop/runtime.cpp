@@ -1,4 +1,5 @@
 #include "milkdrop/runtime.h"
+#include "milkdrop/waveform_geometry.h"
 #include <iostream>
 #include <chrono>
 #include <algorithm>
@@ -128,6 +129,11 @@ const char* MilkdropRuntime::debugWaveModeName() const {
 }
 
 void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
+    if (preset_.loaded() && preset_.feedback().waveMode == 0) {
+        renderer.drawWaves(makeCircularMilkdropWave(currentSound_, preset_.feedback(),
+            currentFrame_.timeSeconds, currentFrame_.width, currentFrame_.height));
+        return;
+    }
     std::vector<WaveVertex> wave;
     wave.reserve(512);
 

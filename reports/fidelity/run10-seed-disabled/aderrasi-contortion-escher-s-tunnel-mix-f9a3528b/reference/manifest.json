@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "renderer": "reference",
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+  "preset_sha256": "580769188fa8c7b52272f778904f72d31d4e879cb263ccafc769326172ac2f3a",
+  "audio": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/reference-audio.wav",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "audio_duration_seconds": 24.0,
+  "audio_route": "default PipeWire playback; renderer capture device must be configured to monitor it",
+  "window_pixels": [
+    1600,
+    900
+  ],
+  "mesh": "64x48",
+  "fps": 60,
+  "warmup_seconds": 2.0,
+  "timestamp_utc": "2026-11-15T17:26:52.857977+00:00",
+  "capture_script_sha256": "726f3b28de1890f955e6b1d0a7470a4f6ef765c679a6c7e121c3b257bf2729d0",
+  "display": ":0",
+  "session_type": "wayland",
+  "sdl_videodriver": "x11",
+  "timebase": "elapsed wall time after pw-play subprocess startup, not exact audio clock",
+  "deterministic": false,
+  "frames": [
+    {
+      "requested_seconds": 2.0,
+      "captured_seconds": 2.3825,
+      "file": "frame_002.000.png",
+      "sha256": "bb87e3f06bcfb93eb4ccf995fd38f08f26def6043cebde52017bcdced5435584"
+    },
+    {
+      "requested_seconds": 5.0,
+      "captured_seconds": 5.3629,
+      "file": "frame_005.000.png",
+      "sha256": "53905b0de43c2c26eddcc1c52fc5efba1565cba1ef03eb87a6d48231008f10d0"
+    },
+    {
+      "requested_seconds": 10.0,
+      "captured_seconds": 10.3938,
+      "file": "frame_010.000.png",
+      "sha256": "c73ad74e1d101e16ede952313fb14fb3d49eb9ee87449ac04087061328ecc952"
+    }
+  ],
+  "projectm_backend": "legacy",
+  "requested_playback_monitor": "alsa_output.pci-0000_10_00.4.analog-stereo.monitor",
+  "renderer_binary_sha256": "dadb02d3625eb47ff4cafbffda4616c6f0a7cdbc6a37696af8e2f4b0c2f51fce",
+  "projectm_config_path": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run10-seed-disabled/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.projectM/config.inp",
+  "projectm_config": "Fullscreen = false\nWindow Width = 1600\nWindow Height = 900\nFPS = 60\nMesh X = 64\nMesh Y = 48\nTexture Size = 1024\nPreset Path = /tmp/milkdrop-preset-e4v5_i5w/presets\nPreset Duration = 5\nSmooth Preset Duration = 0\nSmooth Transition Duration = 0\nHard Cuts Enabled = false\nShuffle Enabled = false\nEaster Egg Parameter = 0\nAspect Correction = true\n",
+  "command": [
+    "projectMSDL"
+  ],
+  "window_id": 18874423,
+  "window_title": "projectM Visualizer",
+  "initial_window_pixels": [
+    1600,
+    900
+  ],
+  "window_resize": {
+    "initial": [
+      1600,
+      900
+    ],
+    "requested": [
+      1600,
+      900
+    ],
+    "attempted_resize": false,
+    "commands": [],
+    "final": [
+      1600,
+      900
+    ]
+  },
+  "actual_window_pixels": [
+    1600,
+    900
+  ],
+  "window_title_after_warmup": "projectM Visualizer",
+  "preset_verification": {
+    "verified": true,
+    "preset": "Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+    "method": "manual navigation inotify file open + F3 human confirmation",
+    "startup_open_events": 0,
+    "selection_open_events": 1,
+    "human_confirmed": true,
+    "visual_confirmation": "operator confirmed exact preset name using F3"
+  },
+  "audio_verification": {
+    "verified": true,
+    "method": "pactl source-output",
+    "monitor": "alsa_output.pci-0000_10_00.4.analog-stereo.monitor",
+    "stream_index": 1195,
+    "source_index": 64
+  },
+  "audio_pid": 194454,
+  "status": "captured"
+}

@@ -1,0 +1,4 @@
+{
+  "same_engine_mean_mae": 16.2443,
+  "explanation": "Repeat-to-repeat variation: minimum useful context when interpreting candidate errors"
+}

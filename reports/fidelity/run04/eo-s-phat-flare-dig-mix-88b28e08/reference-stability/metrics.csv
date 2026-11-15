@@ -1,0 +1,4 @@
+seconds,mae,rmse,psnr,luma_ref,luma_vk,ref_seconds,vk_seconds,image,metrics
+2.0,15.2755,30.2369,18.5201,22.3946,11.5512,2.5327,2.5794,compare_002.000.png,compare_002.000.json
+5.0,9.0074,22.272,21.1756,13.7538,6.6813,5.2688,5.3333,compare_005.000.png,compare_005.000.json
+10.0,18.382,31.1023,18.275,24.8982,16.7337,10.4526,10.6122,compare_010.000.png,compare_010.000.json

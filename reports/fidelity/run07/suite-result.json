@@ -1,0 +1,13 @@
+{
+  "cases": [
+    {
+      "group": "baseline",
+      "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+      "slug": "aderrasi-contortion-escher-s-tunnel-mix-f9a3528b"
+    }
+  ],
+  "failures": [
+    "aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference: no file-open event for the staged .milk preset during startup or manual selection. IN_OPEN is event-based and does not miss brief read/close calls; the playlist may be empty, the configuration path may be ignored, or projectM may display another preset. Do not treat the image as a verified reference."
+  ],
+  "success": false
+}

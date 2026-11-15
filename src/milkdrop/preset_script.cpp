@@ -25,13 +25,15 @@ std::string baseName(const std::string& key) {
         {"fwarpamount", "warp"}, {"fwaver", "wave_r"},
         {"fwaveg", "wave_g"}, {"fwaveb", "wave_b"}, {"fwavealpha", "wave_a"},
         {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
-        {"nwavemode", "wave_mode"}, {"fwavex", "wave_x"}, {"fwavey", "wave_y"}
+        {"nwavemode", "wave_mode"}, {"fwavex", "wave_x"}, {"fwavey", "wave_y"},
+        {"fwaveparam", "wave_mystery"}, {"bwavedots", "wave_usedots"}, {"badditivewaves", "wave_additive"},
+        {"bwavethick", "wave_thick"}
     };
     if (const auto it = aliases.find(key); it != aliases.end()) return it->second;
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode"};
+    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -94,7 +96,10 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             {"wave_g", defaults.waveG}, {"wave_b", defaults.waveB}, {"wave_a", defaults.waveA},
             {"wave_x", defaults.waveX}, {"wave_y", defaults.waveY},
             {"wave_scale", defaults.waveScale}, {"wave_smoothing", defaults.waveSmoothing},
-            {"wave_mode", defaults.waveMode}};
+            {"wave_mode", defaults.waveMode}, {"wave_mystery", defaults.waveMystery},
+            {"wave_usedots", defaults.waveDots ? 1.0 : 0.0},
+            {"wave_additive", defaults.waveAdditive ? 1.0 : 0.0},
+            {"wave_thick", defaults.waveThick ? 1.0 : 0.0}};
 
     std::map<int, std::string> initLines;
     std::map<int, std::string> frameLines;
@@ -179,7 +184,7 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
     if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " custom shape/wave/shader fields skipped (not implemented)");
     if (candidate.feedback_.waveMode != 0)
-        candidate.warnings_.push_back("nWaveMode beyond line mode is parsed but not yet rendered with native MilkDrop geometry");
+        candidate.warnings_.push_back("native waveform geometry is currently implemented for nWaveMode=0 only; other modes retain the legacy line fallback");
     // GPU support is optional; unsupported constructs keep the CPU renderer.
     if (!candidate.perPixel_.empty()) {
         std::string ignored;
@@ -242,7 +247,11 @@ void PresetScript::refreshFeedback() {
     feedback_.waveY = bound(get("wave_y"), 0.0f, 1.0f, 0.5f);
     feedback_.waveScale = bound(get("wave_scale"), 0.0f, 10.0f, 1.0f);
     feedback_.waveSmoothing = bound(get("wave_smoothing"), 0.0f, 1.0f, 0.0f);
-    feedback_.waveMode = static_cast<int>(bound(get("wave_mode"), 0.0f, 8.0f, 0.0f));
+    feedback_.waveMode = static_cast<int>(bound(get("wave_mode"), 0.0f, 15.0f, 0.0f));
+    feedback_.waveMystery = bound(get("wave_mystery"), -100.0f, 100.0f, 0.0f);
+    feedback_.waveDots = get("wave_usedots") > 0.5;
+    feedback_.waveAdditive = get("wave_additive") > 0.5;
+    feedback_.waveThick = get("wave_thick") > 0.5;
 }
 
 double PresetScript::variable(const std::string& name) const {

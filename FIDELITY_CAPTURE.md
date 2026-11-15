@@ -4,6 +4,10 @@ The suite creates **reference and candidate image sequences for the SAME `.milk`
 controlled window size, mesh, nominal frame rate, and *file-based test signal*.
 It captures just the application client area (not window frames, terminal or desktop),
 rejects dimension mismatches, and saves hashes and command lines for repeatability.
+When projectMSDL ignores `window.width`/`window.height` on GNOME/XWayland,
+the harness now requests **actual X11 client resizing** before playback, waits
+for a stable 1600×900 window, and rechecks dimensions during the capture. It
+never stretches, crops or interpolates reference images to hide a mismatch.
 It is a practical way to locate **large visual errors** such as a circular waveform
 rendered as a horizontal line, misplaced feedback, excessive brightness or a missing shape.
 
@@ -146,9 +150,24 @@ UI chrome in comparisons. Keep the windows unobscured and do not move/resize the
 - **"no visible X11 window for PID"**: check `echo "$DISPLAY"`, try
   `SDL_VIDEODRIVER=x11 projectMSDL` manually, and inspect the renderer log.
   Your projectMSDL build may fork a launcher or be running under native Wayland.
-- **Sizes differ**: the installed MilkDropVK currently creates a 1600×900 window.
-  projectMSDL is configured for the same client size; GNOME fractional scaling
-  may interfere. Fix scaling, don't resize images to conceal it.
+- **projectMSDL starts at 512×512 or as a 6144×3318 fullscreen window**:
+  Some builds or GNOME/XWayland setups disregard the private configuration's
+  initial dimensions. The harness now attempts to remove fullscreen/maximized
+  EWMH window state and requests `xdotool windowsize WINDOW_ID 1600 900` before
+  audio starts. It verifies exact and stable client dimensions; it does **not**
+  post-process screenshots to force them to match.
+- **Resizing is refused**: inspect `<case>/reference/manifest.json` for
+  `initial_window_pixels` and `window_resize.commands`; inspect `renderer.log`
+  for projectMSDL settings errors. To reproduce manually while projectMSDL runs:
+  `xdotool search --onlyvisible --name projectM`, then
+  `xdotool windowstate --remove FULLSCREEN WINDOW_ID` and
+  `xdotool windowsize WINDOW_ID 1600 900`. If XWayland refuses EWMH requests,
+  try an actual GNOME X11 session for this capture suite. Avoid altering
+  desktop scaling or resampling images merely to make metrics comparable.
+- **MilkDropVK size differs**: the current MilkDropVK implementation creates a
+  1600×900 window, so a different `--width`/`--height` requires a corresponding
+  MilkDropVK window-size option; the suite deliberately does not resize the
+  candidate until that is implemented.
 - **Reference doesn't show the selected preset**: confirm the title/log. The
   installed projectMSDL version must support `--presetPath` and load the only
   preset in the isolated directory. This isn't silently treated as a success.

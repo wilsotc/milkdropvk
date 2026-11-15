@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/3dRaGoNs & Unchained - Dragon Science.milk",
+  "preset_sha256": "8dc4b1e809388233d82cd3d6afb62fe0aeb2d029b05be6d8addae0d50a094162",
+  "reference_engine": "projectMSDL",
+  "candidate_engine": "MilkDropVK",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "frames": [
+    {
+      "seconds": 2.0,
+      "mae": 40.5154,
+      "rmse": 64.9774,
+      "psnr": 11.8756,
+      "luma_ref": 24.6739,
+      "luma_vk": 25.3279,
+      "ref_seconds": 2.4544,
+      "vk_seconds": 2.2681,
+      "image": "compare_002.000.png",
+      "metrics": "compare_002.000.json"
+    },
+    {
+      "seconds": 5.0,
+      "mae": 90.6891,
+      "rmse": 133.9438,
+      "psnr": 5.5924,
+      "luma_ref": 11.6809,
+      "luma_vk": 65.6405,
+      "ref_seconds": 5.2632,
+      "vk_seconds": 5.1672,
+      "image": "compare_005.000.png",
+      "metrics": "compare_005.000.json"
+    },
+    {
+      "seconds": 10.0,
+      "mae": 75.6919,
+      "rmse": 112.897,
+      "psnr": 7.0772,
+      "luma_ref": 19.724,
+      "luma_vk": 73.3191,
+      "ref_seconds": 10.6008,
+      "vk_seconds": 10.1988,
+      "image": "compare_010.000.png",
+      "metrics": "compare_010.000.json"
+    }
+  ],
+  "average_mae": 68.9655,
+  "average_psnr_db": 8.1817,
+  "interpretation": "Descriptive only. Independent renderers have unmatched RNG, audio input buffering, render frame histories and time origins. Not an absolute fidelity score."
+}

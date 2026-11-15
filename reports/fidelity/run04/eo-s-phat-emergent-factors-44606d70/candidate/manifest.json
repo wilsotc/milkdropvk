@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "renderer": "candidate",
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - Emergent factors.milk",
+  "preset_sha256": "d2a6f46bf2a3f747e84734f7e227c00621a6650ff404e8b1baeb5d79e8ad0fda",
+  "audio": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/reference-audio.wav",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "audio_duration_seconds": 24.0,
+  "audio_route": "default PipeWire playback; renderer capture device must be configured to monitor it",
+  "window_pixels": [
+    1600,
+    900
+  ],
+  "mesh": "64x48",
+  "fps": 60,
+  "warmup_seconds": 2.0,
+  "timestamp_utc": "2026-11-15T16:25:46.157905+00:00",
+  "capture_script_sha256": "2855a066926f35008f50a024e6c0ee8e414384633872ebe5af323d4b5cd3b31c",
+  "display": ":0",
+  "session_type": "wayland",
+  "sdl_videodriver": "x11",
+  "timebase": "elapsed wall time after pw-play subprocess startup, not exact audio clock",
+  "deterministic": false,
+  "frames": [
+    {
+      "requested_seconds": 2.0,
+      "captured_seconds": 2.0955,
+      "file": "frame_002.000.png",
+      "sha256": "f0e2dea23de093a5537cf260c74bfa4b6244aeeecb725a3dc2499c62e7c55e56"
+    },
+    {
+      "requested_seconds": 5.0,
+      "captured_seconds": 5.0851,
+      "file": "frame_005.000.png",
+      "sha256": "80a9c1af88ab96b9cd6df59d00c38472906f589d9280fe83f5ed19e1bf6fd77d"
+    },
+    {
+      "requested_seconds": 10.0,
+      "captured_seconds": 10.0851,
+      "file": "frame_010.000.png",
+      "sha256": "9c6a6c9db0a523e321ddd60418c04af5c965822b6debf6c97e9ba41544a82038"
+    }
+  ],
+  "renderer_binary_sha256": "001b1a914d2a3779feae8539feae0870108cbc6c39103be33ae0f5d98c8b31fd",
+  "command": [
+    "/home/chris/Downloads/milkdrop/milkdropvk-starter/build/milkdropvk",
+    "--preset",
+    "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - Emergent factors.milk",
+    "--mesh",
+    "64x48",
+    "--fps",
+    "60"
+  ],
+  "window_id": 16777265,
+  "window_title": "MilkDropVK",
+  "initial_window_pixels": [
+    1600,
+    900
+  ],
+  "actual_window_pixels": [
+    1600,
+    900
+  ],
+  "window_title_after_warmup": "MilkDropVK",
+  "audio_pid": 123684,
+  "status": "captured"
+}

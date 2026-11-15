@@ -1,0 +1,630 @@
+12:12:10.519785 execve("/home/chris/.local/bin/projectMSDL", ["projectMSDL"], 0x7f55425f1830 /* 63 vars */) = -1 ENOENT (No such file or directory)
+12:12:10.519864 execve("/usr/local/bin/projectMSDL", ["projectMSDL"], 0x7f55425f1830 /* 63 vars */) = -1 ENOENT (No such file or directory)
+12:12:10.519893 execve("/usr/bin/projectMSDL", ["projectMSDL"], 0x7f55425f1830 /* 63 vars */) = 0
+12:12:10.520185 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.520239 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.520410 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory)
+12:12:10.520438 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.520488 openat(AT_FDCWD, "/usr/lib/libSDL2-2.0.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.520671 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.520701 openat(AT_FDCWD, "/usr/lib/libGL.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.520856 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.520883 openat(AT_FDCWD, "/usr/lib/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.521043 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.521072 openat(AT_FDCWD, "/usr/lib/libm.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.521225 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.521253 openat(AT_FDCWD, "/usr/lib/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.521399 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.521427 openat(AT_FDCWD, "/usr/lib/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.521643 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.521671 openat(AT_FDCWD, "/usr/lib/libGLdispatch.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.521929 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.521958 openat(AT_FDCWD, "/usr/lib/libGLX.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.522169 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.522199 openat(AT_FDCWD, "/usr/lib/libX11.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.522342 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.522365 openat(AT_FDCWD, "/usr/lib/libxcb.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.522503 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.522533 openat(AT_FDCWD, "/usr/lib/libXau.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.522678 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.522702 openat(AT_FDCWD, "/usr/lib/libXdmcp.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.524455 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.524482 openat(AT_FDCWD, "/usr/lib/libSDL3.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.524827 readlink("/proc/self/exe", "/usr/bin/projectMSDL", 4096) = 20
+12:12:10.525183 access("/proc", F_OK)   = 0
+12:12:10.525209 readlink("/proc/self/exe", "/usr/bin/projectMSDL", 64) = 20
+12:12:10.525243 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.525270 openat(AT_FDCWD, "/usr/lib/libdbus-1.so.3", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.525407 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.525433 openat(AT_FDCWD, "/usr/lib/libsystemd.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.526840 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.526872 openat(AT_FDCWD, "/usr/lib/libXext.so.6", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.527080 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.527109 openat(AT_FDCWD, "/usr/lib/libXcursor.so.1", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.527273 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.527300 openat(AT_FDCWD, "/usr/lib/libXrender.so.1", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.527463 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.527488 openat(AT_FDCWD, "/usr/lib/libXfixes.so.3", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.527769 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.527800 openat(AT_FDCWD, "/usr/lib/libXi.so.6", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.528009 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.528037 openat(AT_FDCWD, "/usr/lib/libXrandr.so.2", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.528234 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.528262 openat(AT_FDCWD, "/usr/lib/libXss.so.1", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.528454 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.528483 openat(AT_FDCWD, "/usr/lib/libXtst.so.6", O_RDONLY|O_CLOEXEC) = 5
+12:12:10.528900 access("/run/user/1000/.mutter-Xwaylandauth.4XKLY3", R_OK) = 0
+12:12:10.528927 openat(AT_FDCWD, "/run/user/1000/.mutter-Xwaylandauth.4XKLY3", O_RDONLY|O_CLOEXEC) = 6
+12:12:10.529675 access("/run/user/1000/.mutter-Xwaylandauth.4XKLY3", R_OK) = 0
+12:12:10.529700 openat(AT_FDCWD, "/run/user/1000/.mutter-Xwaylandauth.4XKLY3", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.537544 openat(AT_FDCWD, "/usr/share/X11/locale/locale.alias", O_RDONLY) = 7
+12:12:10.538083 openat(AT_FDCWD, "/usr/share/X11/locale/locale.dir", O_RDONLY) = 7
+12:12:10.538281 access("/usr/share/X11/locale/C/XLC_LOCALE", R_OK) = 0
+12:12:10.538306 openat(AT_FDCWD, "/usr/share/X11/locale/C/XLC_LOCALE", O_RDONLY) = 7
+12:12:10.538433 openat(AT_FDCWD, "/usr/share/X11/locale/locale.alias", O_RDONLY) = 7
+12:12:10.538935 openat(AT_FDCWD, "/usr/share/X11/locale/locale.dir", O_RDONLY) = 7
+12:12:10.539130 access("/usr/share/X11/locale/C/XLC_LOCALE", R_OK) = 0
+12:12:10.539156 openat(AT_FDCWD, "/usr/share/X11/locale/C/XLC_LOCALE", O_RDONLY) = 7
+12:12:10.542855 openat(AT_FDCWD, "/usr/lib/locale/locale-archive", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.542952 openat(AT_FDCWD, "/usr/share/X11/locale/locale.alias", O_RDONLY) = 7
+12:12:10.543360 openat(AT_FDCWD, "/usr/share/X11/locale/locale.alias", O_RDONLY) = 7
+12:12:10.543668 openat(AT_FDCWD, "/usr/share/X11/locale/locale.dir", O_RDONLY) = 7
+12:12:10.543882 access("/usr/share/X11/locale/en_US.UTF-8/XLC_LOCALE", R_OK) = 0
+12:12:10.543903 openat(AT_FDCWD, "/usr/share/X11/locale/en_US.UTF-8/XLC_LOCALE", O_RDONLY) = 7
+12:12:10.547806 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.Xdefaults-chris-ws", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.547861 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.547890 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.547916 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.547942 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.547966 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.548185 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548211 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548236 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548260 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548284 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.548502 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/nw-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548538 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548569 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/nw-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548600 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548624 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/nw-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.548818 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/n-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548853 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548881 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/n-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548907 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.548933 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/n-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.549161 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/ne-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549190 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549222 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/ne-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549248 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549274 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/ne-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.549477 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/e-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549508 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549540 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/e-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549565 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549589 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/e-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.549783 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/se-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549806 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549828 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/se-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549850 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.549871 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/se-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.550034 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/s-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.550056 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.550078 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/s-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.550103 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.550125 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/s-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.551383 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/sw-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551421 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551450 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/sw-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551479 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551509 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/sw-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.551719 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/w-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551753 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551785 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/w-resize", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551819 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.551849 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/w-resize", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.552080 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.552113 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.local/share/icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.552144 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.552174 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.icons/Adwaita/index.theme", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.552200 openat(AT_FDCWD, "/usr/share/icons/Adwaita/cursors/default", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.554009 access("/.flatpak-info", F_OK) = -1 ENOENT (No such file or directory)
+12:12:10.554040 access("/run/host/container-manager", F_OK) = -1 ENOENT (No such file or directory)
+12:12:10.554929 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.554969 openat(AT_FDCWD, "/usr/lib/libpulse.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.555129 openat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v3/libpulsecommon-17.0.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.555156 newfstatat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v3/", 0x7ffcba763d00, 0) = -1 ENOENT (No such file or directory)
+12:12:10.555180 openat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v2/libpulsecommon-17.0.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.555207 newfstatat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v2/", 0x7ffcba763d00, 0) = -1 ENOENT (No such file or directory)
+12:12:10.555229 openat(AT_FDCWD, "/usr/lib/pulseaudio/libpulsecommon-17.0.so", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.555372 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.555398 openat(AT_FDCWD, "/usr/lib/libsndfile.so.1", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.555563 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.555591 openat(AT_FDCWD, "/usr/lib/libasyncns.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.555732 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.555757 openat(AT_FDCWD, "/usr/lib/libogg.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.555899 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.555924 openat(AT_FDCWD, "/usr/lib/libvorbisenc.so.2", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.556066 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.556091 openat(AT_FDCWD, "/usr/lib/libFLAC.so.14", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.556225 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.556248 openat(AT_FDCWD, "/usr/lib/libopus.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.556388 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.556413 openat(AT_FDCWD, "/usr/lib/libmpg123.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.556553 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.556578 openat(AT_FDCWD, "/usr/lib/libmp3lame.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.556742 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.556766 openat(AT_FDCWD, "/usr/lib/libvorbis.so.0", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.558316 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.pulse/client.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.558357 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config/pulse/client.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.558395 openat(AT_FDCWD, "/etc/pulse/client.conf", O_RDONLY|O_CLOEXEC) = 9
+12:12:10.558444 readlink("/proc/self/exe", "/usr/bin/projectMSDL", 99) = 20
+12:12:10.558478 openat(AT_FDCWD, "/usr/lib/gconv/gconv-modules.cache", O_RDONLY|O_CLOEXEC) = 10
+12:12:10.558626 openat(AT_FDCWD, "/etc/pulse/client.conf.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = -1 ENOENT (No such file or directory)
+12:12:10.558671 openat(AT_FDCWD, "/dev/shm/", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 9
+12:12:10.558751 openat(AT_FDCWD, "/dev/urandom", O_RDONLY|O_NOCTTY|O_CLOEXEC) = 9
+12:12:10.558908 newfstatat(AT_FDCWD, "/run/user/1000", {st_mode=S_IFDIR|0700, st_size=480, ...}, 0) = 0
+12:12:10.558962 mkdir("/run/user/1000/pulse", 0700) = -1 EEXIST (File exists)
+12:12:10.559003 openat(AT_FDCWD, "/run/user/1000/pulse", O_RDONLY|O_NOCTTY|O_NOFOLLOW|O_CLOEXEC) = 10
+12:12:10.559077 readlink("/run", 0x7ffcba764e70, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.559099 readlink("/run/user", 0x7ffcba764e70, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.559119 readlink("/run/user/1000", 0x7ffcba764e70, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.559139 readlink("/run/user/1000/pulse", 0x7ffcba764e70, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.566688 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.566729 openat(AT_FDCWD, "/usr/lib/libGLX_mesa.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.566888 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.566914 openat(AT_FDCWD, "/usr/lib/libgallium-26.2.4-arch1.1.so", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.567086 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.567111 openat(AT_FDCWD, "/usr/lib/libdrm.so.2", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.567257 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.567281 openat(AT_FDCWD, "/usr/lib/libxcb-glx.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.567421 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.567445 openat(AT_FDCWD, "/usr/lib/libX11-xcb.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.567594 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.567620 openat(AT_FDCWD, "/usr/lib/libXxf86vm.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.567765 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.567789 openat(AT_FDCWD, "/usr/lib/libxcb-shm.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.567929 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.567953 openat(AT_FDCWD, "/usr/lib/libexpat.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.568101 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.568125 openat(AT_FDCWD, "/usr/lib/libxcb-dri3.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.568263 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.568288 openat(AT_FDCWD, "/usr/lib/libxcb-present.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.568434 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.568457 openat(AT_FDCWD, "/usr/lib/libxcb-xfixes.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.568607 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.568633 openat(AT_FDCWD, "/usr/lib/libLLVM.so.23.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.568799 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.568824 openat(AT_FDCWD, "/usr/lib/libz.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.568969 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.568992 openat(AT_FDCWD, "/usr/lib/libzstd.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.569132 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.569155 openat(AT_FDCWD, "/usr/lib/libSPIRV-Tools.so", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.569293 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.569316 openat(AT_FDCWD, "/usr/lib/libsensors.so.5", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.569454 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.569477 openat(AT_FDCWD, "/usr/lib/libxcb-randr.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.569618 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.569643 openat(AT_FDCWD, "/usr/lib/libxcb-sync.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.569782 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.569810 openat(AT_FDCWD, "/usr/lib/libxshmfence.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.569951 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.569975 openat(AT_FDCWD, "/usr/lib/libelf.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.570108 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.570131 openat(AT_FDCWD, "/usr/lib/libdrm_amdgpu.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.570266 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.570289 openat(AT_FDCWD, "/usr/lib/libdrm_intel.so.1", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.570431 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.570454 openat(AT_FDCWD, "/usr/lib/libffi.so.8", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.570603 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.570628 openat(AT_FDCWD, "/usr/lib/libedit.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.570788 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.570812 openat(AT_FDCWD, "/usr/lib/libxml2.so.16", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.570980 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.571003 openat(AT_FDCWD, "/usr/lib/libpciaccess.so.0", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.571147 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.571171 openat(AT_FDCWD, "/usr/lib/libncursesw.so.6", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.571314 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.571338 openat(AT_FDCWD, "/usr/lib/libicuuc.so.78", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.571503 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.571534 openat(AT_FDCWD, "/usr/lib/libicudata.so.78", O_RDONLY|O_CLOEXEC) = 11
+12:12:10.581097 openat(AT_FDCWD, "/usr/share/drirc.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 12
+12:12:10.581209 openat(AT_FDCWD, "/usr/share/drirc.d/00-anv-defaults.conf", O_RDONLY) = 12
+12:12:10.581510 openat(AT_FDCWD, "/usr/share/drirc.d/00-asahi-defaults.conf", O_RDONLY) = 12
+12:12:10.581630 openat(AT_FDCWD, "/usr/share/drirc.d/00-crocus-defaults.conf", O_RDONLY) = 12
+12:12:10.581698 openat(AT_FDCWD, "/usr/share/drirc.d/00-d3d12-defaults.conf", O_RDONLY) = 12
+12:12:10.581763 openat(AT_FDCWD, "/usr/share/drirc.d/00-dzn-defaults.conf", O_RDONLY) = 12
+12:12:10.581831 openat(AT_FDCWD, "/usr/share/drirc.d/00-hasvk-defaults.conf", O_RDONLY) = 12
+12:12:10.581913 openat(AT_FDCWD, "/usr/share/drirc.d/00-hk-defaults.conf", O_RDONLY) = 12
+12:12:10.581982 openat(AT_FDCWD, "/usr/share/drirc.d/00-iris-defaults.conf", O_RDONLY) = 12
+12:12:10.582055 openat(AT_FDCWD, "/usr/share/drirc.d/00-lavapipe-defaults.conf", O_RDONLY) = 12
+12:12:10.582117 openat(AT_FDCWD, "/usr/share/drirc.d/00-mesa-defaults.conf", O_RDONLY) = 12
+12:12:10.582512 openat(AT_FDCWD, "/usr/share/drirc.d/00-msm-defaults.conf", O_RDONLY) = 12
+12:12:10.582618 openat(AT_FDCWD, "/usr/share/drirc.d/00-nvk-defaults.conf", O_RDONLY) = 12
+12:12:10.582689 openat(AT_FDCWD, "/usr/share/drirc.d/00-panfrost-defaults.conf", O_RDONLY) = 12
+12:12:10.582752 openat(AT_FDCWD, "/usr/share/drirc.d/00-panvk-defaults.conf", O_RDONLY) = 12
+12:12:10.582816 openat(AT_FDCWD, "/usr/share/drirc.d/00-pvr-defaults.conf", O_RDONLY) = 12
+12:12:10.582876 openat(AT_FDCWD, "/usr/share/drirc.d/00-r300-defaults.conf", O_RDONLY) = 12
+12:12:10.582950 openat(AT_FDCWD, "/usr/share/drirc.d/00-r600-defaults.conf", O_RDONLY) = 12
+12:12:10.583014 openat(AT_FDCWD, "/usr/share/drirc.d/00-radeonsi-defaults.conf", O_RDONLY) = 12
+12:12:10.583112 openat(AT_FDCWD, "/usr/share/drirc.d/00-radv-defaults.conf", O_RDONLY) = 12
+12:12:10.583293 openat(AT_FDCWD, "/usr/share/drirc.d/00-turnip-defaults.conf", O_RDONLY) = 12
+12:12:10.583398 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3d-defaults.conf", O_RDONLY) = 12
+12:12:10.583469 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3dv-defaults.conf", O_RDONLY) = 12
+12:12:10.583536 openat(AT_FDCWD, "/usr/share/drirc.d/00-venus-defaults.conf", O_RDONLY) = 12
+12:12:10.583600 openat(AT_FDCWD, "/usr/share/drirc.d/00-virtio_gpu-defaults.conf", O_RDONLY) = 12
+12:12:10.583662 openat(AT_FDCWD, "/usr/share/drirc.d/00-vmwgfx-defaults.conf", O_RDONLY) = 12
+12:12:10.583729 openat(AT_FDCWD, "/usr/share/drirc.d/00-zink-defaults.conf", O_RDONLY) = 12
+12:12:10.583801 openat(AT_FDCWD, "/etc/drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.583825 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.605577 openat(AT_FDCWD, "/usr/share/drirc.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 12
+12:12:10.605757 openat(AT_FDCWD, "/usr/share/drirc.d/00-anv-defaults.conf", O_RDONLY) = 12
+12:12:10.606001 openat(AT_FDCWD, "/usr/share/drirc.d/00-asahi-defaults.conf", O_RDONLY) = 12
+12:12:10.606131 openat(AT_FDCWD, "/usr/share/drirc.d/00-crocus-defaults.conf", O_RDONLY) = 12
+12:12:10.606216 openat(AT_FDCWD, "/usr/share/drirc.d/00-d3d12-defaults.conf", O_RDONLY) = 12
+12:12:10.606298 openat(AT_FDCWD, "/usr/share/drirc.d/00-dzn-defaults.conf", O_RDONLY) = 12
+12:12:10.606385 openat(AT_FDCWD, "/usr/share/drirc.d/00-hasvk-defaults.conf", O_RDONLY) = 12
+12:12:10.606473 openat(AT_FDCWD, "/usr/share/drirc.d/00-hk-defaults.conf", O_RDONLY) = 12
+12:12:10.606547 openat(AT_FDCWD, "/usr/share/drirc.d/00-iris-defaults.conf", O_RDONLY) = 12
+12:12:10.606622 openat(AT_FDCWD, "/usr/share/drirc.d/00-lavapipe-defaults.conf", O_RDONLY) = 12
+12:12:10.606684 openat(AT_FDCWD, "/usr/share/drirc.d/00-mesa-defaults.conf", O_RDONLY) = 12
+12:12:10.607070 openat(AT_FDCWD, "/usr/share/drirc.d/00-msm-defaults.conf", O_RDONLY) = 12
+12:12:10.607168 openat(AT_FDCWD, "/usr/share/drirc.d/00-nvk-defaults.conf", O_RDONLY) = 12
+12:12:10.607240 openat(AT_FDCWD, "/usr/share/drirc.d/00-panfrost-defaults.conf", O_RDONLY) = 12
+12:12:10.607304 openat(AT_FDCWD, "/usr/share/drirc.d/00-panvk-defaults.conf", O_RDONLY) = 12
+12:12:10.607368 openat(AT_FDCWD, "/usr/share/drirc.d/00-pvr-defaults.conf", O_RDONLY) = 12
+12:12:10.607429 openat(AT_FDCWD, "/usr/share/drirc.d/00-r300-defaults.conf", O_RDONLY) = 12
+12:12:10.607504 openat(AT_FDCWD, "/usr/share/drirc.d/00-r600-defaults.conf", O_RDONLY) = 12
+12:12:10.607577 openat(AT_FDCWD, "/usr/share/drirc.d/00-radeonsi-defaults.conf", O_RDONLY) = 12
+12:12:10.607678 openat(AT_FDCWD, "/usr/share/drirc.d/00-radv-defaults.conf", O_RDONLY) = 12
+12:12:10.607861 openat(AT_FDCWD, "/usr/share/drirc.d/00-turnip-defaults.conf", O_RDONLY) = 12
+12:12:10.607966 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3d-defaults.conf", O_RDONLY) = 12
+12:12:10.608031 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3dv-defaults.conf", O_RDONLY) = 12
+12:12:10.608094 openat(AT_FDCWD, "/usr/share/drirc.d/00-venus-defaults.conf", O_RDONLY) = 12
+12:12:10.608155 openat(AT_FDCWD, "/usr/share/drirc.d/00-virtio_gpu-defaults.conf", O_RDONLY) = 12
+12:12:10.608217 openat(AT_FDCWD, "/usr/share/drirc.d/00-vmwgfx-defaults.conf", O_RDONLY) = 12
+12:12:10.608284 openat(AT_FDCWD, "/usr/share/drirc.d/00-zink-defaults.conf", O_RDONLY) = 12
+12:12:10.608357 openat(AT_FDCWD, "/etc/drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.608380 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.608418 openat(AT_FDCWD, "/sys/dev/char/226:128/device/vendor", O_RDONLY) = 12
+12:12:10.608514 openat(AT_FDCWD, "/sys/dev/char/226:128/device/device", O_RDONLY) = 12
+12:12:10.610061 openat(AT_FDCWD, "/usr/share/drirc.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 12
+12:12:10.610164 openat(AT_FDCWD, "/usr/share/drirc.d/00-anv-defaults.conf", O_RDONLY) = 12
+12:12:10.610364 openat(AT_FDCWD, "/usr/share/drirc.d/00-asahi-defaults.conf", O_RDONLY) = 12
+12:12:10.610475 openat(AT_FDCWD, "/usr/share/drirc.d/00-crocus-defaults.conf", O_RDONLY) = 12
+12:12:10.610545 openat(AT_FDCWD, "/usr/share/drirc.d/00-d3d12-defaults.conf", O_RDONLY) = 12
+12:12:10.610613 openat(AT_FDCWD, "/usr/share/drirc.d/00-dzn-defaults.conf", O_RDONLY) = 12
+12:12:10.610681 openat(AT_FDCWD, "/usr/share/drirc.d/00-hasvk-defaults.conf", O_RDONLY) = 12
+12:12:10.610764 openat(AT_FDCWD, "/usr/share/drirc.d/00-hk-defaults.conf", O_RDONLY) = 12
+12:12:10.610833 openat(AT_FDCWD, "/usr/share/drirc.d/00-iris-defaults.conf", O_RDONLY) = 12
+12:12:10.610903 openat(AT_FDCWD, "/usr/share/drirc.d/00-lavapipe-defaults.conf", O_RDONLY) = 12
+12:12:10.610966 openat(AT_FDCWD, "/usr/share/drirc.d/00-mesa-defaults.conf", O_RDONLY) = 12
+12:12:10.611347 openat(AT_FDCWD, "/usr/share/drirc.d/00-msm-defaults.conf", O_RDONLY) = 12
+12:12:10.611462 openat(AT_FDCWD, "/usr/share/drirc.d/00-nvk-defaults.conf", O_RDONLY) = 12
+12:12:10.611569 openat(AT_FDCWD, "/usr/share/drirc.d/00-panfrost-defaults.conf", O_RDONLY) = 12
+12:12:10.611648 openat(AT_FDCWD, "/usr/share/drirc.d/00-panvk-defaults.conf", O_RDONLY) = 12
+12:12:10.611723 openat(AT_FDCWD, "/usr/share/drirc.d/00-pvr-defaults.conf", O_RDONLY) = 12
+12:12:10.611794 openat(AT_FDCWD, "/usr/share/drirc.d/00-r300-defaults.conf", O_RDONLY) = 12
+12:12:10.611883 openat(AT_FDCWD, "/usr/share/drirc.d/00-r600-defaults.conf", O_RDONLY) = 12
+12:12:10.611959 openat(AT_FDCWD, "/usr/share/drirc.d/00-radeonsi-defaults.conf", O_RDONLY) = 12
+12:12:10.612075 openat(AT_FDCWD, "/usr/share/drirc.d/00-radv-defaults.conf", O_RDONLY) = 12
+12:12:10.612291 openat(AT_FDCWD, "/usr/share/drirc.d/00-turnip-defaults.conf", O_RDONLY) = 12
+12:12:10.612411 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3d-defaults.conf", O_RDONLY) = 12
+12:12:10.612481 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3dv-defaults.conf", O_RDONLY) = 12
+12:12:10.612550 openat(AT_FDCWD, "/usr/share/drirc.d/00-venus-defaults.conf", O_RDONLY) = 12
+12:12:10.612617 openat(AT_FDCWD, "/usr/share/drirc.d/00-virtio_gpu-defaults.conf", O_RDONLY) = 12
+12:12:10.612682 openat(AT_FDCWD, "/usr/share/drirc.d/00-vmwgfx-defaults.conf", O_RDONLY) = 12
+12:12:10.612749 openat(AT_FDCWD, "/usr/share/drirc.d/00-zink-defaults.conf", O_RDONLY) = 12
+12:12:10.612822 openat(AT_FDCWD, "/etc/drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.612847 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.612903 openat(AT_FDCWD, "/sys/dev/char/226:128/device/vendor", O_RDONLY) = 13
+12:12:10.612994 openat(AT_FDCWD, "/sys/dev/char/226:128/device/device", O_RDONLY) = 13
+12:12:10.613151 openat(AT_FDCWD, "/usr/share/drirc.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 13
+12:12:10.613259 openat(AT_FDCWD, "/usr/share/drirc.d/00-anv-defaults.conf", O_RDONLY) = 13
+12:12:10.613449 openat(AT_FDCWD, "/usr/share/drirc.d/00-asahi-defaults.conf", O_RDONLY) = 13
+12:12:10.613554 openat(AT_FDCWD, "/usr/share/drirc.d/00-crocus-defaults.conf", O_RDONLY) = 13
+12:12:10.613623 openat(AT_FDCWD, "/usr/share/drirc.d/00-d3d12-defaults.conf", O_RDONLY) = 13
+12:12:10.613687 openat(AT_FDCWD, "/usr/share/drirc.d/00-dzn-defaults.conf", O_RDONLY) = 13
+12:12:10.613756 openat(AT_FDCWD, "/usr/share/drirc.d/00-hasvk-defaults.conf", O_RDONLY) = 13
+12:12:10.613838 openat(AT_FDCWD, "/usr/share/drirc.d/00-hk-defaults.conf", O_RDONLY) = 13
+12:12:10.613907 openat(AT_FDCWD, "/usr/share/drirc.d/00-iris-defaults.conf", O_RDONLY) = 13
+12:12:10.613979 openat(AT_FDCWD, "/usr/share/drirc.d/00-lavapipe-defaults.conf", O_RDONLY) = 13
+12:12:10.614041 openat(AT_FDCWD, "/usr/share/drirc.d/00-mesa-defaults.conf", O_RDONLY) = 13
+12:12:10.614435 openat(AT_FDCWD, "/usr/share/drirc.d/00-msm-defaults.conf", O_RDONLY) = 13
+12:12:10.614536 openat(AT_FDCWD, "/usr/share/drirc.d/00-nvk-defaults.conf", O_RDONLY) = 13
+12:12:10.614609 openat(AT_FDCWD, "/usr/share/drirc.d/00-panfrost-defaults.conf", O_RDONLY) = 13
+12:12:10.614706 openat(AT_FDCWD, "/usr/share/drirc.d/00-panvk-defaults.conf", O_RDONLY) = 13
+12:12:10.614790 openat(AT_FDCWD, "/usr/share/drirc.d/00-pvr-defaults.conf", O_RDONLY) = 13
+12:12:10.614863 openat(AT_FDCWD, "/usr/share/drirc.d/00-r300-defaults.conf", O_RDONLY) = 13
+12:12:10.614949 openat(AT_FDCWD, "/usr/share/drirc.d/00-r600-defaults.conf", O_RDONLY) = 13
+12:12:10.615028 openat(AT_FDCWD, "/usr/share/drirc.d/00-radeonsi-defaults.conf", O_RDONLY) = 13
+12:12:10.615140 openat(AT_FDCWD, "/usr/share/drirc.d/00-radv-defaults.conf", O_RDONLY) = 13
+12:12:10.615340 openat(AT_FDCWD, "/usr/share/drirc.d/00-turnip-defaults.conf", O_RDONLY) = 13
+12:12:10.615454 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3d-defaults.conf", O_RDONLY) = 13
+12:12:10.615526 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3dv-defaults.conf", O_RDONLY) = 13
+12:12:10.615591 openat(AT_FDCWD, "/usr/share/drirc.d/00-venus-defaults.conf", O_RDONLY) = 13
+12:12:10.615657 openat(AT_FDCWD, "/usr/share/drirc.d/00-virtio_gpu-defaults.conf", O_RDONLY) = 13
+12:12:10.615721 openat(AT_FDCWD, "/usr/share/drirc.d/00-vmwgfx-defaults.conf", O_RDONLY) = 13
+12:12:10.615788 openat(AT_FDCWD, "/usr/share/drirc.d/00-zink-defaults.conf", O_RDONLY) = 13
+12:12:10.615860 openat(AT_FDCWD, "/etc/drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.615884 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.615922 openat(AT_FDCWD, "/sys/dev/char/226:128/device/vendor", O_RDONLY) = 13
+12:12:10.616007 openat(AT_FDCWD, "/sys/dev/char/226:128/device/device", O_RDONLY) = 13
+12:12:10.619243 openat(AT_FDCWD, "/usr/share/drirc.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 13
+12:12:10.619345 openat(AT_FDCWD, "/usr/share/drirc.d/00-anv-defaults.conf", O_RDONLY) = 13
+12:12:10.619550 openat(AT_FDCWD, "/usr/share/drirc.d/00-asahi-defaults.conf", O_RDONLY) = 13
+12:12:10.619666 openat(AT_FDCWD, "/usr/share/drirc.d/00-crocus-defaults.conf", O_RDONLY) = 13
+12:12:10.619742 openat(AT_FDCWD, "/usr/share/drirc.d/00-d3d12-defaults.conf", O_RDONLY) = 13
+12:12:10.619813 openat(AT_FDCWD, "/usr/share/drirc.d/00-dzn-defaults.conf", O_RDONLY) = 13
+12:12:10.619889 openat(AT_FDCWD, "/usr/share/drirc.d/00-hasvk-defaults.conf", O_RDONLY) = 13
+12:12:10.620006 openat(AT_FDCWD, "/usr/share/drirc.d/00-hk-defaults.conf", O_RDONLY) = 13
+12:12:10.620101 openat(AT_FDCWD, "/usr/share/drirc.d/00-iris-defaults.conf", O_RDONLY) = 13
+12:12:10.620185 openat(AT_FDCWD, "/usr/share/drirc.d/00-lavapipe-defaults.conf", O_RDONLY) = 13
+12:12:10.620259 openat(AT_FDCWD, "/usr/share/drirc.d/00-mesa-defaults.conf", O_RDONLY) = 13
+12:12:10.620671 openat(AT_FDCWD, "/usr/share/drirc.d/00-msm-defaults.conf", O_RDONLY) = 13
+12:12:10.620774 openat(AT_FDCWD, "/usr/share/drirc.d/00-nvk-defaults.conf", O_RDONLY) = 13
+12:12:10.620845 openat(AT_FDCWD, "/usr/share/drirc.d/00-panfrost-defaults.conf", O_RDONLY) = 13
+12:12:10.620910 openat(AT_FDCWD, "/usr/share/drirc.d/00-panvk-defaults.conf", O_RDONLY) = 13
+12:12:10.620975 openat(AT_FDCWD, "/usr/share/drirc.d/00-pvr-defaults.conf", O_RDONLY) = 13
+12:12:10.621036 openat(AT_FDCWD, "/usr/share/drirc.d/00-r300-defaults.conf", O_RDONLY) = 13
+12:12:10.621113 openat(AT_FDCWD, "/usr/share/drirc.d/00-r600-defaults.conf", O_RDONLY) = 13
+12:12:10.621177 openat(AT_FDCWD, "/usr/share/drirc.d/00-radeonsi-defaults.conf", O_RDONLY) = 13
+12:12:10.621278 openat(AT_FDCWD, "/usr/share/drirc.d/00-radv-defaults.conf", O_RDONLY) = 13
+12:12:10.621466 openat(AT_FDCWD, "/usr/share/drirc.d/00-turnip-defaults.conf", O_RDONLY) = 13
+12:12:10.621576 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3d-defaults.conf", O_RDONLY) = 13
+12:12:10.621648 openat(AT_FDCWD, "/usr/share/drirc.d/00-v3dv-defaults.conf", O_RDONLY) = 13
+12:12:10.621709 openat(AT_FDCWD, "/usr/share/drirc.d/00-venus-defaults.conf", O_RDONLY) = 13
+12:12:10.621770 openat(AT_FDCWD, "/usr/share/drirc.d/00-virtio_gpu-defaults.conf", O_RDONLY) = 13
+12:12:10.621832 openat(AT_FDCWD, "/usr/share/drirc.d/00-vmwgfx-defaults.conf", O_RDONLY) = 13
+12:12:10.621904 openat(AT_FDCWD, "/usr/share/drirc.d/00-zink-defaults.conf", O_RDONLY) = 13
+12:12:10.621978 openat(AT_FDCWD, "/etc/drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.622002 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.drirc", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.622039 newfstatat(AT_FDCWD, "/sys/dev/char/226:128/device/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+12:12:10.622069 access("/dev/dri/card128", F_OK) = -1 ENOENT (No such file or directory)
+12:12:10.622094 access("/dev/dri/renderD128", F_OK) = 0
+12:12:10.622445 openat(AT_FDCWD, "/usr/share/libdrm/amdgpu.ids", O_RDONLY) = 14
+12:12:10.622713 newfstatat(AT_FDCWD, "/sys/dev/char/226:128/device/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+12:12:10.622752 readlink("/sys/dev/char/226:128/device/subsystem", "../../../../../../bus/pci", 4096) = 25
+12:12:10.622782 openat(AT_FDCWD, "/dev/dri", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 14
+12:12:10.622837 newfstatat(AT_FDCWD, "/dev/dri/card0", {st_mode=S_IFCHR|0660, st_rdev=makedev(0xe2, 0), ...}, 0) = 0
+12:12:10.622860 newfstatat(AT_FDCWD, "/sys/dev/char/226:0/device/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+12:12:10.622890 readlink("/sys/dev/char/226:0/device/subsystem", "../../../../bus/pci", 4096) = 19
+12:12:10.622917 readlink("/sys", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.622940 readlink("/sys/dev", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.622961 readlink("/sys/dev/char", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.622982 readlink("/sys/dev/char/226:0", "../../devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/card0", 1023) = 60
+12:12:10.623004 readlink("/sys/devices", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623024 readlink("/sys/devices/pci0000:00", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623045 readlink("/sys/devices/pci0000:00/0000:00:03.2", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623066 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623087 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623108 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/card0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623129 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/card0/device", "../../../0000:0e:00.0", 1023) = 21
+12:12:10.623153 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623175 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/uevent", O_RDONLY) = 15
+12:12:10.623277 readlink("/sys", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623297 readlink("/sys/dev", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623317 readlink("/sys/dev/char", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623338 readlink("/sys/dev/char/226:0", "../../devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/card0", 1023) = 60
+12:12:10.623361 readlink("/sys/devices", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623381 readlink("/sys/devices/pci0000:00", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623401 readlink("/sys/devices/pci0000:00/0000:00:03.2", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623421 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623443 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623464 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/card0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623489 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/card0/device", "../../../0000:0e:00.0", 1023) = 21
+12:12:10.623513 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623542 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/vendor", O_RDONLY) = 15
+12:12:10.623636 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/device", O_RDONLY) = 15
+12:12:10.623722 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/subsystem_vendor", O_RDONLY) = 15
+12:12:10.623808 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/subsystem_device", O_RDONLY) = 15
+12:12:10.623894 newfstatat(AT_FDCWD, "/dev/dri/renderD129", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xe2, 0x81), ...}, 0) = 0
+12:12:10.623916 newfstatat(AT_FDCWD, "/sys/dev/char/226:129/device/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+12:12:10.623944 readlink("/sys/dev/char/226:129/device/subsystem", "../../../../bus/pci", 4096) = 19
+12:12:10.623970 readlink("/sys", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.623991 readlink("/sys/dev", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624012 readlink("/sys/dev/char", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624033 readlink("/sys/dev/char/226:129", "../../devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/renderD129", 1023) = 65
+12:12:10.624055 readlink("/sys/devices", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624075 readlink("/sys/devices/pci0000:00", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624096 readlink("/sys/devices/pci0000:00/0000:00:03.2", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624117 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624137 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624158 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/renderD129", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624180 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/renderD129/device", "../../../0000:0e:00.0", 1023) = 21
+12:12:10.624204 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624225 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/uevent", O_RDONLY) = 15
+12:12:10.624317 readlink("/sys", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624336 readlink("/sys/dev", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624356 readlink("/sys/dev/char", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624376 readlink("/sys/dev/char/226:129", "../../devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/renderD129", 1023) = 65
+12:12:10.624398 readlink("/sys/devices", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624419 readlink("/sys/devices/pci0000:00", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624439 readlink("/sys/devices/pci0000:00/0000:00:03.2", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624460 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624480 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624502 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/renderD129", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624529 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/drm/renderD129/device", "../../../0000:0e:00.0", 1023) = 21
+12:12:10.624554 readlink("/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.624576 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/vendor", O_RDONLY) = 15
+12:12:10.624668 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/device", O_RDONLY) = 15
+12:12:10.624754 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/subsystem_vendor", O_RDONLY) = 15
+12:12:10.624839 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.2/0000:0e:00.0/subsystem_device", O_RDONLY) = 15
+12:12:10.624924 newfstatat(AT_FDCWD, "/dev/dri/card1", {st_mode=S_IFCHR|0660, st_rdev=makedev(0xe2, 0x1), ...}, 0) = 0
+12:12:10.624946 newfstatat(AT_FDCWD, "/sys/dev/char/226:1/device/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+12:12:10.624975 readlink("/sys/dev/char/226:1/device/subsystem", "../../../../../../bus/pci", 4096) = 25
+12:12:10.625001 readlink("/sys", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625022 readlink("/sys/dev", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625043 readlink("/sys/dev/char", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625063 readlink("/sys/dev/char/226:1", "../../devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/card1", 1023) = 86
+12:12:10.625085 readlink("/sys/devices", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625105 readlink("/sys/devices/pci0000:00", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625125 readlink("/sys/devices/pci0000:00/0000:00:03.1", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625147 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625167 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625189 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625210 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625232 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/card1", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625254 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/card1/device", "../../../0000:0d:00.0", 1023) = 21
+12:12:10.625278 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625300 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/uevent", O_RDONLY) = 15
+12:12:10.625393 readlink("/sys", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625413 readlink("/sys/dev", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625432 readlink("/sys/dev/char", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625453 readlink("/sys/dev/char/226:1", "../../devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/card1", 1023) = 86
+12:12:10.625475 readlink("/sys/devices", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625495 readlink("/sys/devices/pci0000:00", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625516 readlink("/sys/devices/pci0000:00/0000:00:03.1", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625541 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625562 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625586 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625608 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625630 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/card1", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625661 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/card1/device", "../../../0000:0d:00.0", 1023) = 21
+12:12:10.625685 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.625708 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/vendor", O_RDONLY) = 15
+12:12:10.625795 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/device", O_RDONLY) = 15
+12:12:10.625881 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/subsystem_vendor", O_RDONLY) = 15
+12:12:10.625968 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/subsystem_device", O_RDONLY) = 15
+12:12:10.626055 newfstatat(AT_FDCWD, "/dev/dri/renderD128", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xe2, 0x80), ...}, 0) = 0
+12:12:10.626076 newfstatat(AT_FDCWD, "/sys/dev/char/226:128/device/drm", {st_mode=S_IFDIR|0755, st_size=0, ...}, 0) = 0
+12:12:10.626103 readlink("/sys/dev/char/226:128/device/subsystem", "../../../../../../bus/pci", 4096) = 25
+12:12:10.626129 readlink("/sys", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626150 readlink("/sys/dev", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626171 readlink("/sys/dev/char", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626191 readlink("/sys/dev/char/226:128", "../../devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/renderD128", 1023) = 91
+12:12:10.626214 readlink("/sys/devices", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626233 readlink("/sys/devices/pci0000:00", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626254 readlink("/sys/devices/pci0000:00/0000:00:03.1", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626275 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626295 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626317 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626338 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626360 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/renderD128", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626382 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/renderD128/device", "../../../0000:0d:00.0", 1023) = 21
+12:12:10.626406 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75ee30, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626428 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/uevent", O_RDONLY) = 15
+12:12:10.626523 readlink("/sys", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626544 readlink("/sys/dev", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626565 readlink("/sys/dev/char", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626585 readlink("/sys/dev/char/226:128", "../../devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/renderD128", 1023) = 91
+12:12:10.626608 readlink("/sys/devices", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626629 readlink("/sys/devices/pci0000:00", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626650 readlink("/sys/devices/pci0000:00/0000:00:03.1", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626670 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626694 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626716 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626737 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626760 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/renderD128", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626782 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/drm/renderD128/device", "../../../0000:0d:00.0", 1023) = 21
+12:12:10.626805 readlink("/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0", 0x7ffcba75cda0, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.626827 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/vendor", O_RDONLY) = 15
+12:12:10.626915 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/device", O_RDONLY) = 15
+12:12:10.627001 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/subsystem_vendor", O_RDONLY) = 15
+12:12:10.627086 openat(AT_FDCWD, "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0/0000:0c:00.0/0000:0d:00.0/subsystem_device", O_RDONLY) = 15
+12:12:10.627184 newfstatat(AT_FDCWD, "/dev/dri/card0", {st_mode=S_IFCHR|0660, st_rdev=makedev(0xe2, 0), ...}, 0) = 0
+12:12:10.627206 newfstatat(AT_FDCWD, "/dev/dri/renderD129", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xe2, 0x81), ...}, 0) = 0
+12:12:10.627227 newfstatat(AT_FDCWD, "/dev/dri/card1", {st_mode=S_IFCHR|0660, st_rdev=makedev(0xe2, 0x1), ...}, 0) = 0
+12:12:10.627248 newfstatat(AT_FDCWD, "/dev/dri/renderD128", {st_mode=S_IFCHR|0666, st_rdev=makedev(0xe2, 0x80), ...}, 0) = 0
+12:12:10.628340 newfstatat(AT_FDCWD, "/home", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628367 newfstatat(AT_FDCWD, "/home/chris", {st_mode=S_IFDIR|0710, st_size=12288, ...}, 0) = 0
+12:12:10.628390 newfstatat(AT_FDCWD, "/home/chris/Downloads", {st_mode=S_IFDIR|0755, st_size=69632, ...}, 0) = 0
+12:12:10.628412 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628435 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628456 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628478 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628499 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628525 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628549 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628572 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628594 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache", 0x7ffcba763720, 0) = -1 ENOENT (No such file or directory)
+12:12:10.628619 mkdir("/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache", 0700) = 0
+12:12:10.628681 newfstatat(AT_FDCWD, "/home", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628704 newfstatat(AT_FDCWD, "/home/chris", {st_mode=S_IFDIR|0710, st_size=12288, ...}, 0) = 0
+12:12:10.628726 newfstatat(AT_FDCWD, "/home/chris/Downloads", {st_mode=S_IFDIR|0755, st_size=69632, ...}, 0) = 0
+12:12:10.628749 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628771 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628792 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628814 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628836 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628858 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628880 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628902 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+12:12:10.628924 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache", {st_mode=S_IFDIR|0700, st_size=4096, ...}, 0) = 0
+12:12:10.628946 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache/mesa_shader_cache", 0x7ffcba763720, 0) = -1 ENOENT (No such file or directory)
+12:12:10.628970 mkdir("/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache/mesa_shader_cache", 0700) = 0
+12:12:10.629010 newfstatat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache/mesa_shader_cache/marker", 0x7ffcba7637f0, 0) = -1 ENOENT (No such file or directory)
+12:12:10.629034 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache/mesa_shader_cache/marker", O_WRONLY|O_CREAT|O_CLOEXEC, 0644) = 14
+12:12:10.629081 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache/mesa_shader_cache/index", O_RDWR|O_CREAT|O_CLOEXEC, 0644) = 14
+12:12:10.629430 openat(AT_FDCWD, "/sys/devices/system/cpu/possible", O_RDONLY|O_CLOEXEC) = 14
+12:12:10.629494 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu0/cpu_capacity", O_RDONLY) = 14
+12:12:10.629581 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu1/cpu_capacity", O_RDONLY) = 14
+12:12:10.629660 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu2/cpu_capacity", O_RDONLY) = 14
+12:12:10.629737 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu3/cpu_capacity", O_RDONLY) = 14
+12:12:10.629813 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu4/cpu_capacity", O_RDONLY) = 14
+12:12:10.629889 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu5/cpu_capacity", O_RDONLY) = 14
+12:12:10.629964 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu6/cpu_capacity", O_RDONLY) = 14
+12:12:10.630040 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu7/cpu_capacity", O_RDONLY) = 14
+12:12:10.630120 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu8/cpu_capacity", O_RDONLY) = 14
+12:12:10.630197 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu9/cpu_capacity", O_RDONLY) = 14
+12:12:10.630274 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu10/cpu_capacity", O_RDONLY) = 14
+12:12:10.630350 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu11/cpu_capacity", O_RDONLY) = 14
+12:12:10.630426 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu12/cpu_capacity", O_RDONLY) = 14
+12:12:10.630502 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu13/cpu_capacity", O_RDONLY) = 14
+12:12:10.630585 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu14/cpu_capacity", O_RDONLY) = 14
+12:12:10.630663 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu15/cpu_capacity", O_RDONLY) = 14
+12:12:10.630738 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu16/cpu_capacity", O_RDONLY) = 14
+12:12:10.630814 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu17/cpu_capacity", O_RDONLY) = 14
+12:12:10.630890 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu18/cpu_capacity", O_RDONLY) = 14
+12:12:10.630966 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu19/cpu_capacity", O_RDONLY) = 14
+12:12:10.631041 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu20/cpu_capacity", O_RDONLY) = 14
+12:12:10.631118 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu21/cpu_capacity", O_RDONLY) = 14
+12:12:10.631194 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu22/cpu_capacity", O_RDONLY) = 14
+12:12:10.631271 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu23/cpu_capacity", O_RDONLY) = 14
+12:12:10.631347 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu24/cpu_capacity", O_RDONLY) = 14
+12:12:10.631423 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu25/cpu_capacity", O_RDONLY) = 14
+12:12:10.631500 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu26/cpu_capacity", O_RDONLY) = 14
+12:12:10.631583 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu27/cpu_capacity", O_RDONLY) = 14
+12:12:10.631661 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu28/cpu_capacity", O_RDONLY) = 14
+12:12:10.631737 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu29/cpu_capacity", O_RDONLY) = 14
+12:12:10.631813 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu30/cpu_capacity", O_RDONLY) = 14
+12:12:10.631888 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu31/cpu_capacity", O_RDONLY) = 14
+12:12:10.709053 mkdir("/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.projectM", 0755) = -1 EEXIST (File exists)
+12:12:10.709092 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.projectM/config.inp", O_RDONLY) = 14
+12:12:10.709121 openat(AT_FDCWD, "/usr/share/projectM/config.inp", O_RDONLY) = 15
+12:12:10.709239 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.projectM/config.inp", O_RDONLY) = 14
+12:12:10.720425 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", {st_mode=S_IFDIR|0755, st_size=60, ...}, 0) = 0
+12:12:10.720507 openat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 15
+12:12:10.720659 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets/Aderrasi - Contortion (Escher's Tunnel Mix).milk", {st_mode=S_IFREG|0644, st_size=2097, ...}, 0) = 0
+12:12:10.721583 newfstatat(AT_FDCWD, "/presets", 0x560d99db8a40, 0) = -1 ENOENT (No such file or directory)
+12:12:10.721612 newfstatat(AT_FDCWD, "/presets", 0x560d99db8a40, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.721634 newfstatat(AT_FDCWD, "/textures", 0x560d99eb3a50, 0) = -1 ENOENT (No such file or directory)
+12:12:10.721655 newfstatat(AT_FDCWD, "/textures", 0x560d99eb3a50, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.721676 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", {st_mode=S_IFDIR|0755, st_size=60, ...}, 0) = 0
+12:12:10.721703 openat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 14
+12:12:10.721762 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets/Aderrasi - Contortion (Escher's Tunnel Mix).milk", {st_mode=S_IFREG|0644, st_size=2097, ...}, 0) = 0
+12:12:10.776476 newfstatat(AT_FDCWD, "/presets", 0x560d99db8a40, 0) = -1 ENOENT (No such file or directory)
+12:12:10.776583 newfstatat(AT_FDCWD, "/presets", 0x560d99db8a40, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.776616 newfstatat(AT_FDCWD, "/textures", 0x560d99eb3d50, 0) = -1 ENOENT (No such file or directory)
+12:12:10.776645 newfstatat(AT_FDCWD, "/textures", 0x560d99eb3d50, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.776671 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", {st_mode=S_IFDIR|0755, st_size=60, ...}, 0) = 0
+12:12:10.776709 openat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 14
+12:12:10.776783 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets/Aderrasi - Contortion (Escher's Tunnel Mix).milk", {st_mode=S_IFREG|0644, st_size=2097, ...}, 0) = 0
+12:12:10.778870 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.cache/mesa_shader_cache/5d/f41ac96e0a88ea49f5cacbd90a067819a2d43dc35ef1dc8116964fd23e501b", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.816480 newfstatat(AT_FDCWD, "/presets", 0x560d99f5f5f0, 0) = -1 ENOENT (No such file or directory)
+12:12:10.816542 newfstatat(AT_FDCWD, "/presets", 0x560d99f5f5f0, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.816579 newfstatat(AT_FDCWD, "/textures", 0x560d99f5f790, 0) = -1 ENOENT (No such file or directory)
+12:12:10.816604 newfstatat(AT_FDCWD, "/textures", 0x560d99f5f790, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.816631 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", {st_mode=S_IFDIR|0755, st_size=60, ...}, 0) = 0
+12:12:10.816673 openat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 14
+12:12:10.816753 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets/Aderrasi - Contortion (Escher's Tunnel Mix).milk", {st_mode=S_IFREG|0644, st_size=2097, ...}, 0) = 0
+12:12:10.829511 newfstatat(AT_FDCWD, "/presets", 0x560d99f5f790, 0) = -1 ENOENT (No such file or directory)
+12:12:10.829564 newfstatat(AT_FDCWD, "/presets", 0x560d99f5f790, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.829589 newfstatat(AT_FDCWD, "/textures", 0x560d99f5f5f0, 0) = -1 ENOENT (No such file or directory)
+12:12:10.829624 newfstatat(AT_FDCWD, "/textures", 0x560d99f5f5f0, AT_SYMLINK_NOFOLLOW) = -1 ENOENT (No such file or directory)
+12:12:10.829680 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", {st_mode=S_IFDIR|0755, st_size=60, ...}, 0) = 0
+12:12:10.829719 openat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 14
+12:12:10.829786 newfstatat(AT_FDCWD, "/tmp/milkdrop-preset-kotmqp0p/presets/Aderrasi - Contortion (Escher's Tunnel Mix).milk", {st_mode=S_IFREG|0644, st_size=2097, ...}, 0) = 0
+12:12:20.066435 --- SIGTERM {si_signo=SIGTERM, si_code=SI_USER, si_pid=176211, si_uid=1000} ---
+12:12:20.097118 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.projectM/config.inp", O_RDONLY) = 14
+12:12:20.097278 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.projectM/config.inp", O_RDWR) = 14
+12:12:20.103584 +++ exited with 1 +++

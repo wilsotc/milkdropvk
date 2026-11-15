@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+  "preset_sha256": "580769188fa8c7b52272f778904f72d31d4e879cb263ccafc769326172ac2f3a",
+  "reference_engine": "projectMSDL",
+  "candidate_engine": "projectMSDL (repeat)",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "frames": [
+    {
+      "seconds": 2.0,
+      "mae": 13.8739,
+      "rmse": 24.0206,
+      "psnr": 20.5191,
+      "luma_ref": 30.9232,
+      "luma_vk": 25.5859,
+      "ref_seconds": 2.4856,
+      "vk_seconds": 2.5061,
+      "image": "compare_002.000.png",
+      "metrics": "compare_002.000.json"
+    },
+    {
+      "seconds": 5.0,
+      "mae": 10.8108,
+      "rmse": 25.7119,
+      "psnr": 19.9281,
+      "luma_ref": 18.8042,
+      "luma_vk": 15.2739,
+      "ref_seconds": 5.2527,
+      "vk_seconds": 5.2825,
+      "image": "compare_005.000.png",
+      "metrics": "compare_005.000.json"
+    },
+    {
+      "seconds": 10.0,
+      "mae": 24.0481,
+      "rmse": 40.1375,
+      "psnr": 16.0598,
+      "luma_ref": 32.7582,
+      "luma_vk": 19.191,
+      "ref_seconds": 10.4532,
+      "vk_seconds": 10.6104,
+      "image": "compare_010.000.png",
+      "metrics": "compare_010.000.json"
+    }
+  ],
+  "average_mae": 16.2443,
+  "average_psnr_db": 18.8357,
+  "interpretation": "Descriptive only. Independent renderers have unmatched RNG, audio input buffering, render frame histories and time origins. Not an absolute fidelity score."
+}

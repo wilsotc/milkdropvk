@@ -5,12 +5,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch, Mock
 import wave
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 
-from fidelity_capture import case_slug, digest, parse_times, write_audio, suite
+from fidelity_capture import (case_slug, digest, parse_times, write_audio, suite,
+                              ensure_reference_window_size)
 from fidelity_compare import compare_pair, suite_index, descriptors
 
 
@@ -71,6 +73,42 @@ class FidelityCaptureTests(unittest.TestCase):
         self.assertGreater(oval['center_to_outer_luma_ratio'], .9)
         self.assertGreater(oval['center_luma'], tunnel['center_luma'])
 
+    def test_reference_accepts_existing_exact_size_without_resizing(self):
+        with patch('fidelity_capture.window_size', return_value=(1600, 900)), \
+             patch('fidelity_capture.subprocess.run') as run, \
+             patch('fidelity_capture.time.sleep'):
+            info = ensure_reference_window_size(123, 1600, 900)
+        self.assertEqual(info['final'], [1600, 900])
+        self.assertFalse(info['attempted_resize'])
+        run.assert_not_called()
+
+    def test_reference_recovers_512_window_with_xdotool(self):
+        size = [512, 512]
+        commands = []
+
+        def run(command, **kwargs):
+            commands.append(command)
+            if command[1] == 'windowsize':
+                size[:] = [int(command[3]), int(command[4])]
+            return Mock(returncode=0, stderr='')
+
+        with patch('fidelity_capture.window_size', side_effect=lambda wid: tuple(size)), \
+             patch('fidelity_capture.subprocess.run', side_effect=run), \
+             patch('fidelity_capture.time.sleep'):
+            info = ensure_reference_window_size(123, 1600, 900)
+        self.assertEqual(info['initial'], [512, 512])
+        self.assertEqual(info['final'], [1600, 900])
+        self.assertIn(['xdotool', 'windowsize', '123', '1600', '900'], commands)
+        self.assertIn(['xdotool', 'windowstate', '--remove', 'FULLSCREEN', '123'], commands)
+
+    def test_reference_refuses_compositor_ignored_resize(self):
+        with patch('fidelity_capture.window_size', return_value=(512, 512)), \
+             patch('fidelity_capture.subprocess.run', return_value=Mock(returncode=0, stderr='')), \
+             patch('fidelity_capture.time.sleep'), \
+             patch('fidelity_capture.time.monotonic', side_effect=[0, 0, 1, 2, 3]):
+            with self.assertRaisesRegex(RuntimeError, 'window remained'):
+                ensure_reference_window_size(123, 1600, 900, timeout=1)
+
     def test_dimension_mismatch_fails(self):
         from PIL import Image
         from compare_preset_frames import compare
@@ -84,3 +122,274 @@ class FidelityCaptureTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ProjectMReferenceValidationTests(unittest.TestCase):
+    def test_legacy_settings_use_real_projectm_3_config_path(self):
+        import argparse
+        from fidelity_capture import legacy_reference_config
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            args = argparse.Namespace(width=1600, height=900, fps=60, mesh='64x48')
+            path = legacy_reference_config(root, root / 'presets', args)
+            self.assertEqual(path, root / '.projectM/config.inp')
+            body = path.read_text()
+            self.assertIn(f'Preset Path = {root / "presets"}', body)
+            self.assertIn('Mesh X = 64', body)
+            self.assertIn('Window Width = 1600', body)
+            self.assertNotIn('projectM.presetPath', body)
+
+    def test_reject_uploaded_reference_logo_and_webcam(self):
+        from fidelity_capture import (reference_preset_verified, opened_capture_devices,
+                                      ensure_reference_preset)
+        sample = ('INFO: GL_VERSION: OpenGL ES 3.2 Mesa 26.2.4-arch1.1\n'
+                  'INFO: created ~/.projectM/config.inp successfully\n'
+                  '[projectM] config file: /home/chris/.projectM/config.inp\n'
+                  'INFO: Using config from /home/chris/.projectM/config.inp\n'
+                  'INFO: Opened audio capture device index=0 devId=2: '
+                  'HD Pro Webcam C920 Analog Stereo\n')
+        preset = Path("/tmp/Aderrasi - Contortion (Escher's Tunnel Mix).milk")
+        self.assertFalse(reference_preset_verified(sample, 'projectM Visualizer', preset))
+        self.assertEqual(opened_capture_devices(sample), ['HD Pro Webcam C920 Analog Stereo'])
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            logfile = root / 'renderer.log'
+            logfile.write_text(sample)
+            with self.assertRaisesRegex(RuntimeError, 'ignored isolated config'):
+                ensure_reference_preset(1, logfile, preset,
+                                        root / '.projectM/config.inp', 'legacy')
+
+    def test_accept_verified_preset_and_actual_monitor_device(self):
+        from fidelity_capture import (ensure_reference_preset, ensure_reference_audio_monitor)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            config = root / '.projectM/config.inp'
+            preset = Path('/tmp/Contortion Example.milk')
+            logfile = root / 'renderer.log'
+            logfile.write_text(f'[projectM] config file: {config}\n'
+                               f'[PresetFactory] url is {preset}\n'
+                               'INFO: Opened audio capture device index=1 devId=4: '
+                               'Monitor of Built-in Audio Analog Stereo\n')
+            with patch('fidelity_capture.window_title', return_value='projectM Visualizer'):
+                verified = ensure_reference_preset(111, logfile, preset, config, 'legacy')
+            self.assertTrue(verified['verified'])
+            monitor = ensure_reference_audio_monitor(111, logfile)
+            self.assertEqual(monitor['device_cycles'], 0)
+
+    def test_webcam_rejected_if_monitor_cannot_be_selected(self):
+        from fidelity_capture import ensure_reference_audio_monitor
+        with tempfile.TemporaryDirectory() as d:
+            logfile = Path(d) / 'renderer.log'
+            logfile.write_text('Opened audio capture device index=0 devId=2: Webcam Microphone\n')
+            with patch('fidelity_capture.subprocess.run') as run, \
+                 patch('fidelity_capture.time.sleep'):
+                with self.assertRaisesRegex(RuntimeError, 'not confirmed'):
+                    ensure_reference_audio_monitor(123, logfile, attempts=2)
+            self.assertEqual(run.call_count, 2)
+
+class LegacyPresetAndRoutingTests(unittest.TestCase):
+    def test_linux_probe_observes_real_file_open_only(self):
+        from fidelity_capture import LinuxPresetOpenProbe
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / 'real-preset.milk'
+            file.write_text('[preset00]\nzoom=1\n')
+            probe = LinuxPresetOpenProbe(file)
+            try:
+                self.assertEqual(probe.take_open_events(), 0)
+                with file.open('rb') as stream:
+                    self.assertTrue(stream.read(1))
+                self.assertTrue(probe.wait_for_open(.3))
+                self.assertFalse(probe.wait_for_open(.05))
+            finally:
+                probe.close()
+
+    def test_legacy_forced_next_accepted_after_real_open(self):
+        from fidelity_capture import LinuxPresetOpenProbe, ensure_reference_preset
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            file = root / 'single.milk'
+            file.write_text('[preset00]\n')
+            config = root / '.projectM/config.inp'
+            logfile = root / 'renderer.log'
+            logfile.write_text(f'[projectM] config file: {config}\n'
+                               'INFO: Opened audio capture device: webcam\n')
+            probe = LinuxPresetOpenProbe(file)
+
+            def keypress(command, **kwargs):
+                if command[:2] == ['xdotool', 'key']:
+                    file.open('rb').close()
+                return Mock(returncode=0)
+            try:
+                with patch('fidelity_capture.window_title', return_value='projectM Visualizer'), \
+                     patch('fidelity_capture.subprocess.run', side_effect=keypress):
+                    verified = ensure_reference_preset(111, logfile, file, config, 'legacy', probe)
+                self.assertTrue(verified['verified'])
+                self.assertIn('inotify', verified['method'])
+            finally:
+                probe.close()
+
+    def test_pulse_route_only_changes_own_process_stream(self):
+        from fidelity_capture import route_reference_audio_monitor
+        monitor = 'alsa_output.1.monitor'
+        sources = [{'index': 9, 'name': monitor}, {'index': 5, 'name': 'webcam'}]
+        move_done = [False]
+        commands = []
+
+        def pactl_list(kind):
+            if kind == 'sources':
+                return sources
+            return [
+                {'index': 42, 'source': 5,
+                 'properties': {'application.process.id': '999'}},
+                {'index': 7, 'source': 9 if move_done[0] else 5,
+                 'properties': {'application.process.id': '123'}},
+            ]
+
+        def run(cmd, **kwargs):
+            commands.append(cmd)
+            if cmd[:2] == ['pactl', 'move-source-output']:
+                move_done[0] = True
+            return Mock(returncode=0, stderr='')
+
+        with patch('fidelity_capture._pactl_list', side_effect=pactl_list), \
+             patch('fidelity_capture.subprocess.run', side_effect=run), \
+             patch('fidelity_capture.time.sleep'):
+            result = route_reference_audio_monitor(123, monitor)
+        self.assertTrue(result['verified'])
+        self.assertEqual(commands, [['pactl', 'move-source-output', '7', monitor]])
+
+    def test_does_not_route_unrelated_capture_stream(self):
+        from fidelity_capture import _stream_for_pid
+        streams = [{'index': 42, 'properties': {'application.process.id': '999'}}]
+        self.assertIsNone(_stream_for_pid(streams, 123))
+
+
+class ManualReferenceNavigationTests(unittest.TestCase):
+    def test_manual_key_avoids_all_synthetic_key_commands(self):
+        from fidelity_capture import LinuxPresetOpenProbe, ensure_reference_preset
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            file = root / 'single.milk'
+            file.write_text('[preset00]\nzoom=1\n')
+            config = root / '.projectM/config.inp'
+            log = root / 'renderer.log'
+            log.write_text(f'[projectM] config file: {config}\n')
+            probe = LinuxPresetOpenProbe(file)
+            def human_confirmation(prompt):
+                file.open('rb').close()
+                return 'YES'
+            try:
+                with patch('fidelity_capture.sys.stdin.isatty', return_value=True), \
+                     patch('builtins.input', side_effect=human_confirmation), \
+                     patch('fidelity_capture.window_title', return_value='projectM Visualizer'), \
+                     patch('fidelity_capture.subprocess.run') as run:
+                    result = ensure_reference_preset(7, log, file, config, 'legacy', probe,
+                                                     navigation='manual')
+                self.assertTrue(result['verified'])
+                self.assertTrue(result['human_confirmed'])
+                run.assert_not_called()
+            finally:
+                probe.close()
+
+    def test_manual_accepts_preset_loaded_during_startup(self):
+        from fidelity_capture import LinuxPresetOpenProbe, ensure_reference_preset
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            file = root / 'single.milk'
+            file.write_text('[preset00]\nzoom=1\n')
+            config = root / '.projectM/config.inp'
+            log = root / 'renderer.log'
+            log.write_text(f'[projectM] config file: {config}\n')
+            probe = LinuxPresetOpenProbe(file)
+            try:
+                # Renderer already loaded the singleton before F3 confirmation.
+                file.open('rb').close()
+                with patch('fidelity_capture.sys.stdin.isatty', return_value=True), \
+                     patch('builtins.input', return_value='YES'), \
+                     patch('fidelity_capture.window_title', return_value='projectM Visualizer'), \
+                     patch('fidelity_capture.subprocess.run') as run:
+                    result = ensure_reference_preset(7, log, file, config, 'legacy', probe,
+                                                     navigation='manual')
+                self.assertTrue(result['verified'])
+                self.assertTrue(result['human_confirmed'])
+                self.assertGreater(result['startup_open_events'], 0)
+                self.assertEqual(result['selection_open_events'], 0)
+                self.assertIn('startup', result['method'])
+                run.assert_not_called()
+            finally:
+                probe.close()
+
+    def test_manual_rejects_declined_confirmation_even_if_startup_opened(self):
+        from fidelity_capture import LinuxPresetOpenProbe, ensure_reference_preset
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            file = root / 'single.milk'
+            file.write_text('[preset00]\n')
+            config = root / '.projectM/config.inp'
+            log = root / 'renderer.log'
+            log.write_text(f'[projectM] config file: {config}\n')
+            probe = LinuxPresetOpenProbe(file)
+            try:
+                file.open('rb').close()
+                with patch('fidelity_capture.sys.stdin.isatty', return_value=True), \
+                     patch('builtins.input', return_value='NO'), \
+                     patch('fidelity_capture.window_title', return_value='projectM Visualizer'), \
+                     patch('fidelity_capture.subprocess.run') as run:
+                    with self.assertRaisesRegex(RuntimeError, 'declined'):
+                        ensure_reference_preset(7, log, file, config, 'legacy', probe,
+                                                navigation='manual')
+                run.assert_not_called()
+            finally:
+                probe.close()
+
+    def test_manual_mode_never_approves_missing_preset_open(self):
+        from fidelity_capture import LinuxPresetOpenProbe, ensure_reference_preset
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            file = root / 'single.milk'
+            file.write_text('[preset00]\n')
+            config = root / '.projectM/config.inp'
+            log = root / 'renderer.log'
+            log.write_text(f'[projectM] config file: {config}\n')
+            probe = LinuxPresetOpenProbe(file)
+            try:
+                with patch('fidelity_capture.sys.stdin.isatty', return_value=True), \
+                     patch('builtins.input', return_value='YES'), \
+                     patch('fidelity_capture.window_title', return_value='projectM Visualizer'), \
+                     patch.object(probe, 'wait_for_open', return_value=False), \
+                     patch('fidelity_capture.subprocess.run') as run:
+                    with self.assertRaisesRegex(RuntimeError, 'no file-open event'):
+                        ensure_reference_preset(7, log, file, config, 'legacy', probe,
+                                                navigation='manual')
+                run.assert_not_called()
+            finally:
+                probe.close()
+
+    def test_manual_mode_refuses_audio_key_injection(self):
+        from fidelity_capture import ensure_reference_audio_monitor
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'renderer.log'
+            log.write_text('Opened audio capture device index=0 devId=2: Webcam\n')
+            with patch('fidelity_capture.subprocess.run') as run:
+                with self.assertRaisesRegex(RuntimeError, 'not routed to a verified'):
+                    ensure_reference_audio_monitor(7, log, navigation='manual')
+            run.assert_not_called()
+
+    def test_manual_mode_requires_terminal(self):
+        from fidelity_capture import LinuxPresetOpenProbe, ensure_reference_preset
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            file = root / 'single.milk'
+            file.write_text('[preset00]\n')
+            config = root / '.projectM/config.inp'
+            log = root / 'renderer.log'
+            log.write_text(f'[projectM] config file: {config}\n')
+            probe = LinuxPresetOpenProbe(file)
+            try:
+                with patch('fidelity_capture.sys.stdin.isatty', return_value=False), \
+                     patch('fidelity_capture.window_title', return_value='projectM Visualizer'):
+                    with self.assertRaisesRegex(RuntimeError, 'interactive terminal'):
+                        ensure_reference_preset(7, log, file, config, 'legacy', probe,
+                                                navigation='manual')
+            finally:
+                probe.close()

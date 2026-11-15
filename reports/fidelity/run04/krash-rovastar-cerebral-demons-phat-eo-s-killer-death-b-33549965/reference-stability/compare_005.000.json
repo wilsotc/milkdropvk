@@ -1,0 +1,57 @@
+{
+  "reference": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/krash-rovastar-cerebral-demons-phat-eo-s-killer-death-b-33549965/reference/frame_005.000.png",
+  "candidate": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/krash-rovastar-cerebral-demons-phat-eo-s-killer-death-b-33549965/reference-repeat/frame_005.000.png",
+  "dimensions": [
+    1600,
+    900
+  ],
+  "mean_absolute_rgb_difference": 6.3343,
+  "rmse_rgb": 16.1289,
+  "psnr_db": 23.9787,
+  "mean_brightness_reference": 10.2621,
+  "mean_brightness_candidate": 11.2036,
+  "near_black_fraction_reference": 0.61299,
+  "near_black_fraction_candidate": 0.608722,
+  "comparison_validity": "descriptive only unless identical audio, elapsed time, RNG seed, viewport, and frame history",
+  "reference_descriptors": {
+    "luminance_center_x_fraction": 0.60766,
+    "luminance_center_y_fraction": 0.4994,
+    "mean_edge_magnitude": 8.7485,
+    "mean_luma": 8.81,
+    "center_luma": 8.4387,
+    "outer_annulus_luma": 11.0394,
+    "center_to_outer_luma_ratio": 0.7644,
+    "radial_luminance_profile_8_bins": [
+      8.6761,
+      8.1096,
+      13.4589,
+      11.231,
+      12.4693,
+      10.1901,
+      9.7402,
+      5.9167
+    ]
+  },
+  "candidate_descriptors": {
+    "luminance_center_x_fraction": 0.59786,
+    "luminance_center_y_fraction": 0.50218,
+    "mean_edge_magnitude": 10.7775,
+    "mean_luma": 10.6106,
+    "center_luma": 10.8322,
+    "outer_annulus_luma": 13.2733,
+    "center_to_outer_luma_ratio": 0.8161,
+    "radial_luminance_profile_8_bins": [
+      9.8636,
+      10.1596,
+      16.4098,
+      13.3899,
+      14.7468,
+      12.5614,
+      11.5691,
+      7.1477
+    ]
+  },
+  "seconds_from_audio_start_requested": 5.0,
+  "reference_captured_seconds": 5.305,
+  "candidate_captured_seconds": 5.3075
+}

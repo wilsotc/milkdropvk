@@ -61,6 +61,20 @@ int main() {
     assert(error.find("unsupported") != std::string::npos);
     assert(functions.loaded() && near(functions.feedback().zoom, oldZoom));
 
+    PresetScript nativeWave;
+    assert(nativeWave.loadText(
+        "[preset00]\nnWaveMode=0\nfWaveParam=-0.5\nbWaveDots=1\n"
+        "bAdditiveWaves=1\nbWaveThick=0\nfWaveScale=3.072694\n"
+        "per_frame_1=wave_usedots=above(time,3);\n", error));
+    nativeWave.update(frame, sound);
+    assert(nativeWave.feedback().waveMode == 0);
+    assert(near(nativeWave.feedback().waveMystery, -0.5));
+    assert(nativeWave.feedback().waveAdditive);
+    assert(!nativeWave.feedback().waveDots); // per-frame override
+    frame.timeSeconds = 4.0;
+    nativeWave.update(frame, sound);
+    assert(nativeWave.feedback().waveDots);
+
     PresetScript bad;
     assert(!bad.loadText("foo=bar", error));
     assert(!bad.loaded());

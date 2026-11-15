@@ -1,0 +1,57 @@
+{
+  "reference": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/3dragons-unchained-dragon-science-ea996d42/reference/frame_010.000.png",
+  "candidate": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/3dragons-unchained-dragon-science-ea996d42/reference-repeat/frame_010.000.png",
+  "dimensions": [
+    1600,
+    900
+  ],
+  "mean_absolute_rgb_difference": 14.9001,
+  "rmse_rgb": 24.9483,
+  "psnr_db": 20.19,
+  "mean_brightness_reference": 18.0418,
+  "mean_brightness_candidate": 9.281,
+  "near_black_fraction_reference": 0.028154,
+  "near_black_fraction_candidate": 0.086093,
+  "comparison_validity": "descriptive only unless identical audio, elapsed time, RNG seed, viewport, and frame history",
+  "reference_descriptors": {
+    "luminance_center_x_fraction": 0.55936,
+    "luminance_center_y_fraction": 0.50167,
+    "mean_edge_magnitude": 14.9873,
+    "mean_luma": 19.724,
+    "center_luma": 18.3877,
+    "outer_annulus_luma": 21.2228,
+    "center_to_outer_luma_ratio": 0.8664,
+    "radial_luminance_profile_8_bins": [
+      18.9034,
+      18.3404,
+      23.605,
+      22.5199,
+      22.9955,
+      19.5583,
+      19.6059,
+      17.952
+    ]
+  },
+  "candidate_descriptors": {
+    "luminance_center_x_fraction": 0.61308,
+    "luminance_center_y_fraction": 0.48595,
+    "mean_edge_magnitude": 6.5788,
+    "mean_luma": 8.0582,
+    "center_luma": 7.4688,
+    "outer_annulus_luma": 8.6649,
+    "center_to_outer_luma_ratio": 0.862,
+    "radial_luminance_profile_8_bins": [
+      7.7159,
+      7.4269,
+      9.9452,
+      9.0604,
+      9.0275,
+      8.2889,
+      7.9885,
+      7.3334
+    ]
+  },
+  "seconds_from_audio_start_requested": 10.0,
+  "reference_captured_seconds": 10.6008,
+  "candidate_captured_seconds": 10.6822
+}

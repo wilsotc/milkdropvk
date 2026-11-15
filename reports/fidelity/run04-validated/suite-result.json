@@ -1,0 +1,13 @@
+{
+  "cases": [
+    {
+      "group": "baseline",
+      "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk",
+      "slug": "aderrasi-contortion-escher-s-tunnel-mix-f9a3528b"
+    }
+  ],
+  "failures": [
+    "aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference: projectMSDL did not confirm rendering \"Aderrasi - Contortion (Escher's Tunnel Mix).milk\"; the previous run showed projectM logo images instead. Check renderer.log and the isolated Preset Path before comparing."
+  ],
+  "success": false
+}

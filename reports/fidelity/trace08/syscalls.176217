@@ -1,0 +1,12 @@
+12:12:10.559529 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config/pulse/cookie", O_RDONLY|O_NOCTTY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.559590 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.pulse-cookie", O_RDONLY|O_NOCTTY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.559642 mkdir("/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config/pulse", 0700) = -1 ENOENT (No such file or directory)
+12:12:10.559696 mkdir("/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config", 0700) = 0
+12:12:10.559780 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config", O_RDONLY|O_NOCTTY|O_NOFOLLOW|O_CLOEXEC) = 11
+12:12:10.559852 mkdir("/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config/pulse", 0700) = 0
+12:12:10.559911 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config/pulse", O_RDONLY|O_NOCTTY|O_NOFOLLOW|O_CLOEXEC) = 11
+12:12:10.559967 openat(AT_FDCWD, "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run08/aderrasi-contortion-escher-s-tunnel-mix-f9a3528b/reference/.projectm-config/.config/pulse/cookie", O_RDWR|O_CREAT|O_NOCTTY|O_CLOEXEC, 0600) = 11
+12:12:10.560052 openat(AT_FDCWD, "/dev/urandom", O_RDONLY|O_NOCTTY|O_CLOEXEC) = 12
+12:12:10.560766 readlink("/proc/self/exe", "/usr/bin/projectMSDL", 99) = 20
+12:12:10.560799 openat(AT_FDCWD, "/etc/machine-id", O_RDONLY|O_CLOEXEC) = 11
+12:12:20.103567 +++ exited with 1 +++

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Flexi + Rovastar - postcard from Fractopia.milk",
+  "preset_sha256": "67a4d68556cdd6377b04c3cb90c699b8506e5819de8e7616c29fd872d0156890",
+  "reference_engine": "projectMSDL",
+  "candidate_engine": "projectMSDL (repeat)",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "frames": [
+    {
+      "seconds": 2.0,
+      "mae": 14.5562,
+      "rmse": 30.2036,
+      "psnr": 18.5296,
+      "luma_ref": 20.021,
+      "luma_vk": 21.5611,
+      "ref_seconds": 2.4913,
+      "vk_seconds": 2.5262,
+      "image": "compare_002.000.png",
+      "metrics": "compare_002.000.json"
+    },
+    {
+      "seconds": 5.0,
+      "mae": 7.9731,
+      "rmse": 20.3728,
+      "psnr": 21.9498,
+      "luma_ref": 12.109,
+      "luma_vk": 11.2496,
+      "ref_seconds": 5.2885,
+      "vk_seconds": 5.3098,
+      "image": "compare_005.000.png",
+      "metrics": "compare_005.000.json"
+    },
+    {
+      "seconds": 10.0,
+      "mae": 11.4344,
+      "rmse": 21.4767,
+      "psnr": 21.4914,
+      "luma_ref": 22.7411,
+      "luma_vk": 14.5011,
+      "ref_seconds": 10.5782,
+      "vk_seconds": 10.6325,
+      "image": "compare_010.000.png",
+      "metrics": "compare_010.000.json"
+    }
+  ],
+  "average_mae": 11.3212,
+  "average_psnr_db": 20.6569,
+  "interpretation": "Descriptive only. Independent renderers have unmatched RNG, audio input buffering, render frame histories and time origins. Not an absolute fidelity score."
+}

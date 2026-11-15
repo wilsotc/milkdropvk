@@ -21,6 +21,9 @@ void main() {
 
     float glimmer = 0.5 + 0.5 * sin(12.0 * radius - ubo.time * 1.3 + 3.0 * theta);
     vec3 tint = 0.5 + 0.5 * cos(ubo.time * 0.17 + vec3(0.0, 2.1, 4.2) + radius * 3.0);
-    vec3 seed = (0.004 + 0.018 * ubo.audio.w) * glimmer * tint;
+    // feedback.w is 1 when a .milk preset is active. Keep the original
+    // procedural color seed only for the built-in no-preset demonstration.
+    vec3 seed = (1.0 - clamp(ubo.feedback.w, 0.0, 1.0)) *
+        (0.004 + 0.018 * ubo.audio.w) * glimmer * tint;
     outColor = vec4(clamp(history * ubo.feedback.z + seed, 0.0, 1.0), 1.0);
 }

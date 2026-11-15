@@ -1,0 +1,32 @@
+12:12:10.863783 execve("/home/chris/.local/bin/xdotool", ["xdotool", "getwindowgeometry", "--shell", "18874423"], 0x7ffe1e2961a8 /* 60 vars */) = -1 ENOENT (No such file or directory)
+12:12:10.863851 execve("/usr/local/bin/xdotool", ["xdotool", "getwindowgeometry", "--shell", "18874423"], 0x7ffe1e2961a8 /* 60 vars */) = -1 ENOENT (No such file or directory)
+12:12:10.863887 execve("/usr/bin/xdotool", ["xdotool", "getwindowgeometry", "--shell", "18874423"], 0x7ffe1e2961a8 /* 60 vars */) = 0
+12:12:10.864172 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.864211 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.864379 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory)
+12:12:10.864409 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.864444 openat(AT_FDCWD, "/usr/lib/libxdo.so.4", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.864689 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.864742 openat(AT_FDCWD, "/usr/lib/libm.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.864960 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.864996 openat(AT_FDCWD, "/usr/lib/libX11.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.865208 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.865252 openat(AT_FDCWD, "/usr/lib/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.865543 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.865582 openat(AT_FDCWD, "/usr/lib/libXtst.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.865759 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.865787 openat(AT_FDCWD, "/usr/lib/libXinerama.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.865961 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.865990 openat(AT_FDCWD, "/usr/lib/libxkbcommon.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.866188 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.866216 openat(AT_FDCWD, "/usr/lib/libxcb.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.866389 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.866417 openat(AT_FDCWD, "/usr/lib/libXext.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.866600 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.866631 openat(AT_FDCWD, "/usr/lib/libXau.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.866803 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.866831 openat(AT_FDCWD, "/usr/lib/libXdmcp.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.867843 newfstatat(AT_FDCWD, "getwindowgeometry", 0x7ffc915398a0, 0) = -1 ENOENT (No such file or directory)
+12:12:10.867982 access("/run/user/1000/.mutter-Xwaylandauth.4XKLY3", R_OK) = 0
+12:12:10.868022 openat(AT_FDCWD, "/run/user/1000/.mutter-Xwaylandauth.4XKLY3", O_RDONLY|O_CLOEXEC) = 4
+12:12:10.876923 +++ exited with 0 +++

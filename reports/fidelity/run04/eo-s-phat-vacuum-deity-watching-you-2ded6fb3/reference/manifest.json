@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "renderer": "reference",
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - vacuum deity watching you.milk",
+  "preset_sha256": "aaab42d56a44cc092a1a48176089561b99a643645f8ba066268d5037d50d3d93",
+  "audio": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/reference-audio.wav",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "audio_duration_seconds": 24.0,
+  "audio_route": "default PipeWire playback; renderer capture device must be configured to monitor it",
+  "window_pixels": [
+    1600,
+    900
+  ],
+  "mesh": "64x48",
+  "fps": 60,
+  "warmup_seconds": 2.0,
+  "timestamp_utc": "2026-11-15T16:27:07.427626+00:00",
+  "capture_script_sha256": "2855a066926f35008f50a024e6c0ee8e414384633872ebe5af323d4b5cd3b31c",
+  "display": ":0",
+  "session_type": "wayland",
+  "sdl_videodriver": "x11",
+  "timebase": "elapsed wall time after pw-play subprocess startup, not exact audio clock",
+  "deterministic": false,
+  "frames": [
+    {
+      "requested_seconds": 2.0,
+      "captured_seconds": 2.5472,
+      "file": "frame_002.000.png",
+      "sha256": "86c2a207aaca647a8a6f688afaece859384fc5cb61c80e130c32df602c6721ba"
+    },
+    {
+      "requested_seconds": 5.0,
+      "captured_seconds": 5.2418,
+      "file": "frame_005.000.png",
+      "sha256": "56d23063351fd681ec2ad4c01a4e3ebd083cfe2994a13589660fecee9cf73e3a"
+    },
+    {
+      "requested_seconds": 10.0,
+      "captured_seconds": 10.4497,
+      "file": "frame_010.000.png",
+      "sha256": "4822ea7510104390450b8143c4f604cdf779f36271483691a7152ac6dfde6f45"
+    }
+  ],
+  "renderer_binary_sha256": "dadb02d3625eb47ff4cafbffda4616c6f0a7cdbc6a37696af8e2f4b0c2f51fce",
+  "projectm_config": "window.fullscreen = false\nwindow.borderless = false\nwindow.width = 1600\nwindow.height = 900\nwindow.displayPresetNameInTitle = true\nwindow.waitForVerticalSync = false\nwindow.adaptiveVerticalSync = false\nprojectM.enableSplash = false\nprojectM.displayDuration = 3600\nprojectM.shuffleEnabled = false\nprojectM.presetLocked = true\nprojectM.fps = 60\nprojectM.meshX = 64\nprojectM.meshY = 48\nprojectM.hardCutsEnabled = false\nprojectM.transitionDuration = 0\nprojectM.aspectCorrectionEnabled = true\nprojectM.presetPath = /tmp/milkdrop-preset-g5k5hok6/presets\n",
+  "command": [
+    "projectMSDL",
+    "--presetPath",
+    "/tmp/milkdrop-preset-g5k5hok6/presets"
+  ],
+  "window_id": 8388663,
+  "window_title": "projectM Visualizer",
+  "initial_window_pixels": [
+    1600,
+    900
+  ],
+  "window_resize": {
+    "initial": [
+      1600,
+      900
+    ],
+    "requested": [
+      1600,
+      900
+    ],
+    "attempted_resize": false,
+    "commands": [],
+    "final": [
+      1600,
+      900
+    ]
+  },
+  "actual_window_pixels": [
+    1600,
+    900
+  ],
+  "window_title_after_warmup": "projectM Visualizer",
+  "audio_pid": 124784,
+  "status": "captured"
+}

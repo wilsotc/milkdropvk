@@ -1,0 +1,57 @@
+{
+  "reference": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/eo-s-phat-zen-prophetmind-wtf-is-it-v2-bitcore-tweak-aa2bdc29/reference/frame_010.000.png",
+  "candidate": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/eo-s-phat-zen-prophetmind-wtf-is-it-v2-bitcore-tweak-aa2bdc29/candidate/frame_010.000.png",
+  "dimensions": [
+    1600,
+    900
+  ],
+  "mean_absolute_rgb_difference": 28.8774,
+  "rmse_rgb": 45.0582,
+  "psnr_db": 15.0553,
+  "mean_brightness_reference": 35.6704,
+  "mean_brightness_candidate": 12.1479,
+  "near_black_fraction_reference": 0.024119,
+  "near_black_fraction_candidate": 0.294697,
+  "comparison_validity": "descriptive only unless identical audio, elapsed time, RNG seed, viewport, and frame history",
+  "reference_descriptors": {
+    "luminance_center_x_fraction": 0.52394,
+    "luminance_center_y_fraction": 0.50254,
+    "mean_edge_magnitude": 24.0976,
+    "mean_luma": 37.2988,
+    "center_luma": 34.1123,
+    "outer_annulus_luma": 40.2889,
+    "center_to_outer_luma_ratio": 0.8467,
+    "radial_luminance_profile_8_bins": [
+      35.4716,
+      33.6808,
+      44.6176,
+      43.1233,
+      44.0364,
+      36.6087,
+      36.9233,
+      33.971
+    ]
+  },
+  "candidate_descriptors": {
+    "luminance_center_x_fraction": 0.49577,
+    "luminance_center_y_fraction": 0.74407,
+    "mean_edge_magnitude": 1.5847,
+    "mean_luma": 13.3766,
+    "center_luma": 19.2778,
+    "outer_annulus_luma": 18.3953,
+    "center_to_outer_luma_ratio": 1.048,
+    "radial_luminance_profile_8_bins": [
+      17.625,
+      19.4481,
+      21.395,
+      19.774,
+      20.4156,
+      18.0011,
+      13.0909,
+      6.961
+    ]
+  },
+  "seconds_from_audio_start_requested": 10.0,
+  "reference_captured_seconds": 10.4749,
+  "candidate_captured_seconds": 10.1875
+}

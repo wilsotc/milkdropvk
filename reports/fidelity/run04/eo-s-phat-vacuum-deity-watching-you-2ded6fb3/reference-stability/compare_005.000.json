@@ -1,0 +1,57 @@
+{
+  "reference": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/eo-s-phat-vacuum-deity-watching-you-2ded6fb3/reference/frame_005.000.png",
+  "candidate": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/eo-s-phat-vacuum-deity-watching-you-2ded6fb3/reference-repeat/frame_005.000.png",
+  "dimensions": [
+    1600,
+    900
+  ],
+  "mean_absolute_rgb_difference": 8.4517,
+  "rmse_rgb": 20.4282,
+  "psnr_db": 21.9262,
+  "mean_brightness_reference": 14.4291,
+  "mean_brightness_candidate": 13.6117,
+  "near_black_fraction_reference": 0.539141,
+  "near_black_fraction_candidate": 0.600016,
+  "comparison_validity": "descriptive only unless identical audio, elapsed time, RNG seed, viewport, and frame history",
+  "reference_descriptors": {
+    "luminance_center_x_fraction": 0.58943,
+    "luminance_center_y_fraction": 0.50241,
+    "mean_edge_magnitude": 14.7545,
+    "mean_luma": 12.3498,
+    "center_luma": 11.897,
+    "outer_annulus_luma": 16.4944,
+    "center_to_outer_luma_ratio": 0.7213,
+    "radial_luminance_profile_8_bins": [
+      12.1818,
+      10.9788,
+      21.6895,
+      15.5555,
+      19.2954,
+      15.5063,
+      14.0115,
+      6.9337
+    ]
+  },
+  "candidate_descriptors": {
+    "luminance_center_x_fraction": 0.58836,
+    "luminance_center_y_fraction": 0.50406,
+    "mean_edge_magnitude": 15.1064,
+    "mean_luma": 12.7942,
+    "center_luma": 12.1285,
+    "outer_annulus_luma": 17.2065,
+    "center_to_outer_luma_ratio": 0.7049,
+    "radial_luminance_profile_8_bins": [
+      12.8693,
+      11.3731,
+      22.2009,
+      16.4272,
+      20.0531,
+      16.0625,
+      14.6472,
+      7.0855
+    ]
+  },
+  "seconds_from_audio_start_requested": 5.0,
+  "reference_captured_seconds": 5.2418,
+  "candidate_captured_seconds": 5.2766
+}

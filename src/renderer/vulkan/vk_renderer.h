@@ -246,7 +246,10 @@ private:
     VkPipeline compositePipeline_ = VK_NULL_HANDLE; // present current frame
     VkPipeline uvDiagnosticPipeline_ = VK_NULL_HANDLE;
     VkPipeline meshUvDiagnosticPipeline_ = VK_NULL_HANDLE;
-    VkPipeline wavePipeline_ = VK_NULL_HANDLE;
+    VkPipeline wavePipeline_ = VK_NULL_HANDLE; // legacy additive line strip
+    VkPipeline waveAlphaPipeline_ = VK_NULL_HANDLE;
+    VkPipeline wavePointPipeline_ = VK_NULL_HANDLE;
+    VkPipeline wavePointAlphaPipeline_ = VK_NULL_HANDLE;
     VkPipeline shapePipeline_ = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> framebuffers_;
 

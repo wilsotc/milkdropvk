@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Aderrasi - Ert (Wary Mix).milk",
+  "preset_sha256": "00ee2f92c90ce31750a2ea08925f8e670d8bc0cc9586b5cda2add0e0750bc6a7",
+  "reference_engine": "projectMSDL",
+  "candidate_engine": "projectMSDL (repeat)",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "frames": [
+    {
+      "seconds": 2.0,
+      "mae": 19.8469,
+      "rmse": 40.2047,
+      "psnr": 16.0453,
+      "luma_ref": 22.2265,
+      "luma_vk": 8.8447,
+      "ref_seconds": 2.5057,
+      "vk_seconds": 2.748,
+      "image": "compare_002.000.png",
+      "metrics": "compare_002.000.json"
+    },
+    {
+      "seconds": 5.0,
+      "mae": 10.3408,
+      "rmse": 25.8556,
+      "psnr": 19.8797,
+      "luma_ref": 11.0821,
+      "luma_vk": 4.7617,
+      "ref_seconds": 5.3192,
+      "vk_seconds": 5.3881,
+      "image": "compare_005.000.png",
+      "metrics": "compare_005.000.json"
+    },
+    {
+      "seconds": 10.0,
+      "mae": 13.4884,
+      "rmse": 25.2083,
+      "psnr": 20.0999,
+      "luma_ref": 16.8169,
+      "luma_vk": 22.6865,
+      "ref_seconds": 10.5905,
+      "vk_seconds": 10.5481,
+      "image": "compare_010.000.png",
+      "metrics": "compare_010.000.json"
+    }
+  ],
+  "average_mae": 14.5587,
+  "average_psnr_db": 18.675,
+  "interpretation": "Descriptive only. Independent renderers have unmatched RNG, audio input buffering, render frame histories and time origins. Not an absolute fidelity score."
+}

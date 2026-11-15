@@ -1,0 +1,57 @@
+{
+  "reference": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/orb-saturns-rings-bad0595a/reference/frame_010.000.png",
+  "candidate": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/orb-saturns-rings-bad0595a/reference-repeat/frame_010.000.png",
+  "dimensions": [
+    1600,
+    900
+  ],
+  "mean_absolute_rgb_difference": 14.2685,
+  "rmse_rgb": 29.0669,
+  "psnr_db": 18.8628,
+  "mean_brightness_reference": 27.5894,
+  "mean_brightness_candidate": 26.6425,
+  "near_black_fraction_reference": 0.022642,
+  "near_black_fraction_candidate": 0.021007,
+  "comparison_validity": "descriptive only unless identical audio, elapsed time, RNG seed, viewport, and frame history",
+  "reference_descriptors": {
+    "luminance_center_x_fraction": 0.52663,
+    "luminance_center_y_fraction": 0.50274,
+    "mean_edge_magnitude": 18.0103,
+    "mean_luma": 28.8233,
+    "center_luma": 26.7188,
+    "outer_annulus_luma": 30.6469,
+    "center_to_outer_luma_ratio": 0.8718,
+    "radial_luminance_profile_8_bins": [
+      27.5682,
+      26.5327,
+      33.9315,
+      32.0695,
+      32.9578,
+      28.6161,
+      28.5674,
+      26.7068
+    ]
+  },
+  "candidate_descriptors": {
+    "luminance_center_x_fraction": 0.52855,
+    "luminance_center_y_fraction": 0.50194,
+    "mean_edge_magnitude": 21.9735,
+    "mean_luma": 31.5267,
+    "center_luma": 29.0093,
+    "outer_annulus_luma": 34.2405,
+    "center_to_outer_luma_ratio": 0.8472,
+    "radial_luminance_profile_8_bins": [
+      30.0284,
+      28.7769,
+      38.1084,
+      36.8013,
+      37.5032,
+      31.0762,
+      31.2052,
+      28.4384
+    ]
+  },
+  "seconds_from_audio_start_requested": 10.0,
+  "reference_captured_seconds": 10.4698,
+  "candidate_captured_seconds": 10.5044
+}

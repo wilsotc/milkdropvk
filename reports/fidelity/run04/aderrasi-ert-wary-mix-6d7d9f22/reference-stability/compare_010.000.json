@@ -1,0 +1,57 @@
+{
+  "reference": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/aderrasi-ert-wary-mix-6d7d9f22/reference/frame_010.000.png",
+  "candidate": "/home/chris/Downloads/milkdrop/milkdropvk-starter/reports/fidelity/run04/aderrasi-ert-wary-mix-6d7d9f22/reference-repeat/frame_010.000.png",
+  "dimensions": [
+    1600,
+    900
+  ],
+  "mean_absolute_rgb_difference": 13.3596,
+  "rmse_rgb": 22.8901,
+  "psnr_db": 20.9378,
+  "mean_brightness_reference": 18.9305,
+  "mean_brightness_candidate": 13.0365,
+  "near_black_fraction_reference": 0.025999,
+  "near_black_fraction_candidate": 0.033903,
+  "comparison_validity": "descriptive only unless identical audio, elapsed time, RNG seed, viewport, and frame history",
+  "reference_descriptors": {
+    "luminance_center_x_fraction": 0.57561,
+    "luminance_center_y_fraction": 0.49887,
+    "mean_edge_magnitude": 12.7171,
+    "mean_luma": 16.8742,
+    "center_luma": 15.5579,
+    "outer_annulus_luma": 18.1896,
+    "center_to_outer_luma_ratio": 0.8553,
+    "radial_luminance_profile_8_bins": [
+      15.983,
+      15.5,
+      20.2751,
+      19.4031,
+      19.5889,
+      16.8146,
+      16.7323,
+      15.3519
+    ]
+  },
+  "candidate_descriptors": {
+    "luminance_center_x_fraction": 0.6018,
+    "luminance_center_y_fraction": 0.49633,
+    "mean_edge_magnitude": 9.2071,
+    "mean_luma": 11.7333,
+    "center_luma": 10.9062,
+    "outer_annulus_luma": 12.4033,
+    "center_to_outer_luma_ratio": 0.8793,
+    "radial_luminance_profile_8_bins": [
+      11.108,
+      10.9808,
+      14.9817,
+      12.1937,
+      13.4239,
+      12.1103,
+      11.5789,
+      10.7302
+    ]
+  },
+  "seconds_from_audio_start_requested": 10.0,
+  "reference_captured_seconds": 10.5974,
+  "candidate_captured_seconds": 10.6709
+}

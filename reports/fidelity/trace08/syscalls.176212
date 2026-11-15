@@ -1,0 +1,77 @@
+12:12:10.503723 execve("/home/chris/.local/bin/pactl", ["pactl", "get-default-sink"], 0x7ffe1e2961a8 /* 60 vars */) = -1 ENOENT (No such file or directory)
+12:12:10.503783 execve("/usr/local/bin/pactl", ["pactl", "get-default-sink"], 0x7ffe1e2961a8 /* 60 vars */) = -1 ENOENT (No such file or directory)
+12:12:10.503810 execve("/usr/bin/pactl", ["pactl", "get-default-sink"], 0x7ffe1e2961a8 /* 60 vars */) = 0
+12:12:10.504092 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.504127 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.504276 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory)
+12:12:10.504306 openat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v3/libpulsecommon-17.0.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.504334 newfstatat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v3/", 0x7ffd004397e0, 0) = -1 ENOENT (No such file or directory)
+12:12:10.504360 openat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v2/libpulsecommon-17.0.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.504384 newfstatat(AT_FDCWD, "/usr/lib/pulseaudio/glibc-hwcaps/x86-64-v2/", 0x7ffd004397e0, 0) = -1 ENOENT (No such file or directory)
+12:12:10.504408 openat(AT_FDCWD, "/usr/lib/pulseaudio/libpulsecommon-17.0.so", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.504587 openat(AT_FDCWD, "/usr/lib/pulseaudio/libpulse.so.0", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.504619 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.504654 openat(AT_FDCWD, "/usr/lib/libpulse.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.504829 openat(AT_FDCWD, "/usr/lib/pulseaudio/libsndfile.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.504859 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.504887 openat(AT_FDCWD, "/usr/lib/libsndfile.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.505074 openat(AT_FDCWD, "/usr/lib/pulseaudio/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.505105 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.505133 openat(AT_FDCWD, "/usr/lib/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.505333 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.505364 openat(AT_FDCWD, "/usr/lib/libm.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.505563 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.505596 openat(AT_FDCWD, "/usr/lib/libdbus-1.so.3", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.505790 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.505820 openat(AT_FDCWD, "/usr/lib/libxcb.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.505987 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.506018 openat(AT_FDCWD, "/usr/lib/libsystemd.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.506216 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.506247 openat(AT_FDCWD, "/usr/lib/libasyncns.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.506421 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.506452 openat(AT_FDCWD, "/usr/lib/libogg.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.506625 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.506657 openat(AT_FDCWD, "/usr/lib/libvorbisenc.so.2", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.506817 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.506871 openat(AT_FDCWD, "/usr/lib/libFLAC.so.14", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.507034 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.507063 openat(AT_FDCWD, "/usr/lib/libopus.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.507230 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.507266 openat(AT_FDCWD, "/usr/lib/libmpg123.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.507435 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.507463 openat(AT_FDCWD, "/usr/lib/libmp3lame.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.507657 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.507689 openat(AT_FDCWD, "/usr/lib/libvorbis.so.0", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.507853 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.507882 openat(AT_FDCWD, "/usr/lib/libXau.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.508056 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.508085 openat(AT_FDCWD, "/usr/lib/libXdmcp.so.6", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.508248 newfstatat(AT_FDCWD, "/etc/ld.so.cache", {st_mode=S_IFREG|0644, st_size=266367, ...}, 0) = 0
+12:12:10.508278 openat(AT_FDCWD, "/usr/lib/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.509910 openat(AT_FDCWD, "/usr/lib/locale/locale-archive", O_RDONLY|O_CLOEXEC) = 3
+12:12:10.510382 openat(AT_FDCWD, "/home/chris/.pulse/client.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.510413 openat(AT_FDCWD, "/home/chris/.config/pulse/client.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+12:12:10.510440 openat(AT_FDCWD, "/etc/pulse/client.conf", O_RDONLY|O_CLOEXEC) = 7
+12:12:10.510486 readlink("/proc/self/exe", "/usr/bin/pactl", 99) = 14
+12:12:10.510537 openat(AT_FDCWD, "/usr/lib/gconv/gconv-modules.cache", O_RDONLY|O_CLOEXEC) = 8
+12:12:10.510692 openat(AT_FDCWD, "/etc/pulse/client.conf.d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = -1 ENOENT (No such file or directory)
+12:12:10.510742 openat(AT_FDCWD, "/dev/shm/", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 7
+12:12:10.510831 openat(AT_FDCWD, "/dev/urandom", O_RDONLY|O_NOCTTY|O_CLOEXEC) = 7
+12:12:10.510960 openat(AT_FDCWD, "/usr/share/locale/locale.alias", O_RDONLY|O_CLOEXEC) = 8
+12:12:10.511061 openat(AT_FDCWD, "/usr/share/locale/en_US.UTF-8/LC_MESSAGES/pulseaudio.mo", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.511087 openat(AT_FDCWD, "/usr/share/locale/en_US.utf8/LC_MESSAGES/pulseaudio.mo", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.511111 openat(AT_FDCWD, "/usr/share/locale/en_US/LC_MESSAGES/pulseaudio.mo", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.511134 openat(AT_FDCWD, "/usr/share/locale/en.UTF-8/LC_MESSAGES/pulseaudio.mo", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.511159 openat(AT_FDCWD, "/usr/share/locale/en.utf8/LC_MESSAGES/pulseaudio.mo", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.511182 openat(AT_FDCWD, "/usr/share/locale/en/LC_MESSAGES/pulseaudio.mo", O_RDONLY) = -1 ENOENT (No such file or directory)
+12:12:10.511268 newfstatat(AT_FDCWD, "/run/user/1000", {st_mode=S_IFDIR|0700, st_size=480, ...}, 0) = 0
+12:12:10.511328 mkdir("/run/user/1000/pulse", 0700) = -1 EEXIST (File exists)
+12:12:10.511366 openat(AT_FDCWD, "/run/user/1000/pulse", O_RDONLY|O_NOCTTY|O_NOFOLLOW|O_CLOEXEC) = 8
+12:12:10.511450 readlink("/run", 0x7ffd0043a450, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.511475 readlink("/run/user", 0x7ffd0043a450, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.511498 readlink("/run/user/1000", 0x7ffd0043a450, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.511525 readlink("/run/user/1000/pulse", 0x7ffd0043a450, 1023) = -1 EINVAL (Invalid argument)
+12:12:10.511811 openat(AT_FDCWD, "/home/chris/.config/pulse/cookie", O_RDONLY|O_NOCTTY|O_CLOEXEC) = 9
+12:12:10.512424 readlink("/proc/self/exe", "/usr/bin/pactl", 99) = 14
+12:12:10.512459 openat(AT_FDCWD, "/etc/machine-id", O_RDONLY|O_CLOEXEC) = 9
+12:12:10.516817 +++ exited with 0 +++

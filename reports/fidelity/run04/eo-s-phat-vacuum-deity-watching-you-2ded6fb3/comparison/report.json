@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - vacuum deity watching you.milk",
+  "preset_sha256": "aaab42d56a44cc092a1a48176089561b99a643645f8ba066268d5037d50d3d93",
+  "reference_engine": "projectMSDL",
+  "candidate_engine": "MilkDropVK",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "frames": [
+    {
+      "seconds": 2.0,
+      "mae": 17.4639,
+      "rmse": 33.5139,
+      "psnr": 17.6263,
+      "luma_ref": 18.3017,
+      "luma_vk": 2.7338,
+      "ref_seconds": 2.5472,
+      "vk_seconds": 2.2269,
+      "image": "compare_002.000.png",
+      "metrics": "compare_002.000.json"
+    },
+    {
+      "seconds": 5.0,
+      "mae": 14.8575,
+      "rmse": 34.2551,
+      "psnr": 17.4363,
+      "luma_ref": 12.3498,
+      "luma_vk": 3.9092,
+      "ref_seconds": 5.2418,
+      "vk_seconds": 5.204,
+      "image": "compare_005.000.png",
+      "metrics": "compare_005.000.json"
+    },
+    {
+      "seconds": 10.0,
+      "mae": 26.8736,
+      "rmse": 42.96,
+      "psnr": 15.4695,
+      "luma_ref": 28.4978,
+      "luma_vk": 6.8405,
+      "ref_seconds": 10.4497,
+      "vk_seconds": 10.2165,
+      "image": "compare_010.000.png",
+      "metrics": "compare_010.000.json"
+    }
+  ],
+  "average_mae": 19.7317,
+  "average_psnr_db": 16.844,
+  "interpretation": "Descriptive only. Independent renderers have unmatched RNG, audio input buffering, render frame histories and time origins. Not an absolute fidelity score."
+}

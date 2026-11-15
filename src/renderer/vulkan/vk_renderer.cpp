@@ -822,6 +822,9 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     ubo.audio[1] = std::clamp(audioMids_ * 5.0f, 0.0f, 1.0f);
     ubo.audio[2] = std::clamp(audioTreble_ * 5.0f, 0.0f, 1.0f);
     ubo.audio[3] = (ubo.audio[0] + ubo.audio[1] + ubo.audio[2]) / 3.0f;
+    // feedback.w selects the demo-only procedural seed. MilkDrop presets
+    // must not have unrelated color injected into recursive feedback.
+    ubo.feedback[3] = presetFeedbackActive_ ? 1.0f : 0.0f;
     // Keep Q/E, A/D and Z/X useful even when a preset is loaded: manual
     // adjustments are offsets from the original demo defaults.
     if (presetFeedbackActive_) {
@@ -1694,18 +1697,25 @@ bool VkRenderer::createWavePipeline() {
 	pipelineInfo.renderPass = feedbackRenderPass_;
 	pipelineInfo.subpass = 0;
 
-	const VkResult result = vkCreateGraphicsPipelines(
-			context_.device(),
-			pipelineCache_.handle(),
-			1,
-			&pipelineInfo,
-			nullptr,
-			&wavePipeline_);
-
-	vkDestroyShaderModule(context_.device(), vertModule, nullptr);
-	vkDestroyShaderModule(context_.device(), fragModule, nullptr);
-
-	return result == VK_SUCCESS;
+    const auto makePipeline = [&](VkPrimitiveTopology topology,
+                                  VkBlendFactor dstBlend, VkPipeline& pipeline) {
+        inputAssembly.topology = topology;
+        colorBlendAttachment.dstColorBlendFactor = dstBlend;
+        return vkCreateGraphicsPipelines(context_.device(), pipelineCache_.handle(),
+                   1, &pipelineInfo, nullptr, &pipeline) == VK_SUCCESS;
+    };
+    const bool ok = makePipeline(VK_PRIMITIVE_TOPOLOGY_LINE_STRIP,
+                              VK_BLEND_FACTOR_ONE, wavePipeline_) &&
+                    makePipeline(VK_PRIMITIVE_TOPOLOGY_LINE_STRIP,
+                              VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, waveAlphaPipeline_) &&
+                    makePipeline(VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
+                              VK_BLEND_FACTOR_ONE, wavePointPipeline_) &&
+                    makePipeline(VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
+                              VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, wavePointAlphaPipeline_);
+    vkDestroyShaderModule(context_.device(), vertModule, nullptr);
+    vkDestroyShaderModule(context_.device(), fragModule, nullptr);
+    if (!ok) destroyWavePipeline();
+    return ok;
 }
 
 void VkRenderer::destroyGraphicsPipeline() {
@@ -1725,10 +1735,12 @@ void VkRenderer::destroyGraphicsPipeline() {
 }
 
 void VkRenderer::destroyWavePipeline() {
-	if (wavePipeline_ != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE) {
-		vkDestroyPipeline(context_.device(), wavePipeline_, nullptr);
-		wavePipeline_ = VK_NULL_HANDLE;
-	}
+    for (auto* pipeline : {&wavePipeline_, &waveAlphaPipeline_,
+                           &wavePointPipeline_, &wavePointAlphaPipeline_}) {
+        if (*pipeline != VK_NULL_HANDLE && context_.device() != VK_NULL_HANDLE)
+            vkDestroyPipeline(context_.device(), *pipeline, nullptr);
+        *pipeline = VK_NULL_HANDLE;
+    }
 }
 
 std::uint32_t VkRenderer::findMemoryType(std::uint32_t typeFilter, VkMemoryPropertyFlags properties) const {
@@ -1901,7 +1913,12 @@ bool VkRenderer::recordAndSubmitDraw() {
     }
     if (frame.waveVertexCount > 1) {
         const VkDeviceSize offset = 0;
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, wavePipeline_);
+        const bool dots = presetFeedbackActive_ && presetFeedback_.waveDots;
+        const bool alpha = presetFeedbackActive_ && !presetFeedback_.waveAdditive;
+        const VkPipeline selected = dots ?
+            (alpha ? wavePointAlphaPipeline_ : wavePointPipeline_) :
+            (alpha ? waveAlphaPipeline_ : wavePipeline_);
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                                 0, 1, &frame.warpDescriptorSet, 0, nullptr);
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.waveBuffer, &offset);

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preset": "/home/chris/presets-milkdrop-original/Milkdrop-Original/Eo.S. + Phat - Emergent factors.milk",
+  "preset_sha256": "d2a6f46bf2a3f747e84734f7e227c00621a6650ff404e8b1baeb5d79e8ad0fda",
+  "reference_engine": "projectMSDL",
+  "candidate_engine": "projectMSDL (repeat)",
+  "audio_sha256": "193db2c824ae2b4bfcd4fabeb79ed2e91dce4ae5384d682a0c2b501d9cb796e5",
+  "frames": [
+    {
+      "seconds": 2.0,
+      "mae": 15.2923,
+      "rmse": 28.3246,
+      "psnr": 19.0875,
+      "luma_ref": 25.231,
+      "luma_vk": 15.1322,
+      "ref_seconds": 2.5338,
+      "vk_seconds": 2.6184,
+      "image": "compare_002.000.png",
+      "metrics": "compare_002.000.json"
+    },
+    {
+      "seconds": 5.0,
+      "mae": 9.1487,
+      "rmse": 23.0207,
+      "psnr": 20.8884,
+      "luma_ref": 14.1705,
+      "luma_vk": 12.5601,
+      "ref_seconds": 5.2603,
+      "vk_seconds": 5.2889,
+      "image": "compare_005.000.png",
+      "metrics": "compare_005.000.json"
+    },
+    {
+      "seconds": 10.0,
+      "mae": 22.8434,
+      "rmse": 38.2878,
+      "psnr": 16.4696,
+      "luma_ref": 18.0948,
+      "luma_vk": 35.2487,
+      "ref_seconds": 10.5438,
+      "vk_seconds": 10.4757,
+      "image": "compare_010.000.png",
+      "metrics": "compare_010.000.json"
+    }
+  ],
+  "average_mae": 15.7615,
+  "average_psnr_db": 18.8152,
+  "interpretation": "Descriptive only. Independent renderers have unmatched RNG, audio input buffering, render frame histories and time origins. Not an absolute fidelity score."
+}
