@@ -267,3 +267,106 @@ inline std::vector<WaveVertex> makeXYOscillationSpiralMilkdropWave(
     vertices.push_back(vertices.front());
     return vertices;
 }
+
+
+// Built-in MilkDrop mode 2: centered stereo spiro (X/Y trace).
+// Upstream projectM: Waveforms/CenteredSpiro.cpp and Waveform.cpp.
+// RIGHT channel controls horizontal position, LEFT (+32 samples) controls
+// vertical position. No phase rotation or fWaveParam applies in this mode.
+// MilkDropVK's audio waveform is already [-1,1], not projectM's +/-128.
+inline std::vector<WaveVertex> makeCenteredSpiroMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset,
+    unsigned width, unsigned height) {
+    constexpr int samples = 480;
+    static_assert(samples + 32 <= kWaveformSamples);
+    const auto left = wave_line_detail::processSamples(sound, 0, preset);
+    const auto right = wave_line_detail::processSamples(sound, 1, preset);
+    const float aspectX = (height > width && height) ?
+        static_cast<float>(width) / static_cast<float>(height) : 1.0f;
+    const float aspectY = (width > height && width) ?
+        static_cast<float>(height) / static_cast<float>(width) : 1.0f;
+    const float centerX = 2.0f * preset.waveX - 1.0f;
+    const float centerY = 1.0f - 2.0f * preset.waveY;
+
+    // MilkDrop's centered-spiro mode attenuates waveform opacity based on
+    // output resolution (the regular wave_a value would be far too bright).
+    const unsigned textureSize = std::max(width, height);
+    const float alphaScale = textureSize <= 256 ? 0.07f :
+                             textureSize <= 512 ? 0.09f :
+                             textureSize <= 1024 ? 0.11f :
+                             textureSize <= 2048 ? 0.13f : 0.15f;
+    const float alpha = std::clamp(preset.waveA * alphaScale, 0.0f, 1.0f);
+
+    std::array<WaveVertex, samples> raw{};
+    for (int i = 0; i < samples; ++i) {
+        auto& v = raw[i];
+        v.x = centerX + right[i] * aspectY;
+        // projectM's Y coordinates are flipped by its orthographic projection.
+        v.y = centerY - left[i + 32] * aspectX;
+        v.r = preset.waveR;
+        v.g = preset.waveG;
+        v.b = preset.waveB;
+        v.a = alpha;
+    }
+
+    // MilkDrop's 4-tap interpolating smoother emits 2*n-1 line vertices.
+    std::vector<WaveVertex> vertices;
+    vertices.reserve(samples * 2 - 1);
+    for (int i = 0; i < samples; ++i) {
+        vertices.push_back(raw[i]);
+        if (i == samples - 1) break;
+        const auto& a = raw[std::max(0, i - 1)];
+        const auto& b = raw[i];
+        const auto& c = raw[i + 1];
+        const auto& d = raw[std::min(samples - 1, i + 2)];
+        WaveVertex mid = b;
+        mid.x = -0.075f*a.x + 0.575f*b.x + 0.575f*c.x - 0.075f*d.x;
+        mid.y = -0.075f*a.y + 0.575f*b.y + 0.575f*c.y - 0.075f*d.y;
+        vertices.push_back(mid);
+    }
+    return vertices;
+}
+
+
+// Convert the spectral analyzer's absolute band energy into a MilkDrop-like
+// relative level. In MilkDrop presets, treb ~ 1 means typical current treble,
+// regardless of playback gain. MilkDropVK's SoundInfo::imm stores absolute
+// FFT magnitudes, often much smaller than 1, so squaring it made mode 3
+// almost completely invisible even with an active audio stream.
+//
+// Use the slower audio analyzer baseline and gate true silence. This is an
+// approximation to MilkDrop's relative beat estimator; a future dedicated
+// beat detector can replace it without changing mode-3 geometry.
+inline float milkdropRelativeTreble(const SoundInfo& sound) {
+    const float instant = 0.5f * (sound.imm[0][2] + sound.imm[1][2]);
+    const float baseline = 0.5f * (sound.long_avg[0][2] + sound.long_avg[1][2]);
+    if (!std::isfinite(instant) || !std::isfinite(baseline) ||
+        instant <= 0.0f || baseline <= 1e-8f) return 0.0f;
+    return std::clamp(instant / baseline, 0.0f, 4.0f);
+}
+
+// Built-in MilkDrop mode 3: the *same* centered X/Y spiro geometry as mode 2,
+// but its opacity is tied to the instantaneous treble-band energy squared.
+// Unlike mode 2, the mode 3 alpha deliberately does NOT depend on fWaveAlpha.
+// Reference: MilkDrop 2.25c milkdropfs.cpp, native wave switch case 3.
+// This first implementation does not yet implement the separate optional
+// bModWaveAlphaByVolume multiplier (also unimplemented for other wave modes).
+inline std::vector<WaveVertex> makeTrebleModulatedCenteredSpiroMilkdropWave(
+    const SoundInfo& sound, const PresetFeedback& preset,
+    unsigned width, unsigned height) {
+    auto vertices = makeCenteredSpiroMilkdropWave(sound, preset, width, height);
+    // In original MilkDrop the step is based on the internal render texture
+    // size (normally a power of two). Approximate it from the viewport's
+    // maximum dimension, consistent with this port's existing mode-2 policy.
+    const unsigned size = std::max(width, height);
+    const float baseAlpha = size <= 256 ? 0.075f :
+                            size <= 512 ? 0.150f :
+                            size <= 1024 ? 0.220f : 0.330f;
+    // SoundInfo::imm contains *absolute* FFT energy, not MilkDrop's
+    // gain-relative `treb` variable. Normalize before applying treb^2.
+    const float treb = milkdropRelativeTreble(sound);
+    const float alpha = std::clamp(baseAlpha * 1.3f * treb * treb, 0.0f, 1.0f);
+    for (auto& vertex : vertices)
+        vertex.a = alpha;
+    return vertices;
+}

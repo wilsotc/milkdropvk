@@ -131,5 +131,132 @@ int main() {
     assert(std::abs(collapsed[0].x - 0.4f) < 1e-5f);
     assert(std::abs(collapsed[0].y - 0.6f) < 1e-5f);
 
+    // Mode 2 (centered spiro): independent stereo axes, 480 original
+    // samples -> 959 interpolated vertices; unlike mode 1 it does NOT loop.
+    PresetFeedback spiroPreset{};
+    spiroPreset.waveMode = 2;
+    spiroPreset.waveSmoothing = 0.0f;
+    spiroPreset.waveA = 1.0f;
+    auto spiroSilent = makeCenteredSpiroMilkdropWave(
+        SoundInfo{}, spiroPreset, 1600, 900);
+    assert(spiroSilent.size() == 959);
+    for (const auto& v : spiroSilent) {
+        assert(std::abs(v.x) < 1e-5f);
+        assert(std::abs(v.y) < 1e-5f);
+        assert(std::abs(v.a - 0.13f) < 1e-5f);
+    }
+    SoundInfo spiroStereo{};
+    spiroStereo.waveform[1][0] = 0.5f;
+    auto spiroRight = makeCenteredSpiroMilkdropWave(
+        spiroStereo, spiroPreset, 1600, 900);
+    assert(std::abs(spiroRight[0].x - 0.28125f) < 1e-5f);
+    assert(std::abs(spiroRight[0].y) < 1e-5f);
+    spiroStereo.waveform[0][32] = -0.4f;
+    auto spiroBoth = makeCenteredSpiroMilkdropWave(
+        spiroStereo, spiroPreset, 1600, 900);
+    assert(std::abs(spiroBoth[0].x - 0.28125f) < 1e-5f);
+    assert(std::abs(spiroBoth[0].y - 0.4f) < 1e-5f);
+    // Positional translation is independent of channel displacement.
+    spiroPreset.waveX = 0.7f;
+    spiroPreset.waveY = 0.2f;
+    auto shiftedSpiro = makeCenteredSpiroMilkdropWave(
+        spiroStereo, spiroPreset, 1600, 900);
+    assert(std::abs(shiftedSpiro[0].x - 0.68125f) < 1e-5f);
+    assert(std::abs(shiftedSpiro[0].y - 1.0f) < 1e-5f);
+    // The mystery parameter is intentionally ignored for this mode.
+    spiroPreset.waveMystery = 0.95f;
+    auto mysterySpiro = makeCenteredSpiroMilkdropWave(
+        spiroStereo, spiroPreset, 1600, 900);
+    assert(std::abs(mysterySpiro[0].x - shiftedSpiro[0].x) < 1e-6f);
+    assert(std::abs(mysterySpiro[0].y - shiftedSpiro[0].y) < 1e-6f);
+    // Mode-specific alpha is viewport dependent, as in projectM.
+    spiroPreset.waveA = 0.5f;
+    auto smallSpiro = makeCenteredSpiroMilkdropWave(
+        SoundInfo{}, spiroPreset, 640, 480);
+    assert(std::abs(smallSpiro[0].a - 0.055f) < 1e-5f);
+    auto largeSpiro = makeCenteredSpiroMilkdropWave(
+        SoundInfo{}, spiroPreset, 2560, 1440);
+    assert(std::abs(largeSpiro[0].a - 0.075f) < 1e-5f);
+    // Portrait aspect scales vertical instead of horizontal displacement.
+    spiroPreset.waveX = 0.5f;
+    spiroPreset.waveY = 0.5f;
+    auto portraitSpiro = makeCenteredSpiroMilkdropWave(
+        spiroStereo, spiroPreset, 900, 1600);
+    assert(std::abs(portraitSpiro[0].x - 0.5f) < 1e-5f);
+    assert(std::abs(portraitSpiro[0].y - 0.225f) < 1e-5f);
+
+    // Mode 3 matches mode-2 stereo X/Y geometry but has treble^2 alpha
+    // independent of fWaveAlpha. Silence must be transparent.
+    PresetFeedback volPreset{};
+    volPreset.waveMode = 3;
+    volPreset.waveSmoothing = 0.0f;
+    volPreset.waveA = 0.01f;
+    auto volSilent = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        SoundInfo{}, volPreset, 1600, 900);
+    assert(volSilent.size() == 959);
+    assert(std::abs(volSilent.front().a) < 1e-7f);
+    SoundInfo trebleSignal{};
+    // Real PCM analysis yields small absolute magnitudes. At normal audio
+    // level the relative treble is near 1 and should remain visible.
+    trebleSignal.imm[0][2] = 0.02f;
+    trebleSignal.imm[1][2] = 0.02f;
+    trebleSignal.long_avg[0][2] = 0.02f;
+    trebleSignal.long_avg[1][2] = 0.02f;
+    assert(std::abs(milkdropRelativeTreble(trebleSignal) - 1.0f) < 1e-6f);
+    trebleSignal.waveform[1][0] = 0.5f;
+    trebleSignal.waveform[0][32] = -0.4f;
+    auto volNominal = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(volNominal.size() == volSilent.size());
+    assert(std::abs(volNominal[0].x - 0.28125f) < 1e-5f);
+    assert(std::abs(volNominal[0].y - 0.4f) < 1e-5f);
+    assert(std::abs(volNominal[0].a - 0.429f) < 1e-5f);
+    // Individual channels contribute equally to treble energy.
+    trebleSignal.imm[0][2] = 0.0f;
+    auto volHalf = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(std::abs(volHalf[0].a - 0.10725f) < 1e-5f);
+    for (size_t i = 0; i < volHalf.size(); ++i) {
+        assert(std::abs(volHalf[i].x - volNominal[i].x) < 1e-6f);
+        assert(std::abs(volHalf[i].y - volNominal[i].y) < 1e-6f);
+    }
+    volPreset.waveA = 0.99f;
+    auto volUnchanged = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(std::abs(volUnchanged[0].a - volHalf[0].a) < 1e-6f);
+    trebleSignal.imm[0][2] = 0.04f;
+    trebleSignal.imm[1][2] = 0.04f;
+    auto volClamped = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(volClamped[0].a == 1.0f);
+    trebleSignal.imm[0][2] = 0.02f;
+    trebleSignal.imm[1][2] = 0.02f;
+    auto volSmall = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 512, 512);
+    assert(std::abs(volSmall[0].a - 0.195f) < 1e-5f);
+    auto volMed = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 900, 900);
+    assert(std::abs(volMed[0].a - 0.286f) < 1e-5f);
+    auto volLarge = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(std::abs(volLarge[0].a - 0.429f) < 1e-5f);
+    // Playback-gain invariance: 10x quieter raw energy AND baseline should
+    // produce the same treble-relative opacity, not a 100x darker spiro.
+    trebleSignal.imm[0][2] = trebleSignal.imm[1][2] = 0.002f;
+    trebleSignal.long_avg[0][2] = trebleSignal.long_avg[1][2] = 0.002f;
+    const auto gainReduced = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(std::abs(gainReduced.front().a - volLarge.front().a) < 1e-5f);
+    // Silence must be transparent even with a nonzero historical baseline.
+    trebleSignal.imm[0][2] = trebleSignal.imm[1][2] = 0.0f;
+    assert(milkdropRelativeTreble(trebleSignal) == 0.0f);
+    const auto quiet = makeTrebleModulatedCenteredSpiroMilkdropWave(
+        trebleSignal, volPreset, 1600, 900);
+    assert(quiet.front().a == 0.0f);
+    // A zero baseline does not divide by zero or generate NaNs.
+    trebleSignal.imm[0][2] = trebleSignal.imm[1][2] = 0.02f;
+    trebleSignal.long_avg[0][2] = trebleSignal.long_avg[1][2] = 0.0f;
+    assert(milkdropRelativeTreble(trebleSignal) == 0.0f);
+
     std::cout << "waveform_geometry_test passed\n";
 }

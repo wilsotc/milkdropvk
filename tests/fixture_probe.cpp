@@ -48,6 +48,20 @@ int main(int argc, char** argv) {
             makeXYOscillationSpiralMilkdropWave(silence, f, time,
                                                 frame.width, frame.height) :
             std::vector<WaveVertex>{};
+        const auto centeredSpiro = f.waveMode == 2 ?
+            makeCenteredSpiroMilkdropWave(silence, f, frame.width, frame.height) :
+            std::vector<WaveVertex>{};
+        // Mode-3 alpha is silent for the standard fixture probe. Also probe
+        // synthesized relative treble=1 independently of GPU or PipeWire.
+        const auto trebleSpiro = f.waveMode == 3 ?
+            makeTrebleModulatedCenteredSpiroMilkdropWave(silence, f, frame.width, frame.height) :
+            std::vector<WaveVertex>{};
+        SoundInfo testTreble{};
+        testTreble.imm[0][2] = testTreble.imm[1][2] = 0.02f;
+        testTreble.long_avg[0][2] = testTreble.long_avg[1][2] = 0.02f;
+        const auto litTrebleSpiro = f.waveMode == 3 ?
+            makeTrebleModulatedCenteredSpiroMilkdropWave(testTreble, f, frame.width, frame.height) :
+            std::vector<WaveVertex>{};
         const auto line = f.waveMode == 6 ? makeLineMilkdropWave(silence, f) :
             std::vector<WaveVertex>{};
         const auto doubleLine = f.waveMode == 7 ? makeDoubleLineMilkdropWave(silence, f) :
@@ -81,6 +95,17 @@ int main(int argc, char** argv) {
                       << ",\"xySpiralFirstY\":" << xySpiral.front().y
                       << ",\"xySpiralClosedX\":" << xySpiral.back().x
                       << ",\"xySpiralClosedY\":" << xySpiral.back().y;
+        std::cout << ",\"centeredSpiroVertexCount\":" << centeredSpiro.size();
+        if (!centeredSpiro.empty())
+            std::cout << ",\"centeredSpiroFirstX\":" << centeredSpiro.front().x
+                      << ",\"centeredSpiroFirstY\":" << centeredSpiro.front().y
+                      << ",\"centeredSpiroFirstA\":" << centeredSpiro.front().a;
+        std::cout << ",\"trebleSpiroVertexCount\":" << trebleSpiro.size();
+        if (!trebleSpiro.empty())
+            std::cout << ",\"trebleSpiroSilentAlpha\":" << trebleSpiro.front().a
+                      << ",\"trebleSpiroNominalAlpha\":" << litTrebleSpiro.front().a
+                      << ",\"trebleSpiroFirstX\":" << trebleSpiro.front().x
+                      << ",\"trebleSpiroFirstY\":" << trebleSpiro.front().y;
         // The silent line's geometry can be checked exactly without a GPU.
         std::cout << ",\"lineVertexCount\":" << line.size();
         if (!line.empty())

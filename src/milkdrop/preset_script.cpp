@@ -184,8 +184,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (ignoredSettings) candidate.warnings_.push_back(std::to_string(ignoredSettings) + " unsupported static/metadata fields ignored");
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
     if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " custom shape/wave/shader fields skipped (not implemented)");
-    if (candidate.feedback_.waveMode != 0 && candidate.feedback_.waveMode != 1 && candidate.feedback_.waveMode != 6 && candidate.feedback_.waveMode != 7)
-        candidate.warnings_.push_back("native waveform geometry supports nWaveMode=0, 1, 6, and 7; other modes retain a legacy fallback");
+    if (candidate.feedback_.waveMode != 0 && candidate.feedback_.waveMode != 1 && candidate.feedback_.waveMode != 2 && candidate.feedback_.waveMode != 3 && candidate.feedback_.waveMode != 6 && candidate.feedback_.waveMode != 7)
+        candidate.warnings_.push_back("native waveform geometry supports nWaveMode=0, 1, 2, 3, 6, and 7; other modes retain a legacy fallback");
     // GPU support is optional; unsupported constructs keep the CPU renderer.
     if (!candidate.perPixel_.empty()) {
         std::string ignored;

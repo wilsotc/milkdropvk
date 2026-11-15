@@ -46,7 +46,7 @@ wrap state is the only difference. Equation probes use a single EEL statement
 and intentionally contrast identity against non-identity transforms.
 
 `fGammaAdj` and `bInvert` cases are **expected to differ** until composite
-support is implemented in MilkDropVK. Built-in waveform modes 2–5 remain unimplemented; modes 0, 1, 6 and 7 have
+support is implemented in MilkDropVK. Built-in waveform modes 4–5 remain unimplemented; modes 0, 1, 2, 3, 6 and 7 have
 CPU-tested geometry but are not certified against a GPU reference capture.
 These fixtures are regression diagnostics, not pixel-perfect certification.
 
@@ -77,7 +77,7 @@ python3 scripts/fixture_compatibility.py \
 The probe loads each `.milk` through **production** `PresetScript`, advances
 its EEL per-frame evaluator at specified times using silence, and reads
 `PresetFeedback`. It also evaluates CPU per-pixel mesh offsets and mode-0
-silent wave geometry for modes 0, 1, 6 and 7. The Python harness checks the manually authored
+silent wave geometry for modes 0, 1, 2, 3, 6 and 7. The Python harness checks the manually authored
 expected state, floating-point tolerances, and fixture pairs (only their target
 property may change). The report is machine-readable JSON.
 

@@ -45,7 +45,23 @@ int main() {
     assert(near(classic.feedback().waveX, 0.65));
     assert(near(classic.feedback().waveY, 0.38));
     assert(classic.feedback().waveMode == 2);
-    assert(!classic.warnings().empty()); // nonzero nWaveMode is not yet rendered natively
+    // Mode 2 has native geometry. It must no longer trigger the old
+    // unsupported-waveform warning (unrelated warnings are permitted).
+    const auto hasUnsupportedWaveWarning = [](const PresetScript& script) {
+        for (const auto& warning : script.warnings()) {
+            if (warning.find("native waveform geometry") != std::string::npos)
+                return true;
+        }
+        return false;
+    };
+    assert(!hasUnsupportedWaveWarning(classic));
+
+    // Keep coverage for the warning path. Mode 15 is within the parser's
+    // numeric range but outside MilkDrop's eight built-in waveform modes.
+    PresetScript unsupportedWave;
+    assert(unsupportedWave.loadText("[preset00]\nnWaveMode=15\n", error));
+    assert(unsupportedWave.feedback().waveMode == 15);
+    assert(hasUnsupportedWaveWarning(unsupportedWave));
     classic.update(frame, sound);
     assert(near(classic.variable("q1"), 512));
     assert(near(classic.feedback().waveX, 0.69));

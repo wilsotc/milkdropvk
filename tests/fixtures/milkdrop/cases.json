@@ -65,14 +65,20 @@
       "preset": "wave_mode_2.milk",
       "feature": "nWaveMode=2",
       "pair": "wave_mode_0_to_7",
-      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "notes": "Only waveform mode changes; mode 2 has native centered stereo X/Y geometry",
       "semantic_expectations": {
         "feedback": {
           "waveMode": 2
+        },
+        "probe": {
+          "centeredSpiroVertexCount": 959,
+          "centeredSpiroFirstX": 0.0,
+          "centeredSpiroFirstY": 0.0,
+          "centeredSpiroFirstA": 0.13
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU-tested stereo centered spiro with resolution-dependent alpha; Vulkan output not yet verified"
     },
     {
       "group": "builtin_wave_modes",
@@ -80,14 +86,21 @@
       "preset": "wave_mode_3.milk",
       "feature": "nWaveMode=3",
       "pair": "wave_mode_0_to_7",
-      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "notes": "Only waveform mode changes; mode 3 uses centered spiro geometry with treble-dependent opacity",
       "semantic_expectations": {
         "feedback": {
           "waveMode": 3
+        },
+        "probe": {
+          "trebleSpiroVertexCount": 959,
+          "trebleSpiroSilentAlpha": 0.0,
+          "trebleSpiroNominalAlpha": 0.429,
+          "trebleSpiroFirstX": 0.0,
+          "trebleSpiroFirstY": 0.0
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU-tested centered stereo X/Y spiro with treb^2 opacity, ignoring wave_a; Vulkan output and optional volume-alpha multiplication not yet verified"
     },
     {
       "group": "builtin_wave_modes",

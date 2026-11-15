@@ -140,6 +140,33 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
             currentFrame_.width, currentFrame_.height));
         return;
     }
+    if (preset_.loaded() && preset_.feedback().waveMode == 2) {
+        renderer.drawWaves(makeCenteredSpiroMilkdropWave(
+            currentSound_, preset_.feedback(),
+            currentFrame_.width, currentFrame_.height));
+        return;
+    }
+    if (preset_.loaded() && preset_.feedback().waveMode == 3) {
+        auto wave = makeTrebleModulatedCenteredSpiroMilkdropWave(
+            currentSound_, preset_.feedback(),
+            currentFrame_.width, currentFrame_.height);
+        // Optional diagnostics: confirms whether a black window is caused
+        // by an actual silent/zero-alpha waveform or by GPU rendering.
+        static const bool trace = std::getenv("MILKDROPVK_TRACE_WAVE") != nullptr;
+        if (trace && currentFrame_.frameIndex % 120 == 0) {
+            const float absoluteTreble = 0.5f *
+                (currentSound_.imm[0][2] + currentSound_.imm[1][2]);
+            const float averageTreble = 0.5f *
+                (currentSound_.long_avg[0][2] + currentSound_.long_avg[1][2]);
+            std::cerr << "[wave] nWaveMode=3 absolute_treb=" << absoluteTreble
+                      << " baseline=" << averageTreble
+                      << " relative_treb=" << milkdropRelativeTreble(currentSound_)
+                      << " alpha=" << (wave.empty() ? 0.0f : wave.front().a)
+                      << " vertices=" << wave.size() << '\n';
+        }
+        renderer.drawWaves(wave);
+        return;
+    }
     if (preset_.loaded() && preset_.feedback().waveMode == 6) {
         renderer.drawWaves(makeLineMilkdropWave(currentSound_, preset_.feedback()));
         return;
