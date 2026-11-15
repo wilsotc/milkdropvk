@@ -14,6 +14,7 @@ struct PresetFeedback {
     float zoom = 1.004f;
     float rot = 0.002f;
     float decay = 0.975f;
+    float gamma = 2.0f; // fGammaAdj: additive presentation brightness, not power-law gamma
     float dx = 0.0f;
     float dy = 0.0f;
     float cx = 0.5f;

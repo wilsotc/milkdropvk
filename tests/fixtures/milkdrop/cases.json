@@ -474,6 +474,9 @@
       "semantic_expectations": {
         "probe": {
           "hasPerPixel": false
+        },
+        "feedback": {
+          "gamma": 1.0
         }
       },
       "rendering_status": "not_verified"
@@ -484,14 +487,17 @@
       "preset": "gamma_high.milk",
       "feature": "fGammaAdj",
       "pair": "gamma",
-      "notes": "Known unsupported output setting in MilkDropVK; should be recorded as feature gap",
+      "notes": "fGammaAdj doubles final composite brightness (with saturation); GPU visual behavior pending verification",
       "semantic_expectations": {
         "probe": {
           "hasPerPixel": false
+        },
+        "feedback": {
+          "gamma": 2.0
         }
       },
-      "rendering_status": "known_unsupported",
-      "rendering_gap": "fGammaAdj is currently ignored in the rendering pipeline"
+      "rendering_status": "not_verified",
+      "rendering_gap": "fGammaAdj reaches the Vulkan composite shader but GPU output has not been visually verified"
     },
     {
       "group": "compositing",

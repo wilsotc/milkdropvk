@@ -139,6 +139,34 @@ per_frame_1=invert=above(time,1);
     assert(defaultInvert.loadText("[preset00]\n", error));
     assert(!defaultInvert.feedback().invert);
 
+    // fGammaAdj maps to EEL's gamma variable. Values must reset to their
+    // static base every frame, then allow per-frame overrides.
+    PresetScript gammaPreset;
+    assert(gammaPreset.loadText(R"([preset00]
+fGammaAdj=1.5
+per_frame_1=gamma=if(above(time,1),gamma+0.75,gamma);
+)", error));
+    assert(near(gammaPreset.feedback().gamma, 1.5));
+    assert(near(gammaPreset.variable("gamma"), 1.5));
+    frame.timeSeconds = 2.0;
+    gammaPreset.update(frame, sound);
+    assert(near(gammaPreset.feedback().gamma, 2.25));
+    frame.timeSeconds = 0.5;
+    gammaPreset.update(frame, sound);
+    assert(near(gammaPreset.feedback().gamma, 1.5));
+    PresetScript defaultGamma;
+    assert(defaultGamma.loadText("[preset00]\n", error));
+    assert(near(defaultGamma.feedback().gamma, 2.0));
+    PresetScript clippedGamma;
+    assert(clippedGamma.loadText("[preset00]\nfGammaAdj=99\n", error));
+    assert(near(clippedGamma.feedback().gamma, 8.0));
+    assert(clippedGamma.loadText("[preset00]\nfGammaAdj=-3\n", error));
+    assert(near(clippedGamma.feedback().gamma, 0.0));
+    PresetScript gammaEquation;
+    assert(gammaEquation.loadText("[preset00]\nper_frame_1=gamma=9;\n", error));
+    gammaEquation.update(frame, sound);
+    assert(near(gammaEquation.feedback().gamma, 8.0));
+
     PresetProgram program;
     PresetProgram::Variables vars;
     assert(program.compile("a=2^3^2; b=-2^2; c=(5>2?7:9); d=10;d%=3;", error));

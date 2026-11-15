@@ -14,6 +14,11 @@ layout(location = 0) in vec2 vUV;
 layout(location = 0) out vec4 outColor;
 void main() {
     vec3 result = texture(currentFrame, vUV).rgb;
+    // MilkDrop fGammaAdj redraws the image additively: the resulting color
+    // is min(1, image * gamma), NOT pow(image, 1/gamma). One multiply
+    // is equivalent to all whole-unit and fractional additive passes,
+    // ignoring intermediate 8-bit quantization. It never enters feedback.
+    result = clamp(result * ubo.uvDiagnostic.z, vec3(0.0), vec3(1.0));
     // bInvert is a presentation-only MilkDrop output operation. Apply it
     // after the feedback buffer is rendered, never during feedback sampling.
     if (ubo.uvDiagnostic.y > 0.5) {

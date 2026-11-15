@@ -80,6 +80,7 @@ int main(int argc, char** argv) {
                   << "\"zoom\":" << f.zoom
                   << ",\"rot\":" << f.rot
                   << ",\"decay\":" << f.decay
+                  << ",\"gamma\":" << f.gamma
                   << ",\"waveMode\":" << f.waveMode
                   << ",\"waveScale\":" << f.waveScale
                   << ",\"waveX\":" << f.waveX

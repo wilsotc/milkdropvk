@@ -22,6 +22,7 @@ std::string lower(std::string s) {
 std::string baseName(const std::string& key) {
     static const std::map<std::string, std::string> aliases{
         {"fzoom", "zoom"}, {"frot", "rot"}, {"fdecay", "decay"},
+        {"fgammaadj", "gamma"},
         {"fwarpamount", "warp"}, {"fwaver", "wave_r"},
         {"fwaveg", "wave_g"}, {"fwaveb", "wave_b"}, {"fwavealpha", "wave_a"},
         {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
@@ -34,7 +35,7 @@ std::string baseName(const std::string& key) {
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert"};
+    static const std::string names[] = {"zoom", "rot", "decay", "gamma", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -91,6 +92,7 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     auto& vars = candidate.base_;
     const PresetFeedback defaults{};
     vars = {{"zoom", defaults.zoom}, {"rot", defaults.rot}, {"decay", defaults.decay},
+            {"gamma", defaults.gamma},
             {"dx", defaults.dx}, {"dy", defaults.dy}, {"cx", defaults.cx},
             {"cy", defaults.cy}, {"sx", defaults.sx}, {"sy", defaults.sy},
             {"warp", defaults.warp}, {"wave_r", defaults.waveR},
@@ -235,6 +237,9 @@ void PresetScript::refreshFeedback() {
     feedback_.zoom = bound(get("zoom"), 0.1f, 10.0f, 1.0f);
     feedback_.rot = bound(get("rot"), -3.14159f, 3.14159f, 0.0f);
     feedback_.decay = bound(get("decay"), 0.0f, 0.9999f, 0.975f);
+    // MilkDrop 2 clamps fGammaAdj to [0, 8]; it is additive brightness,
+    // not an exponent for an sRGB transfer function.
+    feedback_.gamma = bound(get("gamma"), 0.0f, 8.0f, 2.0f);
     feedback_.dx = bound(get("dx"), -0.5f, 0.5f, 0.0f);
     feedback_.dy = bound(get("dy"), -0.5f, 0.5f, 0.0f);
     feedback_.cx = bound(get("cx"), 0.0f, 1.0f, 0.5f);

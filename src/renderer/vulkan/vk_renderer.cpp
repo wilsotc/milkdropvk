@@ -863,6 +863,9 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     // The final composite pass must not feed presentation effects back into
     // the next frame. uvDiagnostic.y is reserved for bInvert, not a UV mode.
     ubo.uvDiagnostic[1] = presetFeedbackActive_ && presetFeedback_.invert ? 1.0f : 0.0f;
+    // fGammaAdj is a presentation-only additive brightness setting.
+    // No preset means neutral display, preserving the original demo output.
+    ubo.uvDiagnostic[2] = presetFeedbackActive_ ? presetFeedback_.gamma : 1.0f;
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
         reportEffectiveUvMapping(ubo);
     }
