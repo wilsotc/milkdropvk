@@ -182,6 +182,18 @@ if(BUILD_TESTING)
     target_compile_options(preset_audit_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME preset_audit COMMAND preset_audit_test)
 
+    # Genuine errors found when auditing the original 552-preset corpus.
+    # This test uses REQUIRE rather than assert so it also runs in Release.
+    add_executable(preset_parser_recovery_test
+        tests/preset_parser_recovery_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(preset_parser_recovery_test PRIVATE src)
+    target_compile_options(preset_parser_recovery_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME preset_parser_recovery COMMAND preset_parser_recovery_test)
+
     add_executable(preset_compatibility_test
         tests/preset_compatibility_test.cpp
         src/milkdrop/preset_script.cpp

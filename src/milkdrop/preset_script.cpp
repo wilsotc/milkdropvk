@@ -44,8 +44,25 @@ std::string join(const std::map<int, std::string>& lines) {
     std::string out;
     for (const auto& [index, line] : lines) {
         (void)index;
+        // Numbered MilkDrop INI fields are *chunks of a single script*, not
+        // independent statements. Presets split expressions, even identifiers,
+        // between fields; adding a semicolon here corrupts valid EEL.
         out += line;
-        out += ";\n";
+        // Preserve the end of a // comment without inserting a token between
+        // two adjacent pieces of a continued expression.
+        if (line.find("//") != std::string::npos) out += '\n';
+    }
+    return out;
+}
+std::string joinLegacy(const std::map<int, std::string>& lines) {
+    std::string out;
+    for (const auto& [index, line] : lines) {
+        (void)index;
+        // Preserve acceptance of older one-statement-per-field files that
+        // omit semicolons. This is only attempted after exact reconstruction
+        // fails, since it breaks real multiline EEL expressions.
+        out += line;
+        out += ";;\n";
     }
     return out;
 }
@@ -108,12 +125,12 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         const int frameIndex = scriptIndex(key, "per_frame_");
         const int pixelIndex = scriptIndex(key, "per_pixel_");
         const int vertexIndex = scriptIndex(key, "per_vertex_");
-        if (initIndex >= 0) { initLines[initIndex] += val + ";"; continue; }
-        if (frameIndex >= 0) { frameLines[frameIndex] += val + ";"; continue; }
-        if (pixelIndex >= 0) { pixelLines[pixelIndex] += val + ";"; continue; }
+        if (initIndex >= 0) { initLines[initIndex] += val; continue; }
+        if (frameIndex >= 0) { frameLines[frameIndex] += val; continue; }
+        if (pixelIndex >= 0) { pixelLines[pixelIndex] += val; continue; }
         // Some classic presets export spatial EEL using per_vertex_N rather
         // than per_pixel_N. They describe the same warp grid equations.
-        if (vertexIndex >= 0) { pixelLines[vertexIndex] += val + ";"; continue; }
+        if (vertexIndex >= 0) { pixelLines[vertexIndex] += val; continue; }
         if (key.starts_with("per_pixel_") || key.starts_with("per_vertex_")) {
             ++skippedVertex; continue;
         }
@@ -137,9 +154,20 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         }
     }
     if (!foundSection) { error = "No [preset00] section found"; return false; }
-    if (!candidate.init_.compile(join(initLines), error)) { error = "per_frame_init: " + error; return false; }
-    if (!candidate.perFrame_.compile(join(frameLines), error)) { error = "per_frame: " + error; return false; }
-    if (!candidate.perPixel_.compile(join(pixelLines), error)) { error = "per_pixel: " + error; return false; }
+    const auto compileSection = [&](const std::map<int, std::string>& lines,
+                                    PresetProgram& program, const char* name) {
+        if (program.compile(join(lines), error)) return true;
+        const std::string preciseError = error;
+        if (program.compile(joinLegacy(lines), error)) {
+            candidate.warnings_.push_back(std::string(name) + " used legacy per-field separators");
+            return true;
+        }
+        error = std::string(name) + ": " + preciseError;
+        return false;
+    };
+    if (!compileSection(initLines, candidate.init_, "per_frame_init")) return false;
+    if (!compileSection(frameLines, candidate.perFrame_, "per_frame")) return false;
+    if (!compileSection(pixelLines, candidate.perPixel_, "per_pixel")) return false;
     candidate.variables_ = candidate.base_;
     candidate.init_.execute(candidate.variables_);
     for (const auto& [key, value] : candidate.variables_) {

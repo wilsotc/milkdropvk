@@ -55,12 +55,13 @@ std::vector<Token> tokenize(std::string_view source) {
         const std::string pair = text.substr(i, 2);
         if (pair == "==" || pair == "!=" || pair == "<=" || pair == ">=" ||
             pair == "&&" || pair == "||" || pair == "+=" || pair == "-=" ||
-            pair == "*=" || pair == "/=" || pair == "%=") {
+            pair == "*=" || pair == "/=" || pair == "%=" ||
+            pair == "&=" || pair == "|=" || pair == "~=") {
             result.push_back({Token::Kind::Symbol, pair, 0.0});
             i += 2;
             continue;
         }
-        if (std::string("+-*/%^<>()=!,;?:").find(text[i]) != std::string::npos) {
+        if (std::string("+-*/%^<>()=!,;?:&|~").find(text[i]) != std::string::npos) {
             result.push_back({Token::Kind::Symbol, text.substr(i++, 1), 0.0});
             continue;
         }
@@ -71,9 +72,11 @@ std::vector<Token> tokenize(std::string_view source) {
 }
 
 int precedence(const std::string& op) {
-    if (op == "||") return 1;
-    if (op == "&&") return 2;
-    if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=") return 3;
+    // EEL gives && and || equal precedence and its three bitwise operations
+    // share precedence, unlike the usual C/C++ operator table.
+    if (op == "||" || op == "&&") return 1;
+    if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=") return 2;
+    if (op == "&" || op == "|" || op == "~") return 3;
     if (op == "+" || op == "-") return 4;
     if (op == "*" || op == "/" || op == "%") return 5;
     if (op == "^") return 6; // EEL exponentiation, right-associative.
@@ -174,12 +177,20 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
         };
         while (tokens[pos].kind != Token::Kind::End) {
             if (accept(";")) continue;
-            if (tokens[pos].kind != Token::Kind::Name) throw std::runtime_error("expected assignment target near '" + tokens[pos].text + "'");
             Statement stmt;
-            stmt.target = tokens[pos++].text;
-            if (tokens[pos].text != "=" && tokens[pos].text != "+=" && tokens[pos].text != "-=" && tokens[pos].text != "*=" && tokens[pos].text != "/=" && tokens[pos].text != "%=")
-                throw std::runtime_error("expected assignment after " + stmt.target);
-            stmt.operation = tokens[pos++].text;
+            // EEL permits expression-only statements (the result is discarded).
+            // A few original presets contain e.g. "ob_bob_b + ob_b*sin(q2)";
+            // executing that expression must not be mistaken for an assignment.
+            const auto isAssignment = [&](std::size_t at) {
+                if (tokens[at].kind != Token::Kind::Name) return false;
+                const auto& op = tokens[at + 1].text;
+                return op == "=" || op == "+=" || op == "-=" || op == "*=" ||
+                       op == "/=" || op == "%=" || op == "&=" || op == "|=" || op == "~=";
+            };
+            if (isAssignment(pos)) {
+                stmt.target = tokens[pos++].text;
+                stmt.operation = tokens[pos++].text;
+            }
             stmt.expression = expression(0, 0);
             if (tokens[pos].kind != Token::Kind::End) expect(";");
             statements_.push_back(std::move(stmt));
@@ -192,6 +203,16 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
         error = e.what();
         return false;
     }
+}
+
+namespace {
+// EEL bitwise operands are converted to integers, not logical truth values.
+// A defined 32-bit range keeps CPU and GLSL behavior aligned; clamp before
+// conversion so NaN, infinity and out-of-range values cannot cause UB.
+std::int32_t eelBits(double v) {
+    if (!std::isfinite(v)) return 0;
+    return static_cast<std::int32_t>(std::trunc(std::clamp(v, -2147483000.0, 2147483000.0)));
+}
 }
 
 double PresetProgram::evaluate(const Node& node, Variables& variables) {
@@ -222,6 +243,9 @@ double PresetProgram::evaluate(const Node& node, Variables& variables) {
             if (node.name == "/") return b == 0 ? 0 : a / b;
             if (node.name == "%") return b == 0 ? 0 : std::fmod(a, b);
             if (node.name == "^") return std::pow(a, b);
+            if (node.name == "&") return static_cast<double>(eelBits(a) & eelBits(b));
+            if (node.name == "|") return static_cast<double>(eelBits(a) | eelBits(b));
+            if (node.name == "~") return static_cast<double>(eelBits(a) ^ eelBits(b));
             if (node.name == "==") return a == b ? 1 : 0;
             if (node.name == "!=") return a != b ? 1 : 0;
             if (node.name == "<") return a < b ? 1 : 0;
@@ -313,6 +337,7 @@ double PresetProgram::evaluate(const Node& node, Variables& variables) {
 void PresetProgram::execute(Variables& variables) const {
     for (const auto& stmt : statements_) {
         const double rhs = evaluate(*stmt.expression, variables);
+        if (stmt.target.empty()) continue; // legal expression-only EEL statement
         const double current = variables.contains(stmt.target) ? variables.at(stmt.target) : 0.0;
         double value = rhs;
         if (stmt.operation == "+=") value = current + rhs;
@@ -320,6 +345,9 @@ void PresetProgram::execute(Variables& variables) const {
         if (stmt.operation == "*=") value = current * rhs;
         if (stmt.operation == "/=") value = rhs == 0 ? 0 : current / rhs;
         if (stmt.operation == "%=") value = rhs == 0 ? 0 : std::fmod(current, rhs);
+        if (stmt.operation == "&=") value = static_cast<double>(eelBits(current) & eelBits(rhs));
+        if (stmt.operation == "|=") value = static_cast<double>(eelBits(current) | eelBits(rhs));
+        if (stmt.operation == "~=") value = static_cast<double>(eelBits(current) ^ eelBits(rhs));
         variables[stmt.target] = std::isfinite(value) ? std::clamp(value, -1e12, 1e12) : 0.0;
     }
 }
@@ -348,7 +376,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         for (const auto& arg : node.args) checkCpuOnly(*arg);
     };
     for (const auto& statement : statements_) {
-        all.insert(statement.target);
+        if (!statement.target.empty()) all.insert(statement.target);
         collect(*statement.expression);
         checkCpuOnly(*statement.expression);
     }
@@ -387,6 +415,13 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
             if (n.name == "/") return "mdDiv(" + a + "," + b + ")";
             if (n.name == "%") return "mdMod(" + a + "," + b + ")";
             if (n.name == "^") return "pow(" + a + "," + b + ")";
+            if (n.name == "&" || n.name == "|" || n.name == "~") {
+                const auto asBits = [](const std::string& s) {
+                    return "int(clamp(" + s + ",-2147483000.0,2147483000.0))";
+                };
+                const char* op = n.name == "~" ? "^" : n.name.c_str();
+                return "float((" + asBits(a) + ") " + op + " (" + asBits(b) + "))";
+            }
             if (n.name == "&&" || n.name == "||")
                 return "mdBool((" + a + " != 0.0) " + n.name + " (" + b + " != 0.0))";
             if (n.name == "==" || n.name == "!=" || n.name == "<" || n.name == ">" ||
@@ -436,9 +471,16 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         out << "float v" << i << " = " << source << ";\n";
     }
     for (const auto& statement : statements_) {
+        if (statement.target.empty()) continue; // no side effects on the GPU path
         std::string rhs = emit(*statement.expression);
         std::string dest = nameOf(statement.target);
-        if (statement.operation == "/=") rhs = "mdDiv(" + dest + "," + rhs + ")";
+        if (statement.operation == "&=" || statement.operation == "|=" || statement.operation == "~=") {
+            const auto asBits = [](const std::string& s) {
+                return "int(clamp(" + s + ",-2147483000.0,2147483000.0))";
+            };
+            const char* op = statement.operation == "~=" ? "^" : statement.operation == "&=" ? "&" : "|";
+            rhs = "float((" + asBits(dest) + ") " + op + " (" + asBits(rhs) + "))";
+        } else if (statement.operation == "/=") rhs = "mdDiv(" + dest + "," + rhs + ")";
         else if (statement.operation == "%=") rhs = "mdMod(" + dest + "," + rhs + ")";
         else if (statement.operation != "=") {
             rhs = "(" + dest + statement.operation.substr(0,1) + "(" + rhs + "))";
