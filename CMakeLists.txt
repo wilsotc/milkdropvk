@@ -160,6 +160,16 @@ if(BUILD_TESTING)
     target_compile_options(audio_analysis_benchmark PRIVATE -O2 -Wall -Wextra -Wpedantic)
     milkdropvk_audio_fft_backend(audio_analysis_benchmark)
 
+    add_executable(preset_compatibility_test
+        tests/preset_compatibility_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(preset_compatibility_test PRIVATE src)
+    target_compile_options(preset_compatibility_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME preset_compatibility COMMAND preset_compatibility_test)
+
     add_executable(preset_script_test
         tests/preset_script_test.cpp
         src/milkdrop/preset_script.cpp

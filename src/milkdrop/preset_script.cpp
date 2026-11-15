@@ -23,13 +23,15 @@ std::string baseName(const std::string& key) {
     static const std::map<std::string, std::string> aliases{
         {"fzoom", "zoom"}, {"frot", "rot"}, {"fdecay", "decay"},
         {"fwarpamount", "warp"}, {"fwaver", "wave_r"},
-        {"fwaveg", "wave_g"}, {"fwaveb", "wave_b"}, {"fwavealpha", "wave_a"}
+        {"fwaveg", "wave_g"}, {"fwaveb", "wave_b"}, {"fwavealpha", "wave_a"},
+        {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
+        {"nwavemode", "wave_mode"}, {"fwavex", "wave_x"}, {"fwavey", "wave_y"}
     };
     if (const auto it = aliases.find(key); it != aliases.end()) return it->second;
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a"};
+    static const std::string names[] = {"zoom", "rot", "decay", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -72,7 +74,10 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             {"dx", defaults.dx}, {"dy", defaults.dy}, {"cx", defaults.cx},
             {"cy", defaults.cy}, {"sx", defaults.sx}, {"sy", defaults.sy},
             {"warp", defaults.warp}, {"wave_r", defaults.waveR},
-            {"wave_g", defaults.waveG}, {"wave_b", defaults.waveB}, {"wave_a", defaults.waveA}};
+            {"wave_g", defaults.waveG}, {"wave_b", defaults.waveB}, {"wave_a", defaults.waveA},
+            {"wave_x", defaults.waveX}, {"wave_y", defaults.waveY},
+            {"wave_scale", defaults.waveScale}, {"wave_smoothing", defaults.waveSmoothing},
+            {"wave_mode", defaults.waveMode}};
 
     std::map<int, std::string> initLines;
     std::map<int, std::string> frameLines;
@@ -85,10 +90,12 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     std::size_t lineNumber = 0;
     while (std::getline(stream, line)) {
         ++lineNumber;
+        if (lineNumber == 1 && line.starts_with("\xEF\xBB\xBF")) line.erase(0, 3);
         line = trim(line);
         if (line.empty() || line[0] == ';' || line.starts_with("//")) continue;
         if (line.front() == '[') {
-            inPreset = lower(line) == "[preset00]";
+            inPreset = lower(trim(line.substr(1, line.find(']') == std::string::npos
+                ? std::string::npos : line.find(']') - 1))) == "preset00";
             foundSection |= inPreset;
             continue;
         }
@@ -100,9 +107,13 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         const int initIndex = scriptIndex(key, "per_frame_init_");
         const int frameIndex = scriptIndex(key, "per_frame_");
         const int pixelIndex = scriptIndex(key, "per_pixel_");
+        const int vertexIndex = scriptIndex(key, "per_vertex_");
         if (initIndex >= 0) { initLines[initIndex] += val + ";"; continue; }
         if (frameIndex >= 0) { frameLines[frameIndex] += val + ";"; continue; }
         if (pixelIndex >= 0) { pixelLines[pixelIndex] += val + ";"; continue; }
+        // Some classic presets export spatial EEL using per_vertex_N rather
+        // than per_pixel_N. They describe the same warp grid equations.
+        if (vertexIndex >= 0) { pixelLines[vertexIndex] += val + ";"; continue; }
         if (key.starts_with("per_pixel_") || key.starts_with("per_vertex_")) {
             ++skippedVertex; continue;
         }
@@ -139,12 +150,15 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (ignoredSettings) candidate.warnings_.push_back(std::to_string(ignoredSettings) + " unsupported static/metadata fields ignored");
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
     if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " custom shape/wave/shader fields skipped (not implemented)");
+    if (candidate.feedback_.waveMode != 0)
+        candidate.warnings_.push_back("nWaveMode beyond line mode is parsed but not yet rendered with native MilkDrop geometry");
     // GPU support is optional; unsupported constructs keep the CPU renderer.
     if (!candidate.perPixel_.empty()) {
         std::string ignored;
         std::string expressions;
         if (candidate.perPixel_.emitGpuGlsl(expressions, candidate.gpuInputs_, ignored))
             candidate.gpuSource_ = assembleGpuVertexSource(expressions, candidate.gpuInputs_);
+        else candidate.warnings_.push_back("GPU per-pixel EEL unavailable: " + ignored + "; CPU fallback will be used");
     }
     *this = std::move(candidate);
     error.clear();
@@ -196,6 +210,11 @@ void PresetScript::refreshFeedback() {
     feedback_.waveG = bound(get("wave_g"), 0.0f, 1.0f, 1.0f);
     feedback_.waveB = bound(get("wave_b"), 0.0f, 1.0f, 1.0f);
     feedback_.waveA = bound(get("wave_a"), 0.0f, 1.0f, 1.0f);
+    feedback_.waveX = bound(get("wave_x"), 0.0f, 1.0f, 0.5f);
+    feedback_.waveY = bound(get("wave_y"), 0.0f, 1.0f, 0.5f);
+    feedback_.waveScale = bound(get("wave_scale"), 0.0f, 10.0f, 1.0f);
+    feedback_.waveSmoothing = bound(get("wave_smoothing"), 0.0f, 1.0f, 0.0f);
+    feedback_.waveMode = static_cast<int>(bound(get("wave_mode"), 0.0f, 8.0f, 0.0f));
 }
 
 double PresetScript::variable(const std::string& name) const {

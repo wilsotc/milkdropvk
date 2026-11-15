@@ -23,18 +23,22 @@ by default, preserving existing behavior.
 
 ## Implemented
 
-- `[preset00]` parsing; static numeric `zoom`, `rot`, `decay` (`fDecay`),
+- `[preset00]` parsing (including UTF-8 BOM); static numeric `zoom`, `rot`, `decay` (`fDecay`),
   `dx`, `dy`, `cx`, `cy`, `sx`, `sy`, `warp` (`fWarpAmount`),
-  `wave_r/g/b/a` and selected `fWave*` aliases.
+  `wave_r/g/b/a`, `wave_x/y`, `wave_scale`, `wave_smoothing`,
+  `wave_mode` and selected classic `fWave*` / `nWaveMode` aliases.
+  The current simple waveform honors positioning, scale and smoothing.
 - `per_frame_init_N` executes once on load; `per_frame_N` evaluates every
   frame, in numeric order. Render parameters reset to their static/init
   defaults every frame, while user variables such as `q1..q32` persist.
-- EEL-like subset: arithmetic `+ - * / %`, comparisons, `&&`, `||`,
-  `!`, assignments including `+=`, `-=`, `*=`, `/=`, and functions
+- EEL-like subset: arithmetic `+ - * / % ^`, comparisons, `&&`, `||`,
+  `!`, lazy `?:`, assignments including `+=`, `-=`, `*=`, `/=`, `%=`; functions
   `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `abs`, `sqrt`,
   `sqr`, `exp`, `log`, `log10`, `floor`, `ceil`, `int`, `sign`,
   `pow`, `min`, `max`, `clamp`, `if`, `above`, `below`, `equal`,
-  `band`, `bor`, `bnot`.
+  `band`, `bor`, `bnot`, `frac`, `invsqrt`, `mod`, `fmod`, `sigmoid`,
+  `step`, `mix`, `lerp`, `smoothstep`; and CPU-side `rand`, `randint`,
+  `assign`, `exec2`, `exec3`. Stateful per-pixel functions use the CPU fallback.
 - Read-only frame inputs supplied as EEL variables: `time`, `frame`, `fps`,
   `bass/mid/treb`, `bass_att/mid_att/treb_att`; user variables and wave
   colors are supported. These are approximations; MilkDrop's normalization
@@ -46,7 +50,7 @@ by default, preserving existing behavior.
 ## Not yet implemented
 
 - The full NSEEL language, EEL memory/register features, semantically exact
-  functions, preset-defined custom shapes/waves, per-vertex code,
+  functions, native nonzero `nWaveMode` shapes, preset-defined custom shapes/waves,
   shader-body HLSL (`warp_*`, `comp_*`), `.milk2` double presets, transitions,
   preset menus and automatic playlist changes.
 - Unsupported functions/operators in `per_frame` or `per_frame_init` fail
@@ -54,8 +58,10 @@ by default, preserving existing behavior.
   Unsupported per-vertex / custom shape / HLSL fields and unrelated
   static metadata are **skipped with explicit warnings**
   in the terminal, instead of claiming full compatibility.
-- `per_pixel_N` now runs on a configurable CPU warp grid. See `WARP_MESH.md`.
-  Its UV-offset interpolation is an approximation, not MilkDrop's exact mesh.
+- `per_pixel_N` and classic `per_vertex_N` run in the GPU EEL vertex shader
+  when supported, with CPU fallback. See `GPU_WARP.md` and `WARP_MESH.md`.
+  UV-offset interpolation remains an approximation, not exact MilkDrop.
+- See `COMPLEX_PRESETS.md` for this extension's compatibility boundaries.
 - Unknown *variable names* evaluate to zero until assigned (matching a
   useful subset of EEL behavior). Do not use this version for untrusted
   large preset collections without additional resource limits and review.

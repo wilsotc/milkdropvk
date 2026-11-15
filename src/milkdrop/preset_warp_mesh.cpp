@@ -71,6 +71,14 @@ std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
             local["y"] = y;
             local["rad"] = std::hypot(x - 0.5, y - 0.5);
             local["ang"] = std::atan2(y - 0.5, x - 0.5);
+            // CPU-only rand() fallback needs distinct deterministic values
+            // per grid point, not one copied seed for every vertex. The
+            // seed also varies across frames; pixel-local writes do not
+            // mutate persistent per-frame RNG state.
+            const std::uint32_t seed =
+                (i + 1u) * 0x9e3779b9u ^ (j + 1u) * 0x85ebca6bu ^
+                static_cast<std::uint32_t>(frame.frameIndex) * 0xc2b2ae35u;
+            local["__md_rng_state"] = double(seed == 0 ? 1u : seed);
             perPixel_.execute(local);
             const Point baseline = sampleUV(variables_, x, y, frame, audioBass, audioMid);
             const Point modified = sampleUV(local, x, y, frame, audioBass, audioMid);

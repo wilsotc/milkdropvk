@@ -149,11 +149,30 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
 
         const float left = left0 + (left1 - left0) * frac;
         const float right = right0 + (right1 - right0) * frac;
-        const float sample = 0.5f * (left + right);
+        float sample = 0.5f * (left + right);
+        if (preset_.loaded() && preset_.feedback().waveSmoothing > 0.0f) {
+            // Smooth the displayed wave only. Raw PipeWire samples and the
+            // FFT input are never modified by a preset's visual settings.
+            const float amount = preset_.feedback().waveSmoothing;
+            const int radius = std::max(1, static_cast<int>(std::lround(amount * 6.0f)));
+            float sum = 0.0f;
+            for (int k = -radius; k <= radius; ++k) {
+                const int idx = std::clamp(i0 + k, 0, kWaveformSamples - 1);
+                sum += 0.5f * (currentSound_.waveform[0][idx] + currentSound_.waveform[1][idx]);
+            }
+            const float smoothed = sum / static_cast<float>(radius * 2 + 1);
+            sample += (smoothed - sample) * amount;
+        }
 
         WaveVertex v{};
         v.x = t * 2.0f - 1.0f;
         v.y = std::clamp(sample * amplitudeScale, -0.95f, 0.95f);
+        if (preset_.loaded()) {
+            const auto& p = preset_.feedback();
+            v.x = std::clamp(v.x + (p.waveX - 0.5f) * 2.0f, -1.0f, 1.0f);
+            v.y = std::clamp((0.5f - p.waveY) * 2.0f +
+                             sample * amplitudeScale * p.waveScale, -0.95f, 0.95f);
+        }
 
         const float mag = std::min(std::fabs(sample) * 4.0f, 1.0f);
         v.r = 0.65f + 0.35f * mag;

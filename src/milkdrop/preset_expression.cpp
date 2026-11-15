@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdlib>
+#include <cstdint>
 #include <functional>
 #include <iomanip>
 #include <map>
@@ -54,12 +55,12 @@ std::vector<Token> tokenize(std::string_view source) {
         const std::string pair = text.substr(i, 2);
         if (pair == "==" || pair == "!=" || pair == "<=" || pair == ">=" ||
             pair == "&&" || pair == "||" || pair == "+=" || pair == "-=" ||
-            pair == "*=" || pair == "/=") {
+            pair == "*=" || pair == "/=" || pair == "%=") {
             result.push_back({Token::Kind::Symbol, pair, 0.0});
             i += 2;
             continue;
         }
-        if (std::string("+-*/%<>()=!,;").find(text[i]) != std::string::npos) {
+        if (std::string("+-*/%^<>()=!,;?:").find(text[i]) != std::string::npos) {
             result.push_back({Token::Kind::Symbol, text.substr(i++, 1), 0.0});
             continue;
         }
@@ -75,6 +76,7 @@ int precedence(const std::string& op) {
     if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=") return 3;
     if (op == "+" || op == "-") return 4;
     if (op == "*" || op == "/" || op == "%") return 5;
+    if (op == "^") return 6; // EEL exponentiation, right-associative.
     return -1;
 }
 
@@ -83,9 +85,9 @@ bool supportedFunction(const std::string& name, std::size_t n) {
         for (const char* candidate : names) if (name == candidate) return true;
         return false;
     };
-    if (n == 1) return listed({"sin", "cos", "tan", "asin", "acos", "atan", "abs", "sqrt", "sqr", "exp", "log", "log10", "floor", "ceil", "int", "sign", "bnot"});
-    if (n == 2) return listed({"pow", "min", "max", "atan2", "above", "below", "equal", "band", "bor"});
-    if (n == 3) return listed({"if", "clamp"});
+    if (n == 1) return listed({"sin", "cos", "tan", "asin", "acos", "atan", "abs", "sqrt", "sqr", "exp", "log", "log10", "floor", "ceil", "int", "sign", "bnot", "frac", "invsqrt", "rand", "randint"});
+    if (n == 2) return listed({"pow", "mod", "fmod", "min", "max", "atan2", "above", "below", "equal", "band", "bor", "sigmoid", "step", "assign", "exec2"});
+    if (n == 3) return listed({"if", "clamp", "mix", "lerp", "smoothstep", "exec3"});
     return false;
 }
 } // namespace
@@ -134,6 +136,8 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
                     }
                     if (!supportedFunction(left->name, left->args.size()))
                         throw std::runtime_error("unsupported function or arity: " + left->name);
+                    if (left->name == "assign" && left->args[0]->kind != Node::Kind::Variable)
+                        throw std::runtime_error("assign() requires a variable as its first argument");
                 } else {
                     left->kind = Node::Kind::Variable;
                 }
@@ -141,6 +145,21 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
                 throw std::runtime_error("expected number, variable, or '(' near '" + tokens[pos].text + "'");
             }
             while (true) {
+                // This form is common in later .milk presets. Both branches
+                // are parsed, but only the selected branch runs on the CPU.
+                if (tokens[pos].text == "?" && minPrec == 0) {
+                    ++pos;
+                    auto whenTrue = expression(0, depth + 1);
+                    expect(":");
+                    auto whenFalse = expression(0, depth + 1);
+                    auto conditional = std::make_unique<Node>();
+                    conditional->kind = Node::Kind::Conditional;
+                    conditional->args.push_back(std::move(left));
+                    conditional->args.push_back(std::move(whenTrue));
+                    conditional->args.push_back(std::move(whenFalse));
+                    left = std::move(conditional);
+                    continue;
+                }
                 const int prec = precedence(tokens[pos].text);
                 if (prec < minPrec) break;
                 const std::string op = tokens[pos++].text;
@@ -148,7 +167,7 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
                 binary->kind = Node::Kind::Binary;
                 binary->name = op;
                 binary->args.push_back(std::move(left));
-                binary->args.push_back(expression(prec + 1, depth + 1));
+                binary->args.push_back(expression(prec + (op == "^" ? 0 : 1), depth + 1));
                 left = std::move(binary);
             }
             return left;
@@ -158,7 +177,7 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
             if (tokens[pos].kind != Token::Kind::Name) throw std::runtime_error("expected assignment target near '" + tokens[pos].text + "'");
             Statement stmt;
             stmt.target = tokens[pos++].text;
-            if (tokens[pos].text != "=" && tokens[pos].text != "+=" && tokens[pos].text != "-=" && tokens[pos].text != "*=" && tokens[pos].text != "/=")
+            if (tokens[pos].text != "=" && tokens[pos].text != "+=" && tokens[pos].text != "-=" && tokens[pos].text != "*=" && tokens[pos].text != "/=" && tokens[pos].text != "%=")
                 throw std::runtime_error("expected assignment after " + stmt.target);
             stmt.operation = tokens[pos++].text;
             stmt.expression = expression(0, 0);
@@ -175,7 +194,7 @@ bool PresetProgram::compile(std::string_view source, std::string& error) {
     }
 }
 
-double PresetProgram::evaluate(const Node& node, const Variables& variables) {
+double PresetProgram::evaluate(const Node& node, Variables& variables) {
     auto read = [&](std::size_t i) { return evaluate(*node.args[i], variables); };
     switch (node.kind) {
         case Node::Kind::Number: return node.number;
@@ -202,6 +221,7 @@ double PresetProgram::evaluate(const Node& node, const Variables& variables) {
             if (node.name == "*") return a * b;
             if (node.name == "/") return b == 0 ? 0 : a / b;
             if (node.name == "%") return b == 0 ? 0 : std::fmod(a, b);
+            if (node.name == "^") return std::pow(a, b);
             if (node.name == "==") return a == b ? 1 : 0;
             if (node.name == "!=") return a != b ? 1 : 0;
             if (node.name == "<") return a < b ? 1 : 0;
@@ -210,9 +230,38 @@ double PresetProgram::evaluate(const Node& node, const Variables& variables) {
             if (node.name == ">=") return a >= b ? 1 : 0;
             return 0;
         }
+        case Node::Kind::Conditional:
+            return read(0) != 0 ? read(1) : read(2);
         case Node::Kind::Function: {
             const std::string& fn = node.name;
             if (fn == "if") return read(0) != 0 ? read(1) : read(2);
+            if (fn == "assign") {
+                // assign(name, expression) is an EEL idiom. The target must
+                // be a named variable; never create arbitrary l-values.
+                const double v = read(1);
+                variables[node.args[0]->name] = std::isfinite(v) ? v : 0.0;
+                return variables[node.args[0]->name];
+            }
+            if (fn == "exec2") { (void)read(0); return read(1); }
+            if (fn == "exec3") { (void)read(0); (void)read(1); return read(2); }
+            if (fn == "rand" || fn == "randint") {
+                // Per-preset deterministic RNG state, persistent across frames.
+                // Side effects in the GPU per-pixel path are deliberately
+                // unsupported; those programs use the CPU fallback.
+                const double scale = read(0);
+                const auto found = variables.find("__md_rng_state");
+                std::uint32_t state = found == variables.end() ? 0x9e3779b9u
+                    : static_cast<std::uint32_t>(found->second);
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                variables["__md_rng_state"] = double(state);
+                if (fn == "randint") {
+                    const double count = std::floor(scale);
+                    return count > 0 ? std::floor((double(state) / 4294967296.0) * count) : 0.0;
+                }
+                return scale * (double(state) / 4294967296.0);
+            }
             const double a = read(0);
             if (fn == "sin") return std::sin(a);
             if (fn == "cos") return std::cos(a);
@@ -231,8 +280,13 @@ double PresetProgram::evaluate(const Node& node, const Variables& variables) {
             if (fn == "int") return std::trunc(a);
             if (fn == "sign") return (a > 0) - (a < 0);
             if (fn == "bnot") return a == 0 ? 1 : 0;
+            if (fn == "frac") return a - std::floor(a);
+            if (fn == "invsqrt") return a > 0 ? 1.0 / std::sqrt(a) : 0.0;
             const double b = read(1);
             if (fn == "pow") return std::pow(a, b);
+            if (fn == "mod" || fn == "fmod") return b == 0 ? 0 : std::fmod(a, b);
+            if (fn == "sigmoid") return 1.0 / (1.0 + std::exp(std::clamp(-a * b, -80.0, 80.0)));
+            if (fn == "step") return b < a ? 0.0 : 1.0;
             if (fn == "min") return std::min(a, b);
             if (fn == "max") return std::max(a, b);
             if (fn == "atan2") return std::atan2(a, b);
@@ -242,6 +296,14 @@ double PresetProgram::evaluate(const Node& node, const Variables& variables) {
             if (fn == "band") return a != 0 && b != 0 ? 1 : 0;
             if (fn == "bor") return a != 0 || b != 0 ? 1 : 0;
             if (fn == "clamp") return std::clamp(a, std::min(b, read(2)), std::max(b, read(2)));
+            if (fn == "mix" || fn == "lerp") return a + (b - a) * read(2);
+            if (fn == "smoothstep") {
+                const double x = read(2);
+                const double span = b - a;
+                if (span == 0.0) return x < a ? 0.0 : 1.0;
+                const double t = std::clamp((x - a) / span, 0.0, 1.0);
+                return t * t * (3.0 - 2.0 * t);
+            }
             return 0.0;
         }
     }
@@ -257,6 +319,7 @@ void PresetProgram::execute(Variables& variables) const {
         if (stmt.operation == "-=") value = current - rhs;
         if (stmt.operation == "*=") value = current * rhs;
         if (stmt.operation == "/=") value = rhs == 0 ? 0 : current / rhs;
+        if (stmt.operation == "%=") value = rhs == 0 ? 0 : std::fmod(current, rhs);
         variables[stmt.target] = std::isfinite(value) ? std::clamp(value, -1e12, 1e12) : 0.0;
     }
 }
@@ -276,9 +339,22 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         if (node.kind == Node::Kind::Variable) all.insert(node.name);
         for (const auto& arg : node.args) collect(*arg);
     };
+    bool requiresCpu = false;
+    std::function<void(const Node&)> checkCpuOnly = [&](const Node& node) {
+        if (node.kind == Node::Kind::Function &&
+            (node.name == "rand" || node.name == "randint" ||
+             node.name == "assign" || node.name == "exec2" || node.name == "exec3"))
+            requiresCpu = true;
+        for (const auto& arg : node.args) checkCpuOnly(*arg);
+    };
     for (const auto& statement : statements_) {
         all.insert(statement.target);
         collect(*statement.expression);
+        checkCpuOnly(*statement.expression);
+    }
+    if (requiresCpu) {
+        error = "per-pixel side-effect functions require CPU fallback";
+        return false;
     }
     if (all.size() > 96) {
         error = "GPU mesh input limit (96 variables) exceeded";
@@ -298,6 +374,9 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
     std::function<std::string(const Node&)> emit = [&](const Node& n) -> std::string {
         if (n.kind == Node::Kind::Number) return literal(n.number);
         if (n.kind == Node::Kind::Variable) return nameOf(n.name);
+        if (n.kind == Node::Kind::Conditional)
+            return "((" + emit(*n.args[0]) + ") != 0.0 ? (" +
+                   emit(*n.args[1]) + ") : (" + emit(*n.args[2]) + "))";
         if (n.kind == Node::Kind::Unary) {
             const auto v = emit(*n.args[0]);
             if (n.name == "!") return "mdBool((" + v + ") == 0.0)";
@@ -307,6 +386,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
             const std::string a = emit(*n.args[0]), b = emit(*n.args[1]);
             if (n.name == "/") return "mdDiv(" + a + "," + b + ")";
             if (n.name == "%") return "mdMod(" + a + "," + b + ")";
+            if (n.name == "^") return "pow(" + a + "," + b + ")";
             if (n.name == "&&" || n.name == "||")
                 return "mdBool((" + a + " != 0.0) " + n.name + " (" + b + " != 0.0))";
             if (n.name == "==" || n.name == "!=" || n.name == "<" || n.name == ">" ||
@@ -324,6 +404,11 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         if (fn == "band") return "mdBool(("+a[0]+" != 0.0) && ("+a[1]+" != 0.0))";
         if (fn == "bor") return "mdBool(("+a[0]+" != 0.0) || ("+a[1]+" != 0.0))";
         if (fn == "bnot") return "mdBool(" + a[0] + " == 0.0)";
+        if (fn == "mod" || fn == "fmod") return "mdMod(" + a[0] + "," + a[1] + ")";
+        if (fn == "frac") return "fract(" + a[0] + ")";
+        if (fn == "invsqrt") return "(" + a[0] + ">0.0 ? inversesqrt(" + a[0] + ") : 0.0)";
+        if (fn == "sigmoid") return "(1.0/(1.0+exp(clamp(-(" + a[0] + ")*(" + a[1] + "),-80.0,80.0))))";
+        if (fn == "mix" || fn == "lerp") return "mix(" + a[0] + "," + a[1] + "," + a[2] + ")";
         if (fn == "sqr") return "((" + a[0] + ")*(" + a[0] + "))";
         if (fn == "int") return "trunc(" + a[0] + ")";
         if (fn == "sign") return "sign(" + a[0] + ")";
@@ -354,6 +439,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         std::string rhs = emit(*statement.expression);
         std::string dest = nameOf(statement.target);
         if (statement.operation == "/=") rhs = "mdDiv(" + dest + "," + rhs + ")";
+        else if (statement.operation == "%=") rhs = "mdMod(" + dest + "," + rhs + ")";
         else if (statement.operation != "=") {
             rhs = "(" + dest + statement.operation.substr(0,1) + "(" + rhs + "))";
         }

@@ -23,7 +23,7 @@ public:
 
 private:
     struct Node {
-        enum class Kind { Number, Variable, Unary, Binary, Function } kind = Kind::Number;
+        enum class Kind { Number, Variable, Unary, Binary, Conditional, Function } kind = Kind::Number;
         double number = 0.0;
         std::string name;
         std::vector<std::unique_ptr<Node>> args;
@@ -34,6 +34,6 @@ private:
         std::unique_ptr<Node> expression;
     };
 
-    static double evaluate(const Node& expression, const Variables& variables);
+    static double evaluate(const Node& expression, Variables& variables);
     std::vector<Statement> statements_;
 };

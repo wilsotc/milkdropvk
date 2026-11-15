@@ -25,6 +25,11 @@ struct PresetFeedback {
     float waveG = 0.95f;
     float waveB = 1.0f;
     float waveA = 1.0f;
+    float waveX = 0.5f;
+    float waveY = 0.5f;
+    float waveScale = 1.0f;
+    float waveSmoothing = 0.0f;
+    int waveMode = 0; // only the existing line mode is drawn in this stage
 };
 
 // A preset-specific GLSL vertex program. The CPU runs per-frame EEL, while

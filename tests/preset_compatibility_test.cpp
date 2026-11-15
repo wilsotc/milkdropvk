@@ -1,0 +1,115 @@
+#include "milkdrop/preset_script.h"
+
+#include <cassert>
+#include <cmath>
+#include <iostream>
+#include <string>
+
+namespace {
+bool near(double a, double b, double epsilon = 1e-5) {
+    return std::abs(a - b) < epsilon;
+}
+}
+
+int main() {
+    std::string error;
+    FrameInfo frame{};
+    frame.frameIndex = 10;
+    frame.timeSeconds = 0.4;
+    frame.fps = 60.0f;
+    SoundInfo sound{};
+
+    // Original synthetic fixture resembling the INI/equation patterns of
+    // classic .milk presets. Include a UTF-8 BOM and an older per_vertex_N.
+    PresetScript classic;
+    const std::string text =
+        "\xEF\xBB\xBF[preset00]\r\n"
+        "fDecay=0.98\r\n"
+        "fWaveScale=1.6\r\n"
+        "fWaveSmoothing=0.3\r\n"
+        "nWaveMode=2\r\n"
+        "wave_x=0.65\r\n"
+        "wave_y=0.38\r\n"
+        "per_frame_init_1=q1=2;\r\n"
+        "per_frame_1=q1=2^3^2; // right associative power\r\n"
+        "per_frame_2=wave_x=wave_x+0.1*frac(time);\r\n"
+        "per_frame_3=wave_y=above(q1,500)?0.4:0.5;\r\n"
+        "per_frame_4=rot=(q1>500?0.25:-0.25);\r\n"
+        "per_vertex_1=dx=dx+0.03*sigmoid(x-0.5,4);\r\n"
+        "per_vertex_2=dy=dy+0.02*(x>0.5?1:-1);\r\n";
+    assert(classic.loadText(text, error) && error.empty());
+    assert(classic.hasPerPixel());
+    assert(classic.hasGpuWarp());
+    assert(near(classic.feedback().decay, 0.98));
+    assert(near(classic.feedback().waveScale, 1.6));
+    assert(near(classic.feedback().waveX, 0.65));
+    assert(near(classic.feedback().waveY, 0.38));
+    assert(classic.feedback().waveMode == 2);
+    assert(!classic.warnings().empty()); // nonzero nWaveMode is not yet rendered natively
+    classic.update(frame, sound);
+    assert(near(classic.variable("q1"), 512));
+    assert(near(classic.feedback().waveX, 0.69));
+    assert(near(classic.feedback().waveY, 0.4));
+    assert(near(classic.feedback().rot, 0.25));
+    const auto mesh = classic.buildWarpMesh(frame, sound, 8, 6);
+    assert(mesh.size() == 8u * 6u * 6u);
+    bool hasOffset = false;
+    for (const auto& v : mesh)
+        if (std::abs(v.du) > 1e-6f || std::abs(v.dv) > 1e-6f) hasOffset = true;
+    assert(hasOffset);
+    const auto gpu = classic.gpuWarpProgram(sound, 8, 6, 0.3f);
+    assert(gpu.vertexSource.find("pow(") != std::string::npos ||
+           gpu.vertexSource.find("mdPresetUV") != std::string::npos);
+    assert(gpu.vertexSource.find("sigmoid") == std::string::npos); // emitted as GLSL
+    assert(gpu.vertexSource.find("exp(clamp(") != std::string::npos);
+
+    // CPU-specific stateful EEL functions work in per-frame EEL; unsupported
+    // per-pixel side effects must explicitly fall back to the CPU path.
+    PresetScript stateful;
+    assert(stateful.loadText(R"([preset00]
+per_frame_1=q2=if(1,assign(q1,3),assign(q1,100));
+per_frame_2=q3=exec3(assign(q4,2),assign(q4,q4+4),q4);
+per_frame_3=q5=mod(7,4)+fmod(7,4)+invsqrt(4);
+per_frame_4=q6=mix(2,6,0.25)+step(3,2)+smoothstep(0,4,2);
+per_frame_5=q7=rand(1); q8=randint(4);
+per_pixel_1=dx=dx+0.01*rand(1);
+)", error));
+    assert(!stateful.hasGpuWarp());
+    stateful.update(frame, sound);
+    assert(near(stateful.variable("q1"), 3));
+    assert(near(stateful.variable("q2"), 3));
+    assert(near(stateful.variable("q3"), 6));
+    assert(near(stateful.variable("q5"), 6.5));
+    assert(near(stateful.variable("q6"), 3.5));
+    assert(stateful.variable("q7") >= 0 && stateful.variable("q7") < 1);
+    assert(stateful.variable("q8") >= 0 && stateful.variable("q8") < 4);
+    assert(stateful.buildWarpMesh(frame, sound, 4, 4).size() == 96);
+
+    PresetScript gpuMath;
+    assert(gpuMath.loadText(R"([preset00]
+per_pixel_1=zoom=mix(zoom,zoom+0.2,smoothstep(0,1,frac(x)));
+per_pixel_2=dx=fmod(dx+0.1,0.4);
+per_pixel_3=sy=1+0.02*invsqrt(rad+1);
+per_pixel_4=rot=rot+0.1*(x>0.5?1:-1);
+)", error));
+    assert(gpuMath.hasGpuWarp());
+    gpuMath.update(frame, sound);
+    const auto emitted = gpuMath.gpuWarpProgram(sound, 8, 6, 0.3f).vertexSource;
+    assert(emitted.find("mix(") != std::string::npos);
+    assert(emitted.find("smoothstep(") != std::string::npos);
+    assert(emitted.find("fract(") != std::string::npos);
+    assert(emitted.find("mdMod(") != std::string::npos);
+    assert(emitted.find("inversesqrt(") != std::string::npos);
+
+    PresetProgram program;
+    PresetProgram::Variables vars;
+    assert(program.compile("a=2^3^2; b=-2^2; c=(5>2?7:9); d=10;d%=3;", error));
+    program.execute(vars);
+    assert(near(vars["a"], 512));
+    assert(near(vars["b"], -4));
+    assert(near(vars["c"], 7));
+    assert(near(vars["d"], 1));
+    assert(!program.compile("a=assign(1,2);", error));
+    assert(error.find("assign()") != std::string::npos);
+    std::cout << "preset_compatibility_test passed\n";
+}
