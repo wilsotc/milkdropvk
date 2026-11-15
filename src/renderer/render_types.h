@@ -99,7 +99,7 @@ struct CustomWaveDraw {
     std::vector<WaveVertex> vertices;
     bool dots = false;
     bool additive = false;
-    bool thick = false; // parsed; wide-line rasterization remains pending
+    bool thick = false; // classic four-pass screen-pixel thickness
 };
 
 struct ShapeVertex {

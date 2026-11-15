@@ -248,6 +248,11 @@ if(BUILD_TESTING)
     target_compile_options(custom_wave_geometry_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME custom_wave_geometry COMMAND custom_wave_geometry_test)
 
+    add_executable(wave_raster_passes_test tests/wave_raster_passes_test.cpp)
+    target_include_directories(wave_raster_passes_test PRIVATE src)
+    target_compile_options(wave_raster_passes_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME wave_raster_passes COMMAND wave_raster_passes_test)
+
     add_executable(custom_shape_geometry_test
         tests/custom_shape_geometry_test.cpp
         src/milkdrop/preset_script.cpp

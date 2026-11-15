@@ -15,7 +15,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(34, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(35, len({c['pair'] for c in cases if 'pair' in c}))
 
     def test_composite_shader_filter_order_and_uniform_wiring(self):
         shader = (ROOT / 'shaders/composite.frag').read_text()
@@ -73,11 +73,16 @@ class FixtureCompatibilityTests(unittest.TestCase):
         self.assertIn('kMaxWaveVertexCount = 6144', header)
         self.assertIn('customWaveRanges_.push_back(', renderer)
         self.assertIn('for (const auto& range : customWaveRanges_)', renderer)
-        self.assertIn('vkCmdDraw(cmd, range.count, 1, range.first, 0)', renderer)
+        self.assertIn('drawWaveRange(range.count, range.first, range.thick)', renderer)
+        self.assertIn('wave_raster::passCount(true)', renderer)
+        self.assertIn('translated.x += shift.x', renderer)
+        self.assertIn('translated.y += shift.y', renderer)
         self.assertIn('wavePointAlphaPipeline_', renderer)
         self.assertIn('wavePointPipeline_', renderer)
         self.assertIn('waveAlphaPipeline_', renderer)
         self.assertIn('renderer.drawCustomWaves(customWaves)', runtime)
+        self.assertIn('presetFeedback_.waveThick', renderer)
+        self.assertIn('wave.thick', renderer)
         # Custom lines are drawn during the recursive feedback pass, before
         # polygons; separate draws avoid extraneous joins between wave slots.
         feedback = renderer[renderer.index('bool VkRenderer::recordAndSubmitDraw()'):]

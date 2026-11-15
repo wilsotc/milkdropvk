@@ -81,6 +81,20 @@ wave_0_per_point_1=x=sample;y=.5;
     frame.timeSeconds=2; dynamic.update(frame,sound);
     d=dynamic.customWaveGeometry(sound);
     assert(d[0].vertices.size()==15);
+    // Thick is a per-wave setting and may change from one frame to the next.
+    PresetScript thickWave;
+    assert(thickWave.loadText(R"([preset00]
+wavecode_0_enabled=1
+wavecode_0_samples=16
+wave_0_per_frame1=bdrawthick=above(time,1);
+)",error));
+    frame.timeSeconds = 0;
+    thickWave.update(frame, sound);
+    assert(thickWave.customWaveGeometry(sound).size()==1);
+    assert(!thickWave.customWaveGeometry(sound)[0].thick);
+    frame.timeSeconds = 2;
+    thickWave.update(frame, sound);
+    assert(thickWave.customWaveGeometry(sound)[0].thick);
     // Malformed per-point code disables only that slot.
     PresetScript bad;
     assert(bad.loadText(R"([preset00]

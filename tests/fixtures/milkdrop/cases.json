@@ -1565,7 +1565,58 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "Dynamic EEL colour on custom wave is CPU tested, not visually verified"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_thick_off.milk",
+      "preset": "wave_thick_off.milk",
+      "feature": "wavecode_0_bDrawThick",
+      "pair": "custom_wave_thick",
+      "notes": "Only the thick flag changes; four 1px-offset Vulkan draws are separately checked",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveThick": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan four-pass thick rasterization requires GPU verification"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_thick_on.milk",
+      "preset": "wave_thick_on.milk",
+      "feature": "wavecode_0_bDrawThick",
+      "pair": "custom_wave_thick",
+      "notes": "Only the thick flag changes; four 1px-offset Vulkan draws are separately checked",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveThick": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan four-pass thick rasterization requires GPU verification"
+    },
+    {
+      "group": "custom_waves",
+      "path": "tests/fixtures/milkdrop/custom_waves/wave_dots_dense.milk",
+      "preset": "wave_dots_dense.milk",
+      "feature": "wavecode_0_samples=128 with dots",
+      "notes": "A dense 128-dot fixture for visually distinguishing point coverage from dropped samples",
+      "semantic_expectations": {
+        "probe": {
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 128,
+          "customWaveDots": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Dense point rasterization requires GPU verification"
     }
+
   ],
   "semantic_schema_version": 1,
   "semantic_scope": "CPU production parser, EEL, geometric rendering primitives for waveform and classic border/motion-vector overlays. No claims of actual Vulkan pixel output."

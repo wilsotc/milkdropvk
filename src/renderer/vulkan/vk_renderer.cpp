@@ -1,4 +1,5 @@
 #include "renderer/vulkan/vk_renderer.h"
+#include "renderer/wave_raster_passes.h"
 #include "milkdrop/classic_composite_math.h"
 #include "renderer/wave_strip_plan.h"
 #include "renderer/warp_uv_math.h"
@@ -1075,7 +1076,7 @@ bool VkRenderer::updateWaveBuffer(const FrameInfo& /*frame*/) {
     for (const auto& wave : pendingCustomWaves_) {
         const auto [first,n] = upload(wave.vertices);
         if (n > (wave.dots ? 0u : 1u))
-            customWaveRanges_.push_back({first,n,wave.dots,wave.additive});
+            customWaveRanges_.push_back({first,n,wave.dots,wave.additive,wave.thick});
     }
     fr.waveVertexCount = count;
     return true;
@@ -1992,22 +1993,40 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                                 0, 1, &frame.warpDescriptorSet, 0, nullptr);
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.waveBuffer, &offset);
-        // The two stereo channels of nWaveMode=7 must be distinct line
-        // strips. Two draws also work for point-list mode without bridging.
+        // Re-render thick lines/dots at four screen-pixel offsets. This is
+        // portable to Vulkan devices without the wideLines feature and
+        // respects mixed alpha/additive custom wave draw order.
+        const auto drawWaveRange = [&](std::uint32_t count, std::uint32_t first,
+                                       bool thick) {
+            if (!thick) {
+                vkCmdDraw(cmd, count, 1, first, 0);
+                return;
+            }
+            for (std::size_t pass = 0; pass < wave_raster::passCount(true); ++pass) {
+                const auto shift = wave_raster::passOffset(pass);
+                VkViewport translated = viewport;
+                translated.x += shift.x;
+                translated.y += shift.y;
+                vkCmdSetViewport(cmd, 0, 1, &translated);
+                vkCmdDraw(cmd, count, 1, first, 0);
+            }
+            vkCmdSetViewport(cmd, 0, 1, &viewport);
+        };
+        // The two stereo channels of nWaveMode=7 must remain separate.
         const auto plan = planWaveDraws(frame.waveNativeCount,
                                         frame.waveSecondStripStart);
         for (std::uint32_t i = 0; i < plan.rangeCount; ++i) {
             const auto& range = plan.ranges[i];
-            vkCmdDraw(cmd, range.count, 1, range.first, 0);
+            drawWaveRange(range.count, range.first,
+                          presetFeedbackActive_ && presetFeedback_.waveThick);
         }
-        // Each custom wave has its own primitive topology and blending.
-        // Independent vkCmdDraw calls avoid accidental cross-slot segments.
+        // Independent custom-wave strips, with per-slot topology and blend.
         for (const auto& range : customWaveRanges_) {
             const VkPipeline pipeline = range.dots ?
                 (range.additive ? wavePointPipeline_ : wavePointAlphaPipeline_) :
                 (range.additive ? wavePipeline_ : waveAlphaPipeline_);
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            vkCmdDraw(cmd, range.count, 1, range.first, 0);
+            drawWaveRange(range.count, range.first, range.thick);
         }
     }
     if (frame.shapeVertexCount >= 3) {

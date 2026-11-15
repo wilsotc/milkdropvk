@@ -16,8 +16,13 @@ Output uses four independent draw ranges in the existing Vulkan line/point,
 alpha/additive pipelines, alongside the built-in wave. The increased buffer
 capacity accommodates all 4×512-point wave slots.
 
-Known gaps: `bDrawThick` parses and reports a warning but does not yet draw
-wide lines. Classic 8-bit colour wrapping is not reproduced: per-point colors
+Classic `bDrawThick` for custom waves and `bWaveThick` for built-in waves are
+rendered by four screen-pixel offset draws, a portable replacement for Vulkan
+wideLines. The vertex shader now emits 1px points before thick passes, making
+thick dots approximately 2×2px. Point-list fixtures with only 16 samples
+are intentionally sparse; `wave_dots_dense.milk` tests 128 points.
+
+Known gaps: Classic 8-bit colour wrapping is not reproduced: per-point colors
 are clamped. Audio amplitude normalization and smoothing are approximations
 because MilkDropVK stores normalized PCM rather than DirectX's raw sample units.
 The custom-wave feature tests validate semantics independently of pixel-perfect

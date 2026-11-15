@@ -120,6 +120,7 @@ int main(int argc, char** argv) {
                   << ",\"customWaveFirstA\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().a)
                   << ",\"customWaveDots\":" << (!customWaves.empty() && customWaves[0].dots ? "true" : "false")
                   << ",\"customWaveAdditive\":" << (!customWaves.empty() && customWaves[0].additive ? "true" : "false")
+                  << ",\"customWaveThick\":" << (!customWaves.empty() && customWaves[0].thick ? "true" : "false")
                   << ",\"customShapeVertexCount\":" << shapeGeometry.size()
                   << ",\"customShapeFirstX\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().x)
                   << ",\"customShapeFirstY\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().y)

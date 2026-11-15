@@ -51,6 +51,7 @@ PAIR_FIELDS = {
     'custom_wave_enable': 'wavecode_0_enabled',
     'custom_wave_samples': 'wavecode_0_samples',
     'custom_wave_dots': 'wavecode_0_bUseDots',
+    'custom_wave_thick': 'wavecode_0_bDrawThick',
     'custom_wave_additive': 'wavecode_0_bAdditive',
     'custom_wave_spectrum': 'wavecode_0_bSpectrum',
 }

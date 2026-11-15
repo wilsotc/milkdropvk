@@ -407,8 +407,6 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         wave.init.execute(wave.variables);
         for (auto& [key,value] : wave.base)
             if (wave.variables.contains(key)) value = wave.variables[key];
-        if (wave.base["enabled"] > 0.5 && wave.base["bdrawthick"] > 0.5)
-            candidate.warnings_.push_back("custom wave bDrawThick is parsed but thick rasterization is not yet supported");
     }
     candidate.refreshFeedback();
     candidate.loaded_ = true;

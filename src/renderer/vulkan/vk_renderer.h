@@ -298,6 +298,7 @@ private:
         std::uint32_t count = 0;
         bool dots = false;
         bool additive = false;
+        bool thick = false;
     };
     std::vector<WaveDrawRange> customWaveRanges_;
     std::vector<CustomWaveDraw> pendingCustomWaves_;
