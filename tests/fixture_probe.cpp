@@ -1,0 +1,76 @@
+// CPU-only production-code probe for .milk functional fixture assertions.
+// No SDL, Vulkan, audio daemon, graphics device, or reference renderer needed.
+#include "milkdrop/preset_script.h"
+#include "milkdrop/waveform_geometry.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+int main(int argc, char** argv) {
+    if (argc != 3) {
+        std::cerr << "Usage: fixture_probe PRESET.milk TIME_SECONDS\n";
+        return 2;
+    }
+    try {
+        const double time = std::stod(argv[2]);
+        if (!std::isfinite(time) || time < 0.0 || time > 300.0)
+            throw std::invalid_argument("time must be finite in [0,300]");
+        PresetScript script;
+        std::string error;
+        if (!script.loadFile(argv[1], error)) {
+            std::cerr << "Fixture load failed: " << error << '\n';
+            return 1;
+        }
+        FrameInfo frame{};
+        frame.fps = 60.0f;
+        frame.timeSeconds = time;
+        frame.frameIndex = static_cast<std::uint64_t>(time * 60.0);
+        frame.width = 1600;
+        frame.height = 900;
+        SoundInfo silence{};
+        script.update(frame, silence);
+        const PresetFeedback& f = script.feedback();
+        const auto mesh = script.buildWarpMesh(frame, silence, 8, 6);
+        double maxMeshOffset = 0.0;
+        for (const auto& v : mesh)
+            maxMeshOffset = std::max(maxMeshOffset, std::hypot(double(v.du), double(v.dv)));
+        const auto circle = f.waveMode == 0 ?
+            makeCircularMilkdropWave(silence, f, time, frame.width, frame.height) :
+            std::vector<WaveVertex>{};
+
+        // Canonical names are the public PresetFeedback interface, independent
+        // of the textual MilkDrop aliases (fDecay, bTexWrap, nWaveMode, etc.).
+        std::cout << std::setprecision(10)
+                  << "{\"feedback\":{"
+                  << "\"zoom\":" << f.zoom
+                  << ",\"rot\":" << f.rot
+                  << ",\"decay\":" << f.decay
+                  << ",\"waveMode\":" << f.waveMode
+                  << ",\"waveScale\":" << f.waveScale
+                  << ",\"waveX\":" << f.waveX
+                  << ",\"waveY\":" << f.waveY
+                  << ",\"waveMystery\":" << f.waveMystery
+                  << ",\"waveDots\":" << (f.waveDots ? "true" : "false")
+                  << ",\"waveAdditive\":" << (f.waveAdditive ? "true" : "false")
+                  << ",\"texWrap\":" << (f.texWrap ? "true" : "false")
+                  << "},\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
+                  << ",\"hasGpuWarp\":" << (script.hasGpuWarp() ? "true" : "false")
+                  << ",\"meshMaxOffset\":" << maxMeshOffset
+                  << ",\"circleVertexCount\":" << circle.size();
+        if (!circle.empty())
+            std::cout << ",\"circleFirstX\":" << circle.front().x
+                      << ",\"circleFirstY\":" << circle.front().y;
+        std::cout << "}\n";
+        return 0;
+    } catch (const std::exception& ex) {
+        std::cerr << "Invalid probe request: " << ex.what() << '\n';
+        return 2;
+    }
+}

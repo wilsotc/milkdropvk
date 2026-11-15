@@ -1,0 +1,482 @@
+{
+  "schema_version": 1,
+  "description": "Synthetic isolated MilkDrop 3.1.x compatible .milk feature probes for MilkDropVK. These are diagnostic fixtures, not reference screenshots or acceptance criteria.",
+  "selected": [
+    {
+      "group": "baseline",
+      "path": "tests/fixtures/milkdrop/baseline/neutral.milk",
+      "preset": "neutral.milk",
+      "feature": "Baseline: static wave at center, no motion",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 0,
+          "waveScale": 1,
+          "decay": 0.96,
+          "waveX": 0.5,
+          "waveY": 0.5
+        },
+        "waveform": {
+          "circleVertexCount": 479,
+          "circleFirstX": 0.28125,
+          "circleFirstY": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_0.milk",
+      "preset": "wave_mode_0.milk",
+      "feature": "nWaveMode=0",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_1.milk",
+      "preset": "wave_mode_1.milk",
+      "feature": "nWaveMode=1",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 1
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_2.milk",
+      "preset": "wave_mode_2.milk",
+      "feature": "nWaveMode=2",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 2
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_3.milk",
+      "preset": "wave_mode_3.milk",
+      "feature": "nWaveMode=3",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 3
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_4.milk",
+      "preset": "wave_mode_4.milk",
+      "feature": "nWaveMode=4",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 4
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_5.milk",
+      "preset": "wave_mode_5.milk",
+      "feature": "nWaveMode=5",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 5
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_6.milk",
+      "preset": "wave_mode_6.milk",
+      "feature": "nWaveMode=6",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 6
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "builtin_wave_modes",
+      "path": "tests/fixtures/milkdrop/builtin_wave_modes/wave_mode_7.milk",
+      "preset": "wave_mode_7.milk",
+      "feature": "nWaveMode=7",
+      "pair": "wave_mode_0_to_7",
+      "notes": "Only waveform mode changes; unimplemented modes are expected to diverge in current MilkDropVK",
+      "semantic_expectations": {
+        "feedback": {
+          "waveMode": 7
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "Mode 1-7 still use legacy line fallback, not native geometry"
+    },
+    {
+      "group": "waveform_style",
+      "path": "tests/fixtures/milkdrop/waveform_style/wave_dots_off.milk",
+      "preset": "wave_dots_off.milk",
+      "feature": "bWaveDots",
+      "pair": "wave_dots",
+      "semantic_expectations": {
+        "feedback": {
+          "waveDots": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "waveform_style",
+      "path": "tests/fixtures/milkdrop/waveform_style/wave_additive_off.milk",
+      "preset": "wave_additive_off.milk",
+      "feature": "bAdditiveWaves",
+      "pair": "wave_additive",
+      "semantic_expectations": {
+        "feedback": {
+          "waveAdditive": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "waveform_style",
+      "path": "tests/fixtures/milkdrop/waveform_style/wave_dots_on.milk",
+      "preset": "wave_dots_on.milk",
+      "feature": "bWaveDots",
+      "pair": "wave_dots",
+      "semantic_expectations": {
+        "feedback": {
+          "waveDots": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "waveform_style",
+      "path": "tests/fixtures/milkdrop/waveform_style/wave_additive_on.milk",
+      "preset": "wave_additive_on.milk",
+      "feature": "bAdditiveWaves",
+      "pair": "wave_additive",
+      "semantic_expectations": {
+        "feedback": {
+          "waveAdditive": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "waveform_style",
+      "path": "tests/fixtures/milkdrop/waveform_style/wave_scale_low.milk",
+      "preset": "wave_scale_low.milk",
+      "feature": "fWaveScale",
+      "pair": "wave_scale",
+      "semantic_expectations": {
+        "feedback": {
+          "waveScale": 0.5
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "waveform_style",
+      "path": "tests/fixtures/milkdrop/waveform_style/wave_scale_high.milk",
+      "preset": "wave_scale_high.milk",
+      "feature": "fWaveScale",
+      "pair": "wave_scale",
+      "semantic_expectations": {
+        "feedback": {
+          "waveScale": 2.0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/decay_low.milk",
+      "preset": "decay_low.milk",
+      "feature": "fDecay",
+      "pair": "decay",
+      "semantic_expectations": {
+        "feedback": {
+          "decay": 0.85
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/decay_high.milk",
+      "preset": "decay_high.milk",
+      "feature": "fDecay",
+      "pair": "decay",
+      "semantic_expectations": {
+        "feedback": {
+          "decay": 0.99
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/zoom_neutral.milk",
+      "preset": "zoom_neutral.milk",
+      "feature": "zoom",
+      "pair": "zoom",
+      "semantic_expectations": {
+        "feedback": {
+          "zoom": 1.0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/zoom_in.milk",
+      "preset": "zoom_in.milk",
+      "feature": "zoom",
+      "pair": "zoom",
+      "semantic_expectations": {
+        "feedback": {
+          "zoom": 1.04
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/rotation_neutral.milk",
+      "preset": "rotation_neutral.milk",
+      "feature": "rot",
+      "pair": "rotation",
+      "semantic_expectations": {
+        "feedback": {
+          "rot": 0.0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/rotation.milk",
+      "preset": "rotation.milk",
+      "feature": "rot",
+      "pair": "rotation",
+      "semantic_expectations": {
+        "feedback": {
+          "rot": 0.03
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/texwrap_off.milk",
+      "preset": "texwrap_off.milk",
+      "feature": "bTexWrap",
+      "pair": "texwrap",
+      "semantic_expectations": {
+        "feedback": {
+          "texWrap": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "feedback",
+      "path": "tests/fixtures/milkdrop/feedback/texwrap_on.milk",
+      "preset": "texwrap_on.milk",
+      "feature": "bTexWrap",
+      "pair": "texwrap",
+      "semantic_expectations": {
+        "feedback": {
+          "texWrap": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "equations",
+      "path": "tests/fixtures/milkdrop/equations/per_frame_constant.milk",
+      "preset": "per_frame_constant.milk",
+      "feature": "per_frame time-dependent expression",
+      "pair": "per_frame_motion",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0,
+            "feedback": {
+              "waveX": 0.5
+            }
+          },
+          {
+            "time": 1.5707963267948966,
+            "feedback": {
+              "waveX": 0.5
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "equations",
+      "path": "tests/fixtures/milkdrop/equations/per_frame_sine.milk",
+      "preset": "per_frame_sine.milk",
+      "feature": "per_frame time-dependent expression",
+      "pair": "per_frame_motion",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0,
+            "feedback": {
+              "waveX": 0.5
+            }
+          },
+          {
+            "time": 1.5707963267948966,
+            "feedback": {
+              "waveX": 0.65
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "equations",
+      "path": "tests/fixtures/milkdrop/equations/per_pixel_zero.milk",
+      "preset": "per_pixel_zero.milk",
+      "feature": "per_pixel neutral warp",
+      "pair": "per_pixel_radial",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": true,
+          "meshMaxOffset": {
+            "max": 1e-06
+          }
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "equations",
+      "path": "tests/fixtures/milkdrop/equations/per_pixel_radial.milk",
+      "preset": "per_pixel_radial.milk",
+      "feature": "per_pixel radial warp",
+      "pair": "per_pixel_radial",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": true,
+          "meshMaxOffset": {
+            "min": 0.005
+          }
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "equations",
+      "path": "tests/fixtures/milkdrop/equations/per_pixel_rotation.milk",
+      "preset": "per_pixel_rotation.milk",
+      "feature": "per_pixel angular warp",
+      "notes": "Compare against per_pixel_zero to isolate angular transform; not a single parameter pair",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": true,
+          "meshMaxOffset": {
+            "min": 0.005
+          }
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/gamma_neutral.milk",
+      "preset": "gamma_neutral.milk",
+      "feature": "fGammaAdj",
+      "pair": "gamma",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/gamma_high.milk",
+      "preset": "gamma_high.milk",
+      "feature": "fGammaAdj",
+      "pair": "gamma",
+      "notes": "Known unsupported output setting in MilkDropVK; should be recorded as feature gap",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "fGammaAdj is currently ignored in the rendering pipeline"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/invert_off.milk",
+      "preset": "invert_off.milk",
+      "feature": "bInvert",
+      "pair": "invert",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/invert_on.milk",
+      "preset": "invert_on.milk",
+      "feature": "bInvert",
+      "pair": "invert",
+      "notes": "Known unsupported output setting in MilkDropVK; should be recorded as feature gap",
+      "semantic_expectations": {
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "known_unsupported",
+      "rendering_gap": "bInvert is currently ignored in the rendering pipeline"
+    }
+  ],
+  "semantic_schema_version": 1,
+  "semantic_scope": "CPU production parser, per-frame EEL, per-pixel CPU mesh and native mode-0 silent waveform; no claims of Vulkan visual fidelity"
+}

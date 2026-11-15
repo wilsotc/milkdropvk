@@ -217,6 +217,27 @@ if(BUILD_TESTING)
     target_compile_options(preset_compatibility_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME preset_compatibility COMMAND preset_compatibility_test)
 
+    # Data-driven .milk behavior checks: production PresetScript state and
+    # CPU mesh geometry, without SDL/Vulkan or nondeterministic pixel metrics.
+    add_executable(fixture_probe
+        tests/fixture_probe.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_expression.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp)
+    target_include_directories(fixture_probe PRIVATE src)
+    target_compile_options(fixture_probe PRIVATE -Wall -Wextra -Wpedantic)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME fixture_semantics
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/fixture_compatibility.py"
+                --cases "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/milkdrop/cases.json"
+                --probe "$<TARGET_FILE:fixture_probe>" --quiet)
+        add_test(NAME fixture_compatibility_harness
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixture_compatibility_test.py" -q)
+    endif()
+
     add_executable(preset_script_test
         tests/preset_script_test.cpp
         src/milkdrop/preset_script.cpp
