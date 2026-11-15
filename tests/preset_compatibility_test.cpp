@@ -199,6 +199,42 @@ per_frame_1=brighten=below(time,1);darken=above(time,1);solarize=above(time,1);
     assert(!defaultComposite.feedback().brighten && !defaultComposite.feedback().darken &&
            !defaultComposite.feedback().solarize);
 
+    // Three classic video echo parameters are first-class EEL variables.
+    PresetScript echoPreset;
+    assert(echoPreset.loadText(R"([preset00]
+fVideoEchoAlpha=0.2
+fVideoEchoZoom=1.5
+nVideoEchoOrientation=1
+per_frame_1=echo_alpha=0.6*above(time,1);echo_zoom=1+above(time,1);echo_orient=3*above(time,1);
+)", error));
+    assert(near(echoPreset.feedback().videoEchoAlpha, 0.2));
+    assert(near(echoPreset.feedback().videoEchoZoom, 1.5));
+    assert(echoPreset.feedback().videoEchoOrientation == 1);
+    frame.timeSeconds = 2.0;
+    echoPreset.update(frame, sound);
+    assert(near(echoPreset.feedback().videoEchoAlpha, 0.6));
+    assert(near(echoPreset.feedback().videoEchoZoom, 2.0));
+    assert(echoPreset.feedback().videoEchoOrientation == 3);
+    frame.timeSeconds = 0.0;
+    echoPreset.update(frame, sound);
+    assert(near(echoPreset.feedback().videoEchoAlpha, 0.0));
+    assert(near(echoPreset.feedback().videoEchoZoom, 1.0));
+    assert(echoPreset.feedback().videoEchoOrientation == 0);
+    PresetScript defaultEcho;
+    assert(defaultEcho.loadText("[preset00]\n", error));
+    assert(near(defaultEcho.feedback().videoEchoAlpha, 0.0));
+    assert(near(defaultEcho.feedback().videoEchoZoom, 2.0));
+    assert(defaultEcho.feedback().videoEchoOrientation == 0);
+    PresetScript clippedEcho;
+    assert(clippedEcho.loadText("[preset00]\nfVideoEchoAlpha=2\nfVideoEchoZoom=0\nnVideoEchoOrientation=7\n", error));
+    assert(near(clippedEcho.feedback().videoEchoAlpha, 1.0));
+    assert(near(clippedEcho.feedback().videoEchoZoom, 0.001));
+    assert(clippedEcho.feedback().videoEchoOrientation == 3);
+    assert(clippedEcho.loadText("[preset00]\nfVideoEchoAlpha=-1\nfVideoEchoZoom=10000\nnVideoEchoOrientation=-5\n", error));
+    assert(near(clippedEcho.feedback().videoEchoAlpha, 0.0));
+    assert(near(clippedEcho.feedback().videoEchoZoom, 1000.0));
+    assert(clippedEcho.feedback().videoEchoOrientation == -1);
+
     PresetProgram program;
     PresetProgram::Variables vars;
     assert(program.compile("a=2^3^2; b=-2^2; c=(5>2?7:9); d=10;d%=3;", error));

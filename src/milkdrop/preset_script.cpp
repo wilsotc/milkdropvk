@@ -1,4 +1,5 @@
 #include "milkdrop/preset_script.h"
+#include "milkdrop/classic_video_echo_math.h"
 
 #include <algorithm>
 #include <cctype>
@@ -23,6 +24,8 @@ std::string baseName(const std::string& key) {
     static const std::map<std::string, std::string> aliases{
         {"fzoom", "zoom"}, {"frot", "rot"}, {"fdecay", "decay"},
         {"fgammaadj", "gamma"},
+        {"fvideoechoalpha", "echo_alpha"}, {"fvideoechozoom", "echo_zoom"},
+        {"nvideoechoorientation", "echo_orient"},
         {"fwarpamount", "warp"}, {"fwaver", "wave_r"},
         {"fwaveg", "wave_g"}, {"fwaveb", "wave_b"}, {"fwavealpha", "wave_a"},
         {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
@@ -36,7 +39,7 @@ std::string baseName(const std::string& key) {
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "gamma", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert", "brighten", "darken", "solarize"};
+    static const std::string names[] = {"zoom", "rot", "decay", "gamma", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert", "brighten", "darken", "solarize"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -94,6 +97,9 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     const PresetFeedback defaults{};
     vars = {{"zoom", defaults.zoom}, {"rot", defaults.rot}, {"decay", defaults.decay},
             {"gamma", defaults.gamma},
+            {"echo_alpha", defaults.videoEchoAlpha},
+            {"echo_zoom", defaults.videoEchoZoom},
+            {"echo_orient", defaults.videoEchoOrientation},
             {"dx", defaults.dx}, {"dy", defaults.dy}, {"cx", defaults.cx},
             {"cy", defaults.cy}, {"sx", defaults.sx}, {"sy", defaults.sy},
             {"warp", defaults.warp}, {"wave_r", defaults.waveR},
@@ -244,6 +250,10 @@ void PresetScript::refreshFeedback() {
     // MilkDrop 2 clamps fGammaAdj to [0, 8]; it is additive brightness,
     // not an exponent for an sRGB transfer function.
     feedback_.gamma = bound(get("gamma"), 0.0f, 8.0f, 2.0f);
+    feedback_.videoEchoAlpha = bound(get("echo_alpha"), 0.0f, 1.0f, 0.0f);
+    feedback_.videoEchoZoom = bound(get("echo_zoom"), 0.001f, 1000.0f, 2.0f);
+    // MilkDrop truncates EEL values then uses signed modulo-four semantics.
+    feedback_.videoEchoOrientation = classic_video_echo::orientation(get("echo_orient"));
     feedback_.dx = bound(get("dx"), -0.5f, 0.5f, 0.0f);
     feedback_.dy = bound(get("dy"), -0.5f, 0.5f, 0.0f);
     feedback_.cx = bound(get("cx"), 0.0f, 1.0f, 0.5f);

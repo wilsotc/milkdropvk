@@ -8,12 +8,25 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 style;
     vec4 meshDebug; // cols, rows, wireframe, address mode
     vec4 uvDiagnostic;
+    vec4 echoParams; // alpha, zoom, signed orientation, reserved
 } ubo;
 layout(set = 0, binding = 1) uniform sampler2D currentFrame;
 layout(location = 0) in vec2 vUV;
 layout(location = 0) out vec4 outColor;
 void main() {
     vec3 result = texture(currentFrame, vUV).rgb;
+    // Video echo is the FIRST classic composite operation. Re-sample the
+    // already-rendered current feedback image, not a previous feedback image.
+    // Only the swapchain receives this effect; recursion stays untouched.
+    if (ubo.echoParams.x > 0.001) {
+        int orient = int(ubo.echoParams.z);
+        vec2 uv = vUV;
+        if ((orient % 2) != 0) uv.x = 1.0 - uv.x;
+        if (orient == 2 || orient == 3) uv.y = 1.0 - uv.y;
+        uv = vec2(0.5) + (uv - vec2(0.5)) / ubo.echoParams.y;
+        vec3 echoed = texture(currentFrame, uv).rgb;
+        result = mix(result, echoed, clamp(ubo.echoParams.x, 0.0, 1.0));
+    }
     // MilkDrop fGammaAdj redraws the image additively: the resulting color
     // is min(1, image * gamma), NOT pow(image, 1/gamma). One multiply
     // is equivalent to all whole-unit and fractional additive passes,

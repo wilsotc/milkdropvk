@@ -34,6 +34,10 @@ PAIR_FIELDS = {
     'brighten': 'bBrighten',
     'darken': 'bDarken',
     'solarize': 'bSolarize',
+    'echo_alpha': 'fVideoEchoAlpha',
+    'echo_zoom': 'fVideoEchoZoom',
+    'echo_orient_0_1': 'nVideoEchoOrientation',
+    'echo_orient_2_3': 'nVideoEchoOrientation',
 }
 
 

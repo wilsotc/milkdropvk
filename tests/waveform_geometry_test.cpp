@@ -11,7 +11,7 @@ int main() {
     preset.waveX = 0.5f;
     preset.waveY = 0.5f;
     auto atZero = makeCircularMilkdropWave(silence, preset, 0.0, 1600, 900);
-    assert(atZero.size() == 479);
+    assert(atZero.size() == 481);
     for (const auto& v : atZero) {
         assert(std::abs(v.x) < 1e-5f && std::abs(v.y) < 1e-5f);
     }
@@ -20,6 +20,27 @@ int main() {
     auto circle = makeCircularMilkdropWave(silence, preset, 0.0, 1600, 900);
     assert(std::abs(circle.front().x - 0.5f * 900.0f / 1600.0f) < 1e-4f);
     assert(std::abs(circle.front().y) < 1e-5f);
+    // Mode-0 geometry must close explicitly under Vulkan LINE_STRIP.
+    // 240 raw vertices + 240 interpolants (including across the seam) +
+    // one repeated initial vertex; this must not change modes 1-7.
+    assert(circle.size() == 481);
+    assert(std::abs(circle.back().x - circle.front().x) < 1e-6f);
+    assert(std::abs(circle.back().y - circle.front().y) < 1e-6f);
+    // Exactly one wrapped four-tap interpolant lies between the last raw
+    // sample (index 478) and the repeated first point (index 480).
+    const auto& lastRaw = circle[478];
+    const auto& penultimateRaw = circle[476];
+    const auto& nextRaw = circle[2];
+    const auto expectedX = -0.075f * penultimateRaw.x +
+                           0.575f * lastRaw.x +
+                           0.575f * circle.front().x -
+                           0.075f * nextRaw.x;
+    const auto expectedY = -0.075f * penultimateRaw.y +
+                           0.575f * lastRaw.y +
+                           0.575f * circle.front().y -
+                           0.075f * nextRaw.y;
+    assert(std::abs(circle[479].x - expectedX) < 1e-6f);
+    assert(std::abs(circle[479].y - expectedY) < 1e-6f);
     preset.waveMystery = -0.5f;
     preset.waveX = 0.7f;
     preset.waveY = 0.2f;
@@ -31,6 +52,9 @@ int main() {
     preset.waveScale = 3.0f;
     auto active = makeCircularMilkdropWave(silence, preset, 0.0, 1600, 900);
     assert(active.front().x > moved.front().x + 0.6f);
+    assert(active.size() == 481);
+    assert(std::abs(active.back().x - active.front().x) < 1e-6f);
+    assert(std::abs(active.back().y - active.front().y) < 1e-6f);
     // Mode 6: rotated and clipped line, using LEFT channel, not L+R average.
     SoundInfo stereo{};
     PresetFeedback linePreset{};

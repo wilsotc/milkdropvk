@@ -15,7 +15,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(15, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(19, len({c['pair'] for c in cases if 'pair' in c}))
 
     def test_composite_shader_filter_order_and_uniform_wiring(self):
         shader = (ROOT / 'shaders/composite.frag').read_text()
@@ -31,6 +31,12 @@ class FixtureCompatibilityTests(unittest.TestCase):
         self.assertIn('classic_composite::flags(presetFeedback_)', renderer)
         self.assertIn('ubo.uvDiagnostic[3]', renderer)
         self.assertIn('ubo.uvDiagnostic.w', shader)
+        # Video echo samples the same current image in the presentation pass
+        # and must precede gamma and all nonlinear effects.
+        self.assertLess(shader.index('vec3 echoed = texture(currentFrame, uv).rgb;'), positions[0])
+        self.assertIn('ubo.echoParams[0] = presetFeedback_.videoEchoAlpha', renderer)
+        self.assertIn('ubo.echoParams[1] = presetFeedback_.videoEchoZoom', renderer)
+        self.assertIn('ubo.echoParams[2]', renderer)
 
     def test_wrong_setting_fails_instead_of_being_reported_as_supported(self):
         output = compat.check_fields('fixture.feedback',

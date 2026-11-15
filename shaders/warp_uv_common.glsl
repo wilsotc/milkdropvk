@@ -10,7 +10,8 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 motion;        // dx, dy, cx, cy
     vec4 style;         // sx, sy, warp, reserved
     vec4 meshDebug;     // cols, rows, destination grid, address mode
-    vec4 uvDiagnostic;  // view mode, reserved ...
+    vec4 uvDiagnostic;  // stage diagnostic, invert, gamma, classic filter flags
+    vec4 echoParams; // alpha, zoom, signed orientation, reserved
 } ubo;
 
 vec2 globalWarpUV(vec2 uv) {

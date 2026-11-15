@@ -871,6 +871,13 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     // std140 float slot as a lossless integer flag mask (values 0..7).
     ubo.uvDiagnostic[3] = presetFeedbackActive_
         ? static_cast<float>(classic_composite::flags(presetFeedback_)) : 0.0f;
+    // Sample the completed current feedback image a second time during the
+    // final composite; no extra FBO or texture copy is necessary.
+    if (presetFeedbackActive_) {
+        ubo.echoParams[0] = presetFeedback_.videoEchoAlpha;
+        ubo.echoParams[1] = presetFeedback_.videoEchoZoom;
+        ubo.echoParams[2] = static_cast<float>(presetFeedback_.videoEchoOrientation);
+    }
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
         reportEffectiveUvMapping(ubo);
     }

@@ -63,22 +63,26 @@ inline std::vector<WaveVertex> makeCircularMilkdropWave(
         v.a = preset.waveA;
     }
 
-    // projectM's 4-tap interpolating smoothing doubles the point count.
-    // Preserve the original positions as every other point.
+    // Mode 0 is a closed circle. The Vulkan wave pipeline draws LINE_STRIP,
+    // not LINE_LOOP; an omitted closing segment leaves a visible moving seam.
+    // Interpolate across the wrap using the same four taps as every other
+    // segment. Modulo indexing also avoids clamping at the seam.
     std::vector<WaveVertex> vertices;
-    vertices.reserve(kCircleSamples * 2 - 1);
+    vertices.reserve(kCircleSamples * 2 + 1);
     for (int i = 0; i < kCircleSamples; ++i) {
         vertices.push_back(basic[i]);
-        if (i == kCircleSamples - 1) break;
-        const auto& a = basic[std::max(0, i - 1)];
+        const auto& a = basic[(i + kCircleSamples - 1) % kCircleSamples];
         const auto& b = basic[i];
-        const auto& c = basic[i + 1];
-        const auto& d = basic[std::min(kCircleSamples - 1, i + 2)];
+        const auto& c = basic[(i + 1) % kCircleSamples];
+        const auto& d = basic[(i + 2) % kCircleSamples];
         WaveVertex mid = b;
         mid.x = -0.075f * a.x + 0.575f * b.x + 0.575f * c.x - 0.075f * d.x;
         mid.y = -0.075f * a.y + 0.575f * b.y + 0.575f * c.y - 0.075f * d.y;
         vertices.push_back(mid);
     }
+    // Closing vertex is intentionally repeated: LINE_STRIP connects it to
+    // the preceding wrapped midpoint without touching any other wave mode.
+    vertices.push_back(vertices.front());
     return vertices;
 }
 

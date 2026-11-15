@@ -16,7 +16,7 @@
           "waveY": 0.5
         },
         "waveform": {
-          "circleVertexCount": 479,
+          "circleVertexCount": 481,
           "circleFirstX": 0.28125,
           "circleFirstY": 0
         }
@@ -670,6 +670,171 @@
         ]
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_alpha_off.milk",
+      "preset": "echo_alpha_off.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoAlpha": 0.0,
+          "videoEchoZoom": 2.0,
+          "videoEchoOrientation": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_alpha"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_alpha_on.milk",
+      "preset": "echo_alpha_on.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoAlpha": 0.65
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_alpha"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_zoom_1x.milk",
+      "preset": "echo_zoom_1x.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoZoom": 1.0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_zoom"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_zoom_2x.milk",
+      "preset": "echo_zoom_2x.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoZoom": 2.0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_zoom"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_orientation_normal.milk",
+      "preset": "echo_orientation_normal.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoOrientation": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_orient_0_1"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_orientation_horizontal.milk",
+      "preset": "echo_orientation_horizontal.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoOrientation": 1
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_orient_0_1"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_orientation_vertical.milk",
+      "preset": "echo_orientation_vertical.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoOrientation": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_orient_2_3"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_orientation_both.milk",
+      "preset": "echo_orientation_both.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoOrientation": 3
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware",
+      "pair": "echo_orient_2_3"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_zoom_out.milk",
+      "preset": "echo_zoom_out.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "feedback": {
+          "videoEchoZoom": 0.5
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware"
+    },
+    {
+      "group": "video_echo",
+      "path": "tests/fixtures/milkdrop/compositing/echo_per_frame.milk",
+      "preset": "echo_per_frame.milk",
+      "feature": "fVideoEchoAlpha/fVideoEchoZoom/nVideoEchoOrientation",
+      "notes": "Video echo is a presentation-only second sample of the completed current-frame image; GPU output not verified",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0.0,
+            "feedback": {
+              "videoEchoAlpha": 0.0,
+              "videoEchoZoom": 1.0,
+              "videoEchoOrientation": 0
+            }
+          },
+          {
+            "time": 2.0,
+            "feedback": {
+              "videoEchoAlpha": 0.65,
+              "videoEchoZoom": 2.0,
+              "videoEchoOrientation": 3
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware"
     }
   ],
   "semantic_schema_version": 1,

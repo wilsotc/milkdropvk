@@ -15,6 +15,9 @@ struct PresetFeedback {
     float rot = 0.002f;
     float decay = 0.975f;
     float gamma = 2.0f; // fGammaAdj: additive presentation brightness, not power-law gamma
+    float videoEchoAlpha = 0.0f; // fVideoEchoAlpha: opacity of presentation-only second layer
+    float videoEchoZoom = 2.0f;  // fVideoEchoZoom: second layer size (1 = unchanged)
+    int videoEchoOrientation = 0; // nVideoEchoOrientation: horizontal/vertical flip flags
     float dx = 0.0f;
     float dy = 0.0f;
     float cx = 0.5f;

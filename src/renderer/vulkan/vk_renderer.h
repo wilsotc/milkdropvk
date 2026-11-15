@@ -72,8 +72,9 @@ private:
         float style[4] = {1.0f, 1.0f, 0.0f, 0.0f}; // sx,sy,warp,-
         float meshDebug[4] = {64.0f, 48.0f, 0.0f, 0.0f}; // cols,rows,grid,address
         float uvDiagnostic[4] = {}; // stage mode, invert output, gamma, classic filter bits
+        float echoParams[4] = {0.0f, 2.0f, 0.0f, 0.0f}; // alpha, zoom, orient, reserved
     };
-    static_assert(sizeof(GlobalUniforms) == 112);
+    static_assert(sizeof(GlobalUniforms) == 128);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);
@@ -81,6 +82,7 @@ private:
     static_assert(offsetof(GlobalUniforms, style) == 64);
     static_assert(offsetof(GlobalUniforms, meshDebug) == 80);
     static_assert(offsetof(GlobalUniforms, uvDiagnostic) == 96);
+    static_assert(offsetof(GlobalUniforms, echoParams) == 112);
 
     struct GpuWaveVertex {
         float pos[2];

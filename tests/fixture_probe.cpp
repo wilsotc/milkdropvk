@@ -81,6 +81,9 @@ int main(int argc, char** argv) {
                   << ",\"rot\":" << f.rot
                   << ",\"decay\":" << f.decay
                   << ",\"gamma\":" << f.gamma
+                  << ",\"videoEchoAlpha\":" << f.videoEchoAlpha
+                  << ",\"videoEchoZoom\":" << f.videoEchoZoom
+                  << ",\"videoEchoOrientation\":" << f.videoEchoOrientation
                   << ",\"waveMode\":" << f.waveMode
                   << ",\"waveScale\":" << f.waveScale
                   << ",\"waveX\":" << f.waveX
