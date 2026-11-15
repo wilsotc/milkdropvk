@@ -1,0 +1,15 @@
+[preset00]
+fGammaAdj=1
+fDecay=0.95
+zoom=1
+rot=0
+dx=0
+dy=0
+nWaveMode=0
+fWaveAlpha=0
+shapecode_0_enabled=1
+shapecode_0_sides=3
+shapecode_0_x=0.25
+shapecode_1_enabled=1
+shapecode_1_sides=4
+shapecode_1_x=0.75

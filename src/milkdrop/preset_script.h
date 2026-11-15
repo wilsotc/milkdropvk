@@ -2,8 +2,10 @@
 
 #include "milkdrop/preset_expression.h"
 #include "renderer/render_types.h"
+#include "milkdrop/custom_shape_geometry.h"
 
 #include <cstddef>
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,11 +41,22 @@ public:
                                   unsigned rows, float maxOffset) const;
     const std::vector<std::string>& warnings() const { return warnings_; }
     double variable(const std::string& name) const;
+    // Four independent untextured custom-shape slots, evaluated once per frame.
+    std::vector<ShapeVertex> customShapeGeometry(const FrameInfo& frame) const;
 
 private:
     static std::string assembleGpuVertexSource(const std::string&, const std::vector<std::string>&);
     void refreshFeedback();
     static void installBuiltins(PresetProgram::Variables& vars, const FrameInfo&, const SoundInfo&);
+
+    struct ShapeSlot {
+        bool declared = false;
+        PresetProgram::Variables base;
+        PresetProgram::Variables variables;
+        PresetProgram init;
+        PresetProgram perFrame;
+    };
+    std::array<ShapeSlot, 4> shapes_{};
 
     bool loaded_ = false;
     PresetFeedback feedback_{};

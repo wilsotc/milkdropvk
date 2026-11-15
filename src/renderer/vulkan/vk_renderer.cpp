@@ -208,7 +208,7 @@ bool VkRenderer::updateWarpMeshBuffer() {
 }
 
 bool VkRenderer::createShapeResources() {
-	const VkDeviceSize size = sizeof(GpuShapeVertex) * 8192;
+	const VkDeviceSize size = sizeof(GpuShapeVertex) * kMaxShapeVertices;
 
 	for (auto& frame : frames_) {
 		if (!createBuffer(size,
@@ -375,7 +375,8 @@ void VkRenderer::drawWaveStrips(const std::vector<WaveVertex>& vertices,
 }
 
 void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
-	pendingShapes_ = vertices;
+    // Multiple geometry batches share the same feedback shape buffer.
+    pendingShapes_.insert(pendingShapes_.end(), vertices.begin(), vertices.end());
 }
 
 void VkRenderer::drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) {
@@ -1939,14 +1940,6 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                             frame.gpuTimestampPool, kGpuQueryWarpEnd);
 
-    if (frame.shapeVertexCount >= 3) {
-        const VkDeviceSize offset = 0;
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shapePipeline_);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
-                                0, 1, &frame.warpDescriptorSet, 0, nullptr);
-        vkCmdBindVertexBuffers(cmd, 0, 1, &frame.shapeBuffer, &offset);
-        vkCmdDraw(cmd, frame.shapeVertexCount, 1, 0, 0);
-    }
     if (frame.waveVertexCount > 1) {
         const VkDeviceSize offset = 0;
         const bool dots = presetFeedbackActive_ && presetFeedback_.waveDots;
@@ -1966,6 +1959,14 @@ bool VkRenderer::recordAndSubmitDraw() {
             const auto& range = plan.ranges[i];
             vkCmdDraw(cmd, range.count, 1, range.first, 0);
         }
+    }
+    if (frame.shapeVertexCount >= 3) {
+        const VkDeviceSize offset = 0;
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shapePipeline_);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
+                                0, 1, &frame.warpDescriptorSet, 0, nullptr);
+        vkCmdBindVertexBuffers(cmd, 0, 1, &frame.shapeBuffer, &offset);
+        vkCmdDraw(cmd, frame.shapeVertexCount, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
     if (timestamps)

@@ -1,0 +1,16 @@
+[preset00]
+fGammaAdj=1
+fDecay=0.95
+zoom=1
+rot=0
+dx=0
+dy=0
+nWaveMode=0
+fWaveAlpha=0
+shapecode_0_enabled=1
+shapecode_0_sides=5
+shapecode_0_x=0.5
+shapecode_0_rad=0.2
+shape_0_init1=t1=0.2;
+per_frame_1=q1=0.1+0.15*above(time,1);
+shape_0_per_frame1=x=q1+t1;

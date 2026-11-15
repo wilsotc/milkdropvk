@@ -1,0 +1,11 @@
+[preset00]
+ob_size=0.1
+ob_r=1
+ob_a=0
+ib_size=0.05
+ib_a=0
+mv_x=2
+mv_y=2
+mv_a=0
+mv_l=0
+per_frame_1=ob_a=above(time,1); ib_a=above(time,1); mv_a=above(time,1); mv_l=2*above(time,1);

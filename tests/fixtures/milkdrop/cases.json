@@ -835,8 +835,373 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "GPU echo blend and UV orientation not independently verified on hardware"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/outer_border_alpha_off.milk",
+      "preset": "outer_border_alpha_off.milk",
+      "feature": "ob_a",
+      "pair": "outer_border_alpha",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "outerBorderA": 0.0
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/outer_border_alpha_on.milk",
+      "preset": "outer_border_alpha_on.milk",
+      "feature": "ob_a",
+      "pair": "outer_border_alpha",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "outerBorderA": 0.8
+        },
+        "probe": {
+          "borderVertexCount": 24,
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/inner_border_alpha_off.milk",
+      "preset": "inner_border_alpha_off.milk",
+      "feature": "ib_a",
+      "pair": "inner_border_alpha",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "innerBorderA": 0.0
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/inner_border_alpha_on.milk",
+      "preset": "inner_border_alpha_on.milk",
+      "feature": "ib_a",
+      "pair": "inner_border_alpha",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "innerBorderA": 0.7
+        },
+        "probe": {
+          "borderVertexCount": 24,
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_alpha_off.milk",
+      "preset": "motion_alpha_off.milk",
+      "feature": "mv_a",
+      "pair": "motion_alpha",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "mvA": 0.0
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_alpha_on.milk",
+      "preset": "motion_alpha_on.milk",
+      "feature": "mv_a",
+      "pair": "motion_alpha",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "mvA": 1.0
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 72
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_length_zero.milk",
+      "preset": "motion_length_zero.milk",
+      "feature": "mv_l",
+      "pair": "motion_length",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "mvL": 0.0
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 72
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_length_long.milk",
+      "preset": "motion_length_long.milk",
+      "feature": "mv_l",
+      "pair": "motion_length",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "mvL": 3.0
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 72
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_offset_x_left.milk",
+      "preset": "motion_offset_x_left.milk",
+      "feature": "mv_dx",
+      "pair": "motion_offset_x",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "mvDX": -0.1
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 72
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_offset_x_right.milk",
+      "preset": "motion_offset_x_right.milk",
+      "feature": "mv_dx",
+      "pair": "motion_offset_x",
+      "notes": "Isolated classic augmentation; expected geometry is CPU-tested, Vulkan rendering remains unverified",
+      "semantic_expectations": {
+        "feedback": {
+          "mvDX": 0.1
+        },
+        "probe": {
+          "borderVertexCount": 0,
+          "motionVertexCount": 72
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "The feedback attachment draw and real-time animation require Vulkan verification"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/augmentations_per_frame.milk",
+      "preset": "augmentations_per_frame.milk",
+      "feature": "ob_a/ib_a/mv_a/mv_l per_frame EEL",
+      "notes": "Per-frame variables update geometry independently at t=0 and t=2",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0,
+            "feedback": {
+              "outerBorderA": 0,
+              "innerBorderA": 0,
+              "mvA": 0,
+              "mvL": 0
+            }
+          },
+          {
+            "time": 2,
+            "feedback": {
+              "outerBorderA": 1,
+              "innerBorderA": 1,
+              "mvA": 1,
+              "mvL": 2
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_legacy_on.milk",
+      "preset": "motion_legacy_on.milk",
+      "feature": "bMotionVectorsOn compatibility fallback",
+      "semantic_expectations": {
+        "feedback": {
+          "mvA": 1,
+          "mvX": 4,
+          "mvY": 3
+        },
+        "probe": {
+          "motionVertexCount": 72
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_legacy_overridden.milk",
+      "preset": "motion_legacy_overridden.milk",
+      "feature": "explicit mv_a overrides legacy boolean",
+      "semantic_expectations": {
+        "feedback": {
+          "mvA": 0
+        },
+        "probe": {
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_disabled.milk",
+      "preset": "shape_disabled.milk",
+      "feature": "shapecode_0_enabled",
+      "notes": "Untextured, non-additive custom shape geometry: CPU/EEL fixture, GPU output not yet visually verified",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 0,
+          "customShapeFirstX": 0,
+          "customShapeFirstY": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified",
+      "pair": "custom_shape_enabled"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_enabled.milk",
+      "preset": "shape_enabled.milk",
+      "feature": "shapecode_0_enabled",
+      "notes": "Untextured, non-additive custom shape geometry: CPU/EEL fixture, GPU output not yet visually verified",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeFirstX": -0.2,
+          "customShapeFirstY": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified",
+      "pair": "custom_shape_enabled"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_border_off.milk",
+      "preset": "shape_border_off.milk",
+      "feature": "shapecode_0_border_a",
+      "notes": "Untextured, non-additive custom shape geometry: CPU/EEL fixture, GPU output not yet visually verified",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeFirstX": -0.2,
+          "customShapeFirstY": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified",
+      "pair": "custom_shape_border_alpha"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_border_on.milk",
+      "preset": "shape_border_on.milk",
+      "feature": "shapecode_0_border_a",
+      "notes": "Untextured, non-additive custom shape geometry: CPU/EEL fixture, GPU output not yet visually verified",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 45,
+          "customShapeFirstX": -0.2,
+          "customShapeFirstY": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified",
+      "pair": "custom_shape_border_alpha"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_dynamic.milk",
+      "preset": "shape_dynamic.milk",
+      "feature": "shape_0_per_frame1",
+      "notes": "Untextured, non-additive custom shape geometry: CPU/EEL fixture, GPU output not yet visually verified",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 15,
+          "customShapeFirstY": 0
+        },
+        "frames": [
+          {
+            "time": 0,
+            "probe": {
+              "customShapeFirstX": -0.4
+            }
+          },
+          {
+            "time": 2,
+            "probe": {
+              "customShapeFirstX": -0.1
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_two_slots.milk",
+      "preset": "shape_two_slots.milk",
+      "feature": "shapecode_1_enabled",
+      "notes": "Untextured, non-additive custom shape geometry: CPU/EEL fixture, GPU output not yet visually verified",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 21,
+          "customShapeFirstX": -0.5,
+          "customShapeFirstY": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Custom shape GPU alpha-blended polygon output is not independently verified"
     }
   ],
   "semantic_schema_version": 1,
-  "semantic_scope": "CPU production parser, per-frame EEL, per-pixel CPU mesh and native mode-0 silent waveform; no claims of Vulkan visual fidelity"
+  "semantic_scope": "CPU production parser, EEL, geometric rendering primitives for waveform and classic border/motion-vector overlays. No claims of actual Vulkan pixel output."
 }

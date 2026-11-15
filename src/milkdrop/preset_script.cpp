@@ -1,5 +1,6 @@
 #include "milkdrop/preset_script.h"
 #include "milkdrop/classic_video_echo_math.h"
+#include "milkdrop/custom_shape_geometry.h"
 
 #include <algorithm>
 #include <cctype>
@@ -26,6 +27,8 @@ std::string baseName(const std::string& key) {
         {"fgammaadj", "gamma"},
         {"fvideoechoalpha", "echo_alpha"}, {"fvideoechozoom", "echo_zoom"},
         {"nvideoechoorientation", "echo_orient"},
+        {"nmotionvectorsx", "mv_x"}, {"nmotionvectorsy", "mv_y"},
+        {"bmotionvectorson", "mv_enabled"},
         {"fwarpamount", "warp"}, {"fwaver", "wave_r"},
         {"fwaveg", "wave_g"}, {"fwaveb", "wave_b"}, {"fwavealpha", "wave_a"},
         {"fwavescale", "wave_scale"}, {"fwavesmoothing", "wave_smoothing"},
@@ -39,7 +42,10 @@ std::string baseName(const std::string& key) {
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "gamma", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert", "brighten", "darken", "solarize"};
+    static const std::string names[] = {"zoom", "rot", "decay", "gamma", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert", "brighten", "darken", "solarize",
+        "ob_size", "ob_r", "ob_g", "ob_b", "ob_a",
+        "ib_size", "ib_r", "ib_g", "ib_b", "ib_a",
+        "mv_x", "mv_y", "mv_dx", "mv_dy", "mv_l", "mv_r", "mv_g", "mv_b", "mv_a", "mv_enabled"};
     return std::find(std::begin(names), std::end(names), s) != std::end(names);
 }
 int scriptIndex(const std::string& key, const std::string& prefix) {
@@ -74,6 +80,34 @@ std::string joinLegacy(const std::map<int, std::string>& lines) {
     }
     return out;
 }
+// MilkDrop numbers shape slots 0..3. Two script spellings occur in real
+// presets: shape_0_per_frame1 and shape_0_per_frame_1.
+int shapeKeySlot(const std::string& key, const std::string& prefix,
+                 std::string& suffix) {
+    if (!key.starts_with(prefix)) return -1;
+    const std::size_t start = prefix.size();
+    if (start >= key.size() || key[start] < '0' || key[start] > '3' ||
+        start + 1 >= key.size() || key[start+1] != '_') return -1;
+    suffix = key.substr(start + 2);
+    return key[start] - '0';
+}
+int shapeCodeIndex(const std::string& field, const std::string& prefix) {
+    const int compact = scriptIndex(field, prefix);
+    return compact >= 0 ? compact : scriptIndex(field, prefix + "_");
+}
+const std::array<std::pair<const char*, double>, 32>& shapeDefaults() {
+    static const std::array<std::pair<const char*, double>, 32> data{{
+        {"enabled",0},{"sides",4},{"additive",0},{"thickoutline",0},
+        {"textured",0},{"x",0.5},{"y",0.5},{"rad",0.1},{"ang",0},
+        {"tex_zoom",1},{"tex_ang",0},
+        {"r",1},{"g",1},{"b",1},{"a",1},
+        {"r2",1},{"g2",1},{"b2",1},{"a2",1},
+        {"border_r",1},{"border_g",1},{"border_b",1},{"border_a",0},
+        {"t1",0},{"t2",0},{"t3",0},{"t4",0},
+        {"t5",0},{"t6",0},{"t7",0},{"t8",0},{"num_inst",1}
+    }};
+    return data;
+}
 float bound(double x, float lo, float hi, float fallback) {
     if (!std::isfinite(x)) return fallback;
     return std::clamp(static_cast<float>(x), lo, hi);
@@ -100,6 +134,17 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             {"echo_alpha", defaults.videoEchoAlpha},
             {"echo_zoom", defaults.videoEchoZoom},
             {"echo_orient", defaults.videoEchoOrientation},
+            {"ob_size", defaults.outerBorderSize},
+            {"ob_r", defaults.outerBorderR}, {"ob_g", defaults.outerBorderG},
+            {"ob_b", defaults.outerBorderB}, {"ob_a", defaults.outerBorderA},
+            {"ib_size", defaults.innerBorderSize},
+            {"ib_r", defaults.innerBorderR}, {"ib_g", defaults.innerBorderG},
+            {"ib_b", defaults.innerBorderB}, {"ib_a", defaults.innerBorderA},
+            {"mv_x", defaults.mvX}, {"mv_y", defaults.mvY},
+            {"mv_dx", defaults.mvDX}, {"mv_dy", defaults.mvDY}, {"mv_l", defaults.mvL},
+            {"mv_r", defaults.mvR}, {"mv_g", defaults.mvG},
+            {"mv_b", defaults.mvB}, {"mv_a", defaults.mvA},
+            {"mv_enabled", 0.0},
             {"dx", defaults.dx}, {"dy", defaults.dy}, {"cx", defaults.cx},
             {"cy", defaults.cy}, {"sx", defaults.sx}, {"sy", defaults.sy},
             {"warp", defaults.warp}, {"wave_r", defaults.waveR},
@@ -119,10 +164,17 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     std::map<int, std::string> initLines;
     std::map<int, std::string> frameLines;
     std::map<int, std::string> pixelLines;
+    std::array<std::map<int, std::string>, 4> shapeInitLines{};
+    std::array<std::map<int, std::string>, 4> shapeFrameLines{};
+    for (auto& shape : candidate.shapes_)
+        for (const auto& [name, value] : shapeDefaults())
+            shape.base[name] = value;
+
     std::istringstream stream{std::string(source)};
     std::string line;
     bool inPreset = false;
     bool foundSection = false;
+    bool explicitMvAlpha = false;
     int ignoredSettings = 0, skippedVertex = 0, skippedShaders = 0;
     std::size_t lineNumber = 0;
     while (std::getline(stream, line)) {
@@ -141,6 +193,35 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         if (eq == std::string::npos) continue;
         const auto key = lower(trim(line.substr(0, eq)));
         const auto val = trim(line.substr(eq + 1));
+        std::string shapeField;
+        const int shapeStaticSlot = shapeKeySlot(key, "shapecode_", shapeField);
+        if (shapeStaticSlot >= 0) {
+            auto& shape = candidate.shapes_[shapeStaticSlot];
+            shape.declared = true;
+            if (!shape.base.contains(shapeField)) { ++skippedShaders; continue; }
+            char* end = nullptr;
+            const double numeric = std::strtod(val.c_str(), &end);
+            if (end == val.c_str() || !trim(end).empty() || !std::isfinite(numeric)) {
+                // Bad custom object fields must not prevent other valid parts
+                // of a large preset from loading.
+                candidate.warnings_.push_back("invalid custom shape field " + key + " ignored");
+                continue;
+            }
+            shape.base[shapeField] = numeric;
+            continue;
+        }
+        const int shapeCodeSlot = shapeKeySlot(key, "shape_", shapeField);
+        if (shapeCodeSlot >= 0) {
+            candidate.shapes_[shapeCodeSlot].declared = true;
+            const int shapeInitIndex = shapeCodeIndex(shapeField, "init") >= 0 ?
+                shapeCodeIndex(shapeField, "init") :
+                shapeCodeIndex(shapeField, "per_frame_init");
+            const int shapeFrameIndex = shapeCodeIndex(shapeField, "per_frame");
+            if (shapeInitIndex >= 0) shapeInitLines[shapeCodeSlot][shapeInitIndex] += val;
+            else if (shapeFrameIndex >= 0) shapeFrameLines[shapeCodeSlot][shapeFrameIndex] += val;
+            else ++skippedShaders;
+            continue;
+        }
         const int initIndex = scriptIndex(key, "per_frame_init_");
         const int frameIndex = scriptIndex(key, "per_frame_");
         const int pixelIndex = scriptIndex(key, "per_pixel_");
@@ -169,11 +250,16 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
                 return false;
             }
             vars[normalized] = numeric;
+            if (normalized == "mv_a") explicitMvAlpha = true;
         } else {
             ++ignoredSettings;
         }
     }
     if (!foundSection) { error = "No [preset00] section found"; return false; }
+    // MilkDrop 1.x bMotionVectorsOn is the fallback for absent mv_a.
+    // An explicit mv_a overrides it regardless of field order.
+    if (!explicitMvAlpha && vars["mv_enabled"] > 0.5)
+        vars["mv_a"] = 1.0;
     const auto compileSection = [&](const std::map<int, std::string>& lines,
                                     PresetProgram& program, const char* name) {
         if (program.compile(join(lines), error)) return true;
@@ -188,16 +274,46 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (!compileSection(initLines, candidate.init_, "per_frame_init")) return false;
     if (!compileSection(frameLines, candidate.perFrame_, "per_frame")) return false;
     if (!compileSection(pixelLines, candidate.perPixel_, "per_pixel")) return false;
+    for (std::size_t n = 0; n < candidate.shapes_.size(); ++n) {
+        auto& shape = candidate.shapes_[n];
+        if (!shape.declared) continue;
+        const std::string slotName = "shape_" + std::to_string(n);
+        // A malformed custom-shape script must not break an otherwise usable
+        // classic preset. Disable just that shape and report the limitation.
+        if (!compileSection(shapeInitLines[n], shape.init, (slotName + "_init").c_str()) ||
+            !compileSection(shapeFrameLines[n], shape.perFrame,
+                            (slotName + "_per_frame").c_str())) {
+            candidate.warnings_.push_back(error + "; custom shape slot disabled");
+            shape.declared = false;
+            error.clear();
+        }
+    }
     candidate.variables_ = candidate.base_;
     candidate.init_.execute(candidate.variables_);
     for (const auto& [key, value] : candidate.variables_) {
         if (isParameter(key)) candidate.base_[key] = value;
     }
+    for (auto& shape : candidate.shapes_) {
+        if (!shape.declared) continue;
+        shape.variables = shape.base;
+        for (int q = 1; q <= 32; ++q) {
+            const std::string name = "q" + std::to_string(q);
+            shape.variables[name] = candidate.variable(name);
+        }
+        shape.init.execute(shape.variables);
+        for (auto& [key, value] : shape.base)
+            if (shape.variables.contains(key)) value = shape.variables[key];
+        if (shape.base["enabled"] > 0.5 &&
+            (shape.base["textured"] > 0.5 || shape.base["additive"] > 0.5 ||
+             shape.base["thickoutline"] > 0.5 || shape.base["num_inst"] > 1.0))
+            candidate.warnings_.push_back(
+                "custom shape texture/additive/thick outline/multiple instances not fully supported");
+    }
     candidate.refreshFeedback();
     candidate.loaded_ = true;
     if (ignoredSettings) candidate.warnings_.push_back(std::to_string(ignoredSettings) + " unsupported static/metadata fields ignored");
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
-    if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " custom shape/wave/shader fields skipped (not implemented)");
+    if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " unsupported custom wave/shape/shader fields skipped");
     if (candidate.feedback_.waveMode != 0 && candidate.feedback_.waveMode != 1 && candidate.feedback_.waveMode != 2 && candidate.feedback_.waveMode != 3 && candidate.feedback_.waveMode != 4 && candidate.feedback_.waveMode != 5 && candidate.feedback_.waveMode != 6 && candidate.feedback_.waveMode != 7)
         candidate.warnings_.push_back("native waveform geometry supports nWaveMode=0, 1, 2, 3, 4, 5, 6, and 7; other modes retain a legacy fallback");
     // GPU support is optional; unsupported constructs keep the CPU renderer.
@@ -236,6 +352,21 @@ void PresetScript::update(const FrameInfo& frame, const SoundInfo& sound) {
     for (const auto& [key, value] : base_) variables_[key] = value;
     installBuiltins(variables_, frame, sound);
     perFrame_.execute(variables_);
+    for (auto& shape : shapes_) {
+        if (!shape.declared) continue;
+        // Each shape has its own EEL pool. Inherit only q1..q32 and audio
+        // builtins from this frame's preset scope; local user vars persist.
+        for (const auto& [key,value] : shape.base)
+            shape.variables[key] = value;
+        for (int q = 1; q <= 32; ++q) {
+            const std::string name = "q" + std::to_string(q);
+            if (const auto it = variables_.find(name); it != variables_.end())
+                shape.variables[name] = it->second;
+            else shape.variables[name] = 0.0;
+        }
+        installBuiltins(shape.variables, frame, sound);
+        shape.perFrame.execute(shape.variables);
+    }
     refreshFeedback();
 }
 
@@ -250,6 +381,25 @@ void PresetScript::refreshFeedback() {
     // MilkDrop 2 clamps fGammaAdj to [0, 8]; it is additive brightness,
     // not an exponent for an sRGB transfer function.
     feedback_.gamma = bound(get("gamma"), 0.0f, 8.0f, 2.0f);
+    feedback_.outerBorderSize = bound(get("ob_size"), 0.0f, 0.5f, 0.0f);
+    feedback_.outerBorderR = bound(get("ob_r"), 0.0f, 1.0f, 0.0f);
+    feedback_.outerBorderG = bound(get("ob_g"), 0.0f, 1.0f, 0.0f);
+    feedback_.outerBorderB = bound(get("ob_b"), 0.0f, 1.0f, 0.0f);
+    feedback_.outerBorderA = bound(get("ob_a"), 0.0f, 1.0f, 0.0f);
+    feedback_.innerBorderSize = bound(get("ib_size"), 0.0f, 0.5f, 0.0f);
+    feedback_.innerBorderR = bound(get("ib_r"), 0.0f, 1.0f, 0.0f);
+    feedback_.innerBorderG = bound(get("ib_g"), 0.0f, 1.0f, 0.0f);
+    feedback_.innerBorderB = bound(get("ib_b"), 0.0f, 1.0f, 0.0f);
+    feedback_.innerBorderA = bound(get("ib_a"), 0.0f, 1.0f, 0.0f);
+    feedback_.mvX = bound(get("mv_x"), 0.0f, 64.0f, 12.0f);
+    feedback_.mvY = bound(get("mv_y"), 0.0f, 48.0f, 9.0f);
+    feedback_.mvDX = bound(get("mv_dx"), -1.0f, 1.0f, 0.0f);
+    feedback_.mvDY = bound(get("mv_dy"), -1.0f, 1.0f, 0.0f);
+    feedback_.mvL = bound(get("mv_l"), 0.0f, 5.0f, 1.0f);
+    feedback_.mvR = bound(get("mv_r"), 0.0f, 1.0f, 1.0f);
+    feedback_.mvG = bound(get("mv_g"), 0.0f, 1.0f, 1.0f);
+    feedback_.mvB = bound(get("mv_b"), 0.0f, 1.0f, 1.0f);
+    feedback_.mvA = bound(get("mv_a"), 0.0f, 1.0f, 0.0f);
     feedback_.videoEchoAlpha = bound(get("echo_alpha"), 0.0f, 1.0f, 0.0f);
     feedback_.videoEchoZoom = bound(get("echo_zoom"), 0.001f, 1000.0f, 2.0f);
     // MilkDrop truncates EEL values then uses signed modulo-four semantics.
@@ -279,6 +429,33 @@ void PresetScript::refreshFeedback() {
     feedback_.brighten = get("brighten") > 0.5;
     feedback_.darken = get("darken") > 0.5;
     feedback_.solarize = get("solarize") > 0.5;
+}
+
+std::vector<ShapeVertex> PresetScript::customShapeGeometry(const FrameInfo& frame) const {
+    std::vector<ShapeVertex> out;
+    for (const auto& shape : shapes_) {
+        if (!shape.declared) continue;
+        const auto get = [&](const char* name, double def) {
+            const auto it = shape.variables.find(name);
+            return it != shape.variables.end() && std::isfinite(it->second) ? it->second : def;
+        };
+        custom_shape::Params p;
+        p.enabled = get("enabled", 0) > 0.5;
+        p.sides = static_cast<int>(bound(get("sides",4),3,100,4));
+        p.x = get("x",0.5); p.y = get("y",0.5);
+        p.rad = get("rad",0.1); p.ang = get("ang",0);
+        const auto color = [&](const char* r, const char* g, const char* b, const char* a) {
+            return std::array<float,4>{bound(get(r,1),0,1,1),
+                bound(get(g,1),0,1,1), bound(get(b,1),0,1,1),
+                bound(get(a,1),0,1,1)};
+        };
+        p.center = color("r","g","b","a");
+        p.edge = color("r2","g2","b2","a2");
+        p.border = color("border_r","border_g","border_b","border_a");
+        const auto vertices = custom_shape::triangles(p, frame);
+        out.insert(out.end(), vertices.begin(), vertices.end());
+    }
+    return out;
 }
 
 double PresetScript::variable(const std::string& name) const {

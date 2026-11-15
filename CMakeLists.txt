@@ -238,6 +238,26 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixture_compatibility_test.py" -q)
     endif()
 
+    add_executable(custom_shape_geometry_test
+        tests/custom_shape_geometry_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(custom_shape_geometry_test PRIVATE src)
+    target_compile_options(custom_shape_geometry_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME custom_shape_geometry COMMAND custom_shape_geometry_test)
+
+    add_executable(classic_overlay_geometry_test
+        tests/classic_overlay_geometry_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(classic_overlay_geometry_test PRIVATE src)
+    target_compile_options(classic_overlay_geometry_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME classic_overlay_geometry COMMAND classic_overlay_geometry_test)
+
     add_executable(preset_script_test
         tests/preset_script_test.cpp
         src/milkdrop/preset_script.cpp

@@ -2,6 +2,7 @@
 // No SDL, Vulkan, audio daemon, graphics device, or reference renderer needed.
 #include "milkdrop/preset_script.h"
 #include "milkdrop/waveform_geometry.h"
+#include "milkdrop/classic_overlay_geometry.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,6 +38,9 @@ int main(int argc, char** argv) {
         SoundInfo silence{};
         script.update(frame, silence);
         const PresetFeedback& f = script.feedback();
+        const auto shapeGeometry = script.customShapeGeometry(frame);
+        const auto borderGeometry = classic_overlay::borders(f);
+        const auto motionGeometry = classic_overlay::motionVectors(f, frame, silence);
         const auto mesh = script.buildWarpMesh(frame, silence, 8, 6);
         double maxMeshOffset = 0.0;
         for (const auto& v : mesh)
@@ -81,6 +85,16 @@ int main(int argc, char** argv) {
                   << ",\"rot\":" << f.rot
                   << ",\"decay\":" << f.decay
                   << ",\"gamma\":" << f.gamma
+                  << ",\"outerBorderSize\":" << f.outerBorderSize
+                  << ",\"outerBorderA\":" << f.outerBorderA
+                  << ",\"innerBorderSize\":" << f.innerBorderSize
+                  << ",\"innerBorderA\":" << f.innerBorderA
+                  << ",\"mvX\":" << f.mvX
+                  << ",\"mvY\":" << f.mvY
+                  << ",\"mvDX\":" << f.mvDX
+                  << ",\"mvDY\":" << f.mvDY
+                  << ",\"mvL\":" << f.mvL
+                  << ",\"mvA\":" << f.mvA
                   << ",\"videoEchoAlpha\":" << f.videoEchoAlpha
                   << ",\"videoEchoZoom\":" << f.videoEchoZoom
                   << ",\"videoEchoOrientation\":" << f.videoEchoOrientation
@@ -96,7 +110,12 @@ int main(int argc, char** argv) {
                   << ",\"brighten\":" << (f.brighten ? "true" : "false")
                   << ",\"darken\":" << (f.darken ? "true" : "false")
                   << ",\"solarize\":" << (f.solarize ? "true" : "false")
-                  << "},\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
+                  << "},\"customShapeVertexCount\":" << shapeGeometry.size()
+                  << ",\"customShapeFirstX\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().x)
+                  << ",\"customShapeFirstY\":" << (shapeGeometry.empty() ? 0.f : shapeGeometry.front().y)
+                  << ",\"borderVertexCount\":" << borderGeometry.size()
+                  << ",\"motionVertexCount\":" << motionGeometry.size()
+                  << ",\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
                   << ",\"hasGpuWarp\":" << (script.hasGpuWarp() ? "true" : "false")
                   << ",\"meshMaxOffset\":" << maxMeshOffset
                   << ",\"circleVertexCount\":" << circle.size();

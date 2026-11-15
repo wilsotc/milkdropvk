@@ -58,7 +58,7 @@ public:
 private:
     static constexpr std::uint32_t kMaxFramesInFlight = 2;
     static constexpr std::uint32_t kMaxWaveVertexCount = 1024;
-    static constexpr std::uint32_t kMaxShapeVertices = 8192;
+    static constexpr std::uint32_t kMaxShapeVertices = 32768; // 64x48 motion-vector quads + borders + debug bars
     static constexpr std::uint32_t kMaxWarpMeshVertices = 128 * 96 * 6;
 
     // Matches the std140 block shared by feedback.frag and composite.frag.

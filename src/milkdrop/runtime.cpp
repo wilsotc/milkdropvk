@@ -1,5 +1,6 @@
 #include "milkdrop/runtime.h"
 #include "milkdrop/waveform_geometry.h"
+#include "milkdrop/classic_overlay_geometry.h"
 #include <iostream>
 #include <chrono>
 #include <algorithm>
@@ -112,6 +113,14 @@ void MilkdropRuntime::render(IRenderer& renderer) {
         case DebugWaveMode::SpectrumBars:
             renderSpectrumBars(renderer);
             break;
+    }
+    if (preset_.loaded()) {
+        auto customShapes = preset_.customShapeGeometry(currentFrame_);
+        if (!customShapes.empty()) renderer.drawShapes(customShapes);
+    }
+    if (preset_.loaded()) {
+        auto overlays = classic_overlay::generate(preset_.feedback(), currentFrame_, currentSound_);
+        if (!overlays.empty()) renderer.drawShapes(overlays);
     }
 }
 

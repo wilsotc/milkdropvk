@@ -3,7 +3,7 @@
 
 This intentionally does NOT compare reference screenshots or use image MAE.
 It verifies fixture isolation, parsing/alias mapping, per-frame EEL, CPU
-per-pixel warp effects, gamma/invert/brighten/darken/solarize parameter state and native
+per-pixel warp effects, classic compositing plus border/motion-vector geometry and native
 mode-0/1/2/3/4/5/6/7 silent waveform geometry. Vulkan/output
 features are reported as NOT_VERIFIED or KNOWN_UNSUPPORTED, never as passed.
 """
@@ -38,6 +38,13 @@ PAIR_FIELDS = {
     'echo_zoom': 'fVideoEchoZoom',
     'echo_orient_0_1': 'nVideoEchoOrientation',
     'echo_orient_2_3': 'nVideoEchoOrientation',
+    'outer_border_alpha': 'ob_a',
+    'inner_border_alpha': 'ib_a',
+    'motion_alpha': 'mv_a',
+    'motion_length': 'mv_l',
+    'motion_offset_x': 'mv_dx',
+    'custom_shape_enabled': 'shapecode_0_enabled',
+    'custom_shape_border_alpha': 'shapecode_0_border_a',
 }
 
 
@@ -158,6 +165,8 @@ def analyze(manifest: Path, probe: Path) -> dict:
                     issues += check_fields(f'{name}@{time}.feedback', state['feedback'], spec['feedback'])
                 if 'feedback' in frame_spec:
                     issues += check_fields(f'{name}@{time}.feedback', state['feedback'], frame_spec['feedback'])
+                if 'probe' in frame_spec:
+                    issues += check_fields(f'{name}@{time}.probe', state, frame_spec['probe'])
                 if 'probe' in spec:
                     issues += check_fields(f'{name}@{time}.probe', state, spec['probe'])
                 if 'waveform' in spec:

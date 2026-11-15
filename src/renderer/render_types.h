@@ -15,6 +15,16 @@ struct PresetFeedback {
     float rot = 0.002f;
     float decay = 0.975f;
     float gamma = 2.0f; // fGammaAdj: additive presentation brightness, not power-law gamma
+    // Classic borders are contiguous rings on the recursive feedback canvas.
+    float outerBorderSize = 0.0f;
+    float outerBorderR = 0.0f, outerBorderG = 0.0f, outerBorderB = 0.0f, outerBorderA = 0.0f;
+    float innerBorderSize = 0.0f;
+    float innerBorderR = 0.0f, innerBorderG = 0.0f, innerBorderB = 0.0f, innerBorderA = 0.0f;
+    // Motion-vector grid count may be fractional. Alpha controls visibility;
+    // mvL scales trails, while mvDX and mvDY move the grid itself.
+    float mvX = 12.0f, mvY = 9.0f;
+    float mvDX = 0.0f, mvDY = 0.0f, mvL = 1.0f;
+    float mvR = 1.0f, mvG = 1.0f, mvB = 1.0f, mvA = 0.0f;
     float videoEchoAlpha = 0.0f; // fVideoEchoAlpha: opacity of presentation-only second layer
     float videoEchoZoom = 2.0f;  // fVideoEchoZoom: second layer size (1 = unchanged)
     int videoEchoOrientation = 0; // nVideoEchoOrientation: horizontal/vertical flip flags
