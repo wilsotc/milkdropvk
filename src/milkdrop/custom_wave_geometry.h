@@ -7,10 +7,10 @@
 #include <cmath>
 #include <vector>
 
-// First implementation of MilkDrop custom waves: per-frame + per-point EEL,
-// audio/spectrum source, sep, smoothing, sample counts, dots and blend selection.
-// AudioAnalyzer provides normalized PCM, not the original DirectX byte range;
-// the normalization below is intentional and is not an extra /128 conversion.
+// Classic custom-wave audio sampling with safe, deterministic buffer indexing.
+// SoundInfo PCM is normalized [-1,1], while original MilkDrop wave data used
+// signed ~8-bit units. The 0.004 * 128 correction belongs here, not in the
+// shared analyzer (which also feeds all eight built-in waveform modes).
 namespace custom_wave {
 struct Params {
     bool enabled = false;
@@ -18,10 +18,10 @@ struct Params {
     bool dots = false;
     bool additive = false;
     bool thick = false;
-    int samples = 256;
+    int samples = 512;
     int sep = 0;
     float scaling = 1.0f;
-    float smoothing = 0.0f;
+    float smoothing = 0.5f;
     float r = 1, g = 1, b = 1, a = 1;
 };
 
@@ -36,10 +36,10 @@ inline Params params(const PresetProgram::Variables& vars) {
     p.dots = finiteOr(vars, "busedots", 0) > 0.5;
     p.additive = finiteOr(vars, "badditive", 0) > 0.5;
     p.thick = finiteOr(vars, "bdrawthick", 0) > 0.5;
-    p.samples = static_cast<int>(std::clamp(finiteOr(vars, "samples", 256), 0.0, 512.0));
+    p.samples = static_cast<int>(std::clamp(finiteOr(vars, "samples", 512), 0.0, 512.0));
     p.sep = static_cast<int>(std::clamp(finiteOr(vars, "sep", 0), -256.0, 256.0));
     p.scaling = static_cast<float>(std::clamp(finiteOr(vars, "scaling", 1), 0.0, 100.0));
-    p.smoothing = static_cast<float>(std::clamp(finiteOr(vars, "smoothing", 0), 0.0, 1.0));
+    p.smoothing = static_cast<float>(std::clamp(finiteOr(vars, "smoothing", 0.5), 0.0, 1.0));
     p.r = static_cast<float>(finiteOr(vars, "r", 1));
     p.g = static_cast<float>(finiteOr(vars, "g", 1));
     p.b = static_cast<float>(finiteOr(vars, "b", 1));
@@ -47,8 +47,6 @@ inline Params params(const PresetProgram::Variables& vars) {
     return p;
 }
 
-// Sampling is bounded, finite, and interpolated across each channel. sep is
-// applied symmetrically, in PCM sample units, never to the spectrum bins.
 // The original MilkDrop custom-wave renderer converts each per-point RGBA
 // channel to an unsigned 8-bit value by truncating and masking, not by
 // clamping to [0,1]. EEL routinely produces over-range/negative colours.
@@ -74,6 +72,65 @@ inline float audioAt(const SoundInfo& sound, bool spectrum, int channel, double 
     return (std::isfinite(a) && std::isfinite(b)) ? a + (b-a)*f : 0.0f;
 }
 
+// MilkDrop uses a centered, contiguous 480-sample PCM window and a 512-bin
+// spectrum. Both are drawn with an independent point count of up to 512.
+// SoundInfo keeps 576 PCM values for the other built-in waveform modes. Center
+// the 480-sample custom-wave window within that buffer.
+constexpr int kClassicPcmSamples = 480;
+constexpr int kClassicSpectrumSamples = kSpectrumBins;
+static_assert(kWaveformSamples >= kClassicPcmSamples);
+constexpr int kPcmWindowStart = (kWaveformSamples - kClassicPcmSamples) / 2;
+
+// Original custom-wave scaling: 0.004 * 8-bit signed PCM, or 0.15 * spectrum.
+// PCM arrives from PipeWire/AudioAnalyzer as signed normalized floats, hence
+// 0.004 * 128 = 0.512. Spectrum magnitude's analyzer normalization is not yet
+// identical to MilkDrop's FFT pipeline; this factor matches the preset model.
+constexpr float kNormalizedPcmScale = 0.004f * 128.0f;
+constexpr float kSpectrumScale = 0.15f;
+
+struct AudioPair { float left = 0.0f; float right = 0.0f; };
+
+inline AudioPair sourceSamples(const SoundInfo& sound, const Params& p,
+                               int point, int count) {
+    if (count <= 0 || point < 0 || point >= count) return {};
+    if (p.spectrum) {
+        // The classic step is (512 - sep) / nSamples, truncated per point,
+        // *not* a linear interpolation over all 511 bins. A negative or
+        // overlarge sep would overrun the source in the original; clamp it.
+        const int sep = std::clamp(p.sep, 0, kClassicSpectrumSamples - 1);
+        const double step = static_cast<double>(kClassicSpectrumSamples - sep) / count;
+        const int index = std::clamp(static_cast<int>(point * step), 0,
+                                     kClassicSpectrumSamples - 1);
+        return {audioAt(sound, true, 0, index), audioAt(sound, true, 1, index)};
+    }
+
+    // In the valid legacy range, samples are *contiguous*, with PCM channels
+    // shifted by half the stereo separation, in opposite directions.
+    // Keep each channel fully inside the central 480-value source window.
+    if (count <= kClassicPcmSamples) {
+        const int maxSeparation = kClassicPcmSamples - count;
+        const int sep = std::clamp(p.sep, -maxSeparation, maxSeparation);
+        const int center = kPcmWindowStart + (kClassicPcmSamples - count) / 2;
+        const int leftIndex = center + point - sep / 2;
+        const int rightIndex = center + point + sep / 2;
+        return {audioAt(sound, false, 0, leftIndex),
+                audioAt(sound, false, 1, rightIndex)};
+    }
+
+    // MilkDrop 2's 480/512 clamp discrepancy could read before its PCM array.
+    // Preserve the 512 requested EEL points safely by interpolating inside the
+    // 480-value window; no out-of-bounds values or fabricated blank tail.
+    const double index = kPcmWindowStart +
+        static_cast<double>(point) * (kClassicPcmSamples - 1) / (count - 1);
+    return {audioAt(sound, false, 0, index), audioAt(sound, false, 1, index)};
+}
+
+// MilkDrop uses sqrt(0.98 * smoothing) for the fraction of the *previous*
+// filtered sample. This differs considerably from directly using smoothing.
+inline float previousSampleWeight(float smoothing) {
+    return std::sqrt(0.98f * std::clamp(smoothing, 0.0f, 1.0f));
+}
+
 inline CustomWaveDraw geometry(const SoundInfo& sound, const PresetFeedback& feedback,
                               const Params& params, PresetProgram::Variables variables,
                               const PresetProgram& perPoint) {
@@ -83,24 +140,22 @@ inline CustomWaveDraw geometry(const SoundInfo& sound, const PresetFeedback& fee
     result.thick = params.thick;
     if (!params.enabled || params.samples <= 0) return result;
     const int count = params.samples;
-    const int maxIndex = params.spectrum ? kSpectrumBins-1 : kWaveformSamples-1;
-    // Original MilkDrop's PCM source is in different units. In normalized PCM
-    // a factor near 0.5 replaces its raw-byte multiplier; spectrum uses the
-    // documented factor 0.15. Per-point equations can override all positions.
-    const float levelScale = (params.spectrum ? .15f : .5f) * params.scaling * feedback.waveScale;
+    const float levelScale = (params.spectrum ? kSpectrumScale : kNormalizedPcmScale)
+                           * params.scaling * feedback.waveScale;
+    const float oldWeight = previousSampleWeight(params.smoothing);
+    const float newWeight = 1.0f - oldWeight;
     std::vector<WaveVertex> raw;
     raw.reserve(count);
     float leftSmooth = 0, rightSmooth = 0;
     for (int i = 0; i < count; ++i) {
         const double t = count == 1 ? 0.0 : double(i) / (count-1);
-        const double idx = t * maxIndex;
-        const double shift = params.spectrum ? 0.0 : 0.5*params.sep;
-        const float l = audioAt(sound, params.spectrum, 0, idx+shift)*levelScale;
-        const float r = audioAt(sound, params.spectrum, 1, idx-shift)*levelScale;
+        const auto pcm = sourceSamples(sound, params, i, count);
+        const float l = pcm.left * levelScale;
+        const float r = pcm.right * levelScale;
         if (i == 0) { leftSmooth = l; rightSmooth = r; }
         else {
-            leftSmooth = l * (1-params.smoothing) + leftSmooth*params.smoothing;
-            rightSmooth = r * (1-params.smoothing) + rightSmooth*params.smoothing;
+            leftSmooth = l * newWeight + leftSmooth * oldWeight;
+            rightSmooth = r * newWeight + rightSmooth * oldWeight;
         }
         variables["sample"] = t;
         variables["value1"] = leftSmooth;

@@ -1664,6 +1664,157 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "Vulkan alpha blend with wrapped negative opacity needs visual verification"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/pcm_center.milk",
+      "preset": "pcm_center.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "PCM source window is centered; no interpolation of samples 0..575",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveVertexCount": 4,
+          "customWaveFirstX": 0.256,
+          "customWaveFirstY": -0.512
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_pcm_sep"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/pcm_sep_4.milk",
+      "preset": "pcm_sep_4.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "Stereo sep offsets the PCM channels in opposite directions",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveFirstX": -0.512,
+          "customWaveFirstY": 0.768
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_pcm_sep"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/smoothing_zero.milk",
+      "preset": "smoothing_zero.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "No smoothing: second point uses the next PCM sample directly",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveSecondX": 0.512,
+          "customWaveSecondY": 0.256
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_smoothing"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/smoothing_one.milk",
+      "preset": "smoothing_one.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "Smoothing uses sqrt(.98 * smoothing) for previous-sample weight",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveSecondX": 0.25857292962274137,
+          "customWaveSecondY": -0.5042812111317759
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_smoothing"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/spectrum_full.milk",
+      "preset": "spectrum_full.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "Spectrum sample step spans 512 FFT bins",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveFirstX": 0.075,
+          "customWaveSecondX": 0.3
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_spectrum_span"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/spectrum_half.milk",
+      "preset": "spectrum_half.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "Spectrum sep changes bin coverage and sample step",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveFirstX": 0.075,
+          "customWaveSecondX": 0.15
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_spectrum_span"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/scaling_one.milk",
+      "preset": "scaling_one.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "Normalized PCM amplitude uses .004*128 before custom scaling",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveFirstX": 0.256
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_scale"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/scaling_two.milk",
+      "preset": "scaling_two.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "Custom scaling multiplies normalized PCM amplitude",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveFirstX": 0.512
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified",
+      "pair": "custom_wave_audio_scale"
+    },
+    {
+      "group": "custom_wave_audio",
+      "path": "tests/fixtures/milkdrop/custom_wave_audio/pcm_512_safe.milk",
+      "preset": "pcm_512_safe.milk",
+      "feature": "custom wave deterministic audio source sampling",
+      "notes": "512 requested PCM points are safely interpolated from the 480-value source window",
+      "semantic_expectations": {
+        "probe_signal": "stereo_calibration_v1",
+        "probe": {
+          "customWaveVertexCount": 512,
+          "customWaveDots": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified"
     }
   ],
   "semantic_schema_version": 1,

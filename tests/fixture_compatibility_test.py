@@ -15,7 +15,21 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(36, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(40, len({c['pair'] for c in cases if 'pair' in c}))
+
+    def test_custom_wave_audio_fixtures_are_deterministic_and_isolated(self):
+        import json
+        cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
+        audio_cases = [c for c in cases if c.get('group') == 'custom_wave_audio']
+        self.assertEqual(9, len(audio_cases))
+        self.assertTrue(all(c['semantic_expectations'].get('probe_signal') ==
+                            'stereo_calibration_v1' for c in audio_cases))
+        self.assertIn('command.append(signal)',
+                      (ROOT / 'scripts/fixture_compatibility.py').read_text())
+        sampler = (ROOT / 'src/milkdrop/custom_wave_geometry.h').read_text()
+        self.assertIn('kClassicPcmSamples = 480', sampler)
+        self.assertIn('previousSampleWeight(params.smoothing)', sampler)
+        self.assertIn('kNormalizedPcmScale = 0.004f * 128.0f', sampler)
 
     def test_composite_shader_filter_order_and_uniform_wiring(self):
         shader = (ROOT / 'shaders/composite.frag').read_text()

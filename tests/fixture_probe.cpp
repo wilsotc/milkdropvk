@@ -15,8 +15,8 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    if (argc != 3) {
-        std::cerr << "Usage: fixture_probe PRESET.milk TIME_SECONDS\n";
+    if (argc != 3 && argc != 4) {
+        std::cerr << "Usage: fixture_probe PRESET.milk TIME_SECONDS [stereo_calibration_v1]\n";
         return 2;
     }
     try {
@@ -36,12 +36,40 @@ int main(int argc, char** argv) {
         frame.width = 1600;
         frame.height = 900;
         SoundInfo silence{};
+        // An optional, deterministic PCM/FFT pattern for audio-driven .milk
+        // semantic fixtures. Zero audio remains the default for all prior
+        // fixtures, so their existing expectations cannot change silently.
+        if (argc == 4) {
+            if (std::string(argv[3]) != "stereo_calibration_v1")
+                throw std::invalid_argument("unknown deterministic audio fixture");
+            // Four-sample custom-wave window at 286..289 of our 576 PCM
+            // values, and stereo-separation offsets at 284 and 288.
+            silence.waveform[0][284] = -0.5f;
+            silence.waveform[0][285] = -0.25f;
+            silence.waveform[0][286] = 0.25f;
+            silence.waveform[0][287] = 0.5f;
+            silence.waveform[0][288] = 1.0f;
+            silence.waveform[1][286] = -0.5f;
+            silence.waveform[1][287] = 0.25f;
+            silence.waveform[1][288] = 0.75f;
+            silence.waveform[1][289] = 1.0f;
+            silence.spectrum[0][0] = 0.25f;
+            silence.spectrum[0][64] = 0.5f;
+            silence.spectrum[0][128] = 1.0f;
+            silence.spectrum[0][256] = 2.0f;
+        }
         script.update(frame, silence);
         const PresetFeedback& f = script.feedback();
         const auto shapeGeometry = script.customShapeGeometry(frame);
         const auto customWaves = script.customWaveGeometry(silence);
         std::size_t customWaveVertices = 0;
         for (const auto& w : customWaves) customWaveVertices += w.vertices.size();
+        const WaveVertex* secondCustomPoint = nullptr;
+        if (!customWaves.empty()) {
+            const auto& w = customWaves.front();
+            const std::size_t index = w.dots ? 1u : 2u;
+            if (index < w.vertices.size()) secondCustomPoint = &w.vertices[index];
+        }
         const auto borderGeometry = classic_overlay::borders(f);
         const auto motionGeometry = classic_overlay::motionVectors(f, frame, silence);
         const auto mesh = script.buildWarpMesh(frame, silence, 8, 6);
@@ -121,6 +149,8 @@ int main(int argc, char** argv) {
                   << ",\"customWaveFirstR\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().r)
                   << ",\"customWaveFirstG\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().g)
                   << ",\"customWaveFirstB\":" << (customWaves.empty() ? 0.f : customWaves[0].vertices.front().b)
+                  << ",\"customWaveSecondX\":" << (secondCustomPoint ? secondCustomPoint->x : 0.0f)
+                  << ",\"customWaveSecondY\":" << (secondCustomPoint ? secondCustomPoint->y : 0.0f)
                   << ",\"customWaveDots\":" << (!customWaves.empty() && customWaves[0].dots ? "true" : "false")
                   << ",\"customWaveAdditive\":" << (!customWaves.empty() && customWaves[0].additive ? "true" : "false")
                   << ",\"customWaveThick\":" << (!customWaves.empty() && customWaves[0].thick ? "true" : "false")

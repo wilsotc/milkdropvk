@@ -111,9 +111,9 @@ const std::array<std::pair<const char*, double>, 32>& shapeDefaults() {
 }
 const std::array<std::pair<const char*, double>, 21>& waveDefaults() {
     static const std::array<std::pair<const char*, double>, 21> data{{
-        {"enabled",0},{"samples",256},{"bspectrum",0},{"busedots",0},
+        {"enabled",0},{"samples",512},{"bspectrum",0},{"busedots",0},
         {"bdrawthick",0},{"badditive",0},{"sep",0},{"scaling",1},
-        {"smoothing",0},{"r",1},{"g",1},{"b",1},{"a",1},
+        {"smoothing",0.5},{"r",1},{"g",1},{"b",1},{"a",1},
         {"t1",0},{"t2",0},{"t3",0},{"t4",0},
         {"t5",0},{"t6",0},{"t7",0},{"t8",0}
     }};

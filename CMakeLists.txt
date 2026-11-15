@@ -248,6 +248,15 @@ if(BUILD_TESTING)
     target_compile_options(custom_wave_geometry_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME custom_wave_geometry COMMAND custom_wave_geometry_test)
 
+    # Deterministic PCM/spectrum mapping, smoothing, scaling and safe 512-PCM
+    # behavior. These checks run with assertions enabled in Release builds.
+    add_executable(custom_wave_audio_mapping_test
+        tests/custom_wave_audio_mapping_test.cpp
+        src/milkdrop/preset_expression.cpp)
+    target_include_directories(custom_wave_audio_mapping_test PRIVATE src)
+    target_compile_options(custom_wave_audio_mapping_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME custom_wave_audio_mapping COMMAND custom_wave_audio_mapping_test)
+
     add_executable(wave_raster_passes_test tests/wave_raster_passes_test.cpp)
     target_include_directories(wave_raster_passes_test PRIVATE src)
     target_compile_options(wave_raster_passes_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

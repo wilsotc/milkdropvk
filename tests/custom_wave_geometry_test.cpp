@@ -28,14 +28,15 @@ int main() {
     params.samples=0;
     assert(custom_wave::geometry(sound, PresetFeedback{}, params, {}, point).vertices.empty());
     params.samples=4; params.dots=false;
-    sound.waveform[0][0]=1;
+    const int centered = custom_wave::kPcmWindowStart + (custom_wave::kClassicPcmSamples - 4) / 2;
+    sound.waveform[0][centered]=1;
     assert(point.compile("x=.5+value1;y=.5+value2;",error));
     trace=custom_wave::geometry(sound,PresetFeedback{},params,{},point);
-    assert(near(trace.vertices[0].x,1)); // normalized PCM multiplied by .5, then x -> NDC
+    assert(near(trace.vertices[0].x,1.024)); // signed normalized PCM * 0.512, then NDC
     assert(near(trace.vertices[0].y,0));
-    sound.waveform[1][0]=-.5f;
+    sound.waveform[1][centered]=-.5f;
     trace=custom_wave::geometry(sound,PresetFeedback{},params,{},point);
-    assert(near(trace.vertices[0].y,-.5));
+    assert(near(trace.vertices[0].y,-.512));
     // Spectrum path reads FFT data rather than PCM and uses independent scaling.
     params.spectrum=true;
     sound.spectrum[0][0]=2;

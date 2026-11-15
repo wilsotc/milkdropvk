@@ -55,6 +55,10 @@ PAIR_FIELDS = {
     'custom_wave_color_wrap': 'wave_0_per_point2',
     'custom_wave_additive': 'wavecode_0_bAdditive',
     'custom_wave_spectrum': 'wavecode_0_bSpectrum',
+    'custom_wave_audio_pcm_sep': 'wavecode_0_sep',
+    'custom_wave_audio_smoothing': 'wavecode_0_smoothing',
+    'custom_wave_audio_spectrum_span': 'wavecode_0_sep',
+    'custom_wave_audio_scale': 'wavecode_0_scaling',
 }
 
 
@@ -132,8 +136,12 @@ def check_fields(label: str, actual: dict, expected: dict) -> list[str]:
     return failures
 
 
-def run_probe(executable: Path, preset: Path, time: float) -> dict:
-    result = subprocess.run([str(executable), str(preset), f'{time:.17g}'],
+def run_probe(executable: Path, preset: Path, time: float,
+              signal: str | None = None) -> dict:
+    command = [str(executable), str(preset), f'{time:.17g}']
+    if signal is not None:
+        command.append(signal)
+    result = subprocess.run(command,
                             text=True, capture_output=True, check=False, timeout=20)
     if result.returncode:
         raise RuntimeError(f'probe failed for {preset.name} at t={time}: '
@@ -170,7 +178,7 @@ def analyze(manifest: Path, probe: Path) -> dict:
             frame_specs = spec.get('frames', [{'time': 0.0}])
             for frame_spec in frame_specs:
                 time = frame_spec['time']
-                state = run_probe(probe, paths[name], time)
+                state = run_probe(probe, paths[name], time, spec.get('probe_signal'))
                 if 'feedback' in spec:
                     issues += check_fields(f'{name}@{time}.feedback', state['feedback'], spec['feedback'])
                 if 'feedback' in frame_spec:
