@@ -90,6 +90,9 @@ int main(int argc, char** argv) {
                   << ",\"waveAdditive\":" << (f.waveAdditive ? "true" : "false")
                   << ",\"texWrap\":" << (f.texWrap ? "true" : "false")
                   << ",\"invert\":" << (f.invert ? "true" : "false")
+                  << ",\"brighten\":" << (f.brighten ? "true" : "false")
+                  << ",\"darken\":" << (f.darken ? "true" : "false")
+                  << ",\"solarize\":" << (f.solarize ? "true" : "false")
                   << "},\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
                   << ",\"hasGpuWarp\":" << (script.hasGpuWarp() ? "true" : "false")
                   << ",\"meshMaxOffset\":" << maxMeshOffset

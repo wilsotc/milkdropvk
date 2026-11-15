@@ -1,4 +1,5 @@
 #include "renderer/vulkan/vk_renderer.h"
+#include "milkdrop/classic_composite_math.h"
 #include "renderer/wave_strip_plan.h"
 #include "renderer/warp_uv_math.h"
 
@@ -866,6 +867,10 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     // fGammaAdj is a presentation-only additive brightness setting.
     // No preset means neutral display, preserving the original demo output.
     ubo.uvDiagnostic[2] = presetFeedbackActive_ ? presetFeedback_.gamma : 1.0f;
+    // Three classic nonlinear composite operations use the last unused
+    // std140 float slot as a lossless integer flag mask (values 0..7).
+    ubo.uvDiagnostic[3] = presetFeedbackActive_
+        ? static_cast<float>(classic_composite::flags(presetFeedback_)) : 0.0f;
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
         reportEffectiveUvMapping(ubo);
     }

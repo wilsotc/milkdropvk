@@ -167,6 +167,38 @@ per_frame_1=gamma=if(above(time,1),gamma+0.75,gamma);
     gammaEquation.update(frame, sound);
     assert(near(gammaEquation.feedback().gamma, 8.0));
 
+    // Nonlinear presentation flags are static .milk aliases and dynamic
+    // per_frame EEL variables. They reset to their base each frame.
+    PresetScript compositeFlags;
+    assert(compositeFlags.loadText(R"([preset00]
+bBrighten=1
+bDarken=0
+bSolarize=0
+per_frame_1=brighten=below(time,1);darken=above(time,1);solarize=above(time,1);
+)", error));
+    assert(compositeFlags.feedback().brighten);
+    assert(!compositeFlags.feedback().darken);
+    assert(!compositeFlags.feedback().solarize);
+    frame.timeSeconds = 2.0;
+    compositeFlags.update(frame, sound);
+    assert(!compositeFlags.feedback().brighten);
+    assert(compositeFlags.feedback().darken);
+    assert(compositeFlags.feedback().solarize);
+    frame.timeSeconds = 0.5;
+    compositeFlags.update(frame, sound);
+    assert(compositeFlags.feedback().brighten);
+    assert(!compositeFlags.feedback().darken);
+    assert(!compositeFlags.feedback().solarize);
+    assert(near(compositeFlags.variable("brighten"), 1.0));
+    PresetScript staticComposite;
+    assert(staticComposite.loadText("[preset00]\nbBrighten=1\nbDarken=1\nbSolarize=1\n", error));
+    assert(staticComposite.feedback().brighten && staticComposite.feedback().darken &&
+           staticComposite.feedback().solarize);
+    PresetScript defaultComposite;
+    assert(defaultComposite.loadText("[preset00]\n", error));
+    assert(!defaultComposite.feedback().brighten && !defaultComposite.feedback().darken &&
+           !defaultComposite.feedback().solarize);
+
     PresetProgram program;
     PresetProgram::Variables vars;
     assert(program.compile("a=2^3^2; b=-2^2; c=(5>2?7:9); d=10;d%=3;", error));

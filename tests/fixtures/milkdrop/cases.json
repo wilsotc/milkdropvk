@@ -506,7 +506,9 @@
       "feature": "bInvert",
       "pair": "invert",
       "semantic_expectations": {
-        "feedback": {"invert": false},
+        "feedback": {
+          "invert": false
+        },
         "probe": {
           "hasPerPixel": false
         }
@@ -521,13 +523,153 @@
       "pair": "invert",
       "notes": "Parsed as a static or per-frame output flag; inverted presentation still requires GPU verification",
       "semantic_expectations": {
-        "feedback": {"invert": true},
+        "feedback": {
+          "invert": true
+        },
         "probe": {
           "hasPerPixel": false
         }
       },
       "rendering_status": "not_verified",
       "rendering_gap": "bInvert is applied in the Vulkan composite pass; GPU output not yet verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/brighten_off.milk",
+      "preset": "brighten_off.milk",
+      "feature": "bBrighten",
+      "pair": "brighten",
+      "notes": "Classic presentation brighten; GPU visual behavior not yet verified",
+      "semantic_expectations": {
+        "feedback": {
+          "brighten": false
+        },
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/brighten_on.milk",
+      "preset": "brighten_on.milk",
+      "feature": "bBrighten",
+      "pair": "brighten",
+      "notes": "Classic presentation brighten; GPU visual behavior not yet verified",
+      "semantic_expectations": {
+        "feedback": {
+          "brighten": true
+        },
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/darken_off.milk",
+      "preset": "darken_off.milk",
+      "feature": "bDarken",
+      "pair": "darken",
+      "notes": "Classic presentation darken; GPU visual behavior not yet verified",
+      "semantic_expectations": {
+        "feedback": {
+          "darken": false
+        },
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/darken_on.milk",
+      "preset": "darken_on.milk",
+      "feature": "bDarken",
+      "pair": "darken",
+      "notes": "Classic presentation darken; GPU visual behavior not yet verified",
+      "semantic_expectations": {
+        "feedback": {
+          "darken": true
+        },
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/solarize_off.milk",
+      "preset": "solarize_off.milk",
+      "feature": "bSolarize",
+      "pair": "solarize",
+      "notes": "Classic presentation solarize; GPU visual behavior not yet verified",
+      "semantic_expectations": {
+        "feedback": {
+          "solarize": false
+        },
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/solarize_on.milk",
+      "preset": "solarize_on.milk",
+      "feature": "bSolarize",
+      "pair": "solarize",
+      "notes": "Classic presentation solarize; GPU visual behavior not yet verified",
+      "semantic_expectations": {
+        "feedback": {
+          "solarize": true
+        },
+        "probe": {
+          "hasPerPixel": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/filters_per_frame.milk",
+      "preset": "filters_per_frame.milk",
+      "feature": "dynamic bBrighten/bDarken/bSolarize",
+      "notes": "Exercise each per-frame EEL switch; GPU pipeline still not visually verified",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0.5,
+            "feedback": {
+              "brighten": true,
+              "darken": false,
+              "solarize": false
+            }
+          },
+          {
+            "time": 1.5,
+            "feedback": {
+              "brighten": false,
+              "darken": true,
+              "solarize": false
+            }
+          },
+          {
+            "time": 2.5,
+            "feedback": {
+              "brighten": false,
+              "darken": true,
+              "solarize": true
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

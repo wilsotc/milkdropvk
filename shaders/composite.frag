@@ -19,6 +19,20 @@ void main() {
     // is equivalent to all whole-unit and fractional additive passes,
     // ignoring intermediate 8-bit quantization. It never enters feedback.
     result = clamp(result * ubo.uvDiagnostic.z, vec3(0.0), vec3(1.0));
+    // Classic fixed-function filters run in this exact order after gamma.
+    // The bit mask is packed by classic_composite::flags into the spare
+    // fourth component of the existing std140 vec4 (no UBO layout change).
+    int filters = int(ubo.uvDiagnostic.w + 0.5);
+    if ((filters & 1) != 0) { // bBrighten
+        vec3 inverted = vec3(1.0) - result;
+        result = vec3(1.0) - inverted * inverted;
+    }
+    if ((filters & 2) != 0) { // bDarken
+        result *= result;
+    }
+    if ((filters & 4) != 0) { // bSolarize
+        result = 2.0 * result * (vec3(1.0) - result);
+    }
     // bInvert is a presentation-only MilkDrop output operation. Apply it
     // after the feedback buffer is rendered, never during feedback sampling.
     if (ubo.uvDiagnostic.y > 0.5) {

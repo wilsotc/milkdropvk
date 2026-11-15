@@ -15,7 +15,22 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(12, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(15, len({c['pair'] for c in cases if 'pair' in c}))
+
+    def test_composite_shader_filter_order_and_uniform_wiring(self):
+        shader = (ROOT / 'shaders/composite.frag').read_text()
+        renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
+        positions = [shader.index(token) for token in (
+            'result * ubo.uvDiagnostic.z',
+            'if ((filters & 1) != 0)',
+            'if ((filters & 2) != 0)',
+            'if ((filters & 4) != 0)',
+            'if (ubo.uvDiagnostic.y > 0.5)',
+        )]
+        self.assertEqual(sorted(positions), positions)
+        self.assertIn('classic_composite::flags(presetFeedback_)', renderer)
+        self.assertIn('ubo.uvDiagnostic[3]', renderer)
+        self.assertIn('ubo.uvDiagnostic.w', shader)
 
     def test_wrong_setting_fails_instead_of_being_reported_as_supported(self):
         output = compat.check_fields('fixture.feedback',

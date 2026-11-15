@@ -37,6 +37,9 @@ struct PresetFeedback {
     bool waveThick = false;
     bool texWrap = false; // MilkDrop bTexWrap: repeat feedback at texture boundaries
     bool invert = false; // MilkDrop bInvert: invert final presented RGB, not feedback history
+    bool brighten = false; // bBrighten: 1 - (1 - c)^2 (presentation only)
+    bool darken = false;   // bDarken: c^2 (presentation only)
+    bool solarize = false; // bSolarize: 2 * c * (1 - c) (presentation only)
 };
 
 // A preset-specific GLSL vertex program. The CPU runs per-frame EEL, while
