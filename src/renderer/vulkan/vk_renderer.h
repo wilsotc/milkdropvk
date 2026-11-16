@@ -190,6 +190,9 @@ private:
     bool createFeedbackTargets();
     void destroyFeedbackTargets();
     bool initializeFeedbackImages();
+    bool createBlurTargets();
+    void destroyBlurTargets();
+    void recordBlurPyramid(VkCommandBuffer cmd, VkImage source, VkExtent2D sourceExtent);
     void updateFeedbackDescriptorSets(FrameResources& frame, std::uint32_t readIndex,
                                       std::uint32_t writeIndex);
 
@@ -253,6 +256,17 @@ private:
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkRenderPass feedbackRenderPass_ = VK_NULL_HANDLE;
     std::array<FeedbackTarget, 2> feedbackTargets_{};
+    // Downsampling chain: 1/2, 1/4, and 1/8 of feedback resolution.
+    // Reused between warp and composite in queue order, never concurrently.
+    struct BlurTarget {
+        VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+        VkExtent2D extent{};
+    };
+    std::array<BlurTarget, 3> blurTargets_{};
+    bool blurPyramidInitialized_ = false;
+    bool blurAvailable_ = false;
     VkSampler feedbackSampler_ = VK_NULL_HANDLE;
     VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;
     VkFormat feedbackFormat_ = VK_FORMAT_R8G8B8A8_UNORM;

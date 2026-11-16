@@ -141,7 +141,7 @@ bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32
 		return false;
 	}
 
-	if (!createFramebuffers() || !createFeedbackTargets()) {
+	if (!createFramebuffers() || !createFeedbackTargets() || !createBlurTargets()) {
 		shutdown();
 		return false;
 	}
@@ -321,6 +321,7 @@ void VkRenderer::shutdown() {
 	destroyWavePipeline();
 	destroyGraphicsPipeline();
 	destroyFramebuffers();
+    destroyBlurTargets();
     destroyFeedbackTargets();
     destroyFeedbackRenderPass();
 	destroyRenderPass();
@@ -482,7 +483,10 @@ void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
     compiledPresetWarp_.clear();
     compiledPresetMeshWarp_.clear();
     compiledPresetComposite_.clear();
-    if (!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty()) {
+    if (shaders.blurWarp > 0 && !blurAvailable_)
+        std::cerr << "[shader] warp GetBlur unavailable; using classic warp\n";
+    if (!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() &&
+        (shaders.blurWarp == 0 || blurAvailable_)) {
         if (compilePresetFragment(shaders.warpFullscreen, "preset_warp_fs") &&
             compilePresetFragment(shaders.warpMesh, "preset_warp_mesh")) {
             compiledPresetWarp_ = "preset_warp_fs.frag.spv";
@@ -501,6 +505,9 @@ void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
                 compiledPresetMeshWarp_.clear();
             } else {
                 std::cerr << "[shader] programmable warp active\n";
+                if (shaders.blurWarp > 0)
+                    std::cerr << "[blur] warp feedback pyramid active (level "
+                              << shaders.blurWarp << ")\n";
             }
             if (presetWarpMesh_ != VK_NULL_HANDLE && !gpuMeshSpirvPath_.empty()) {
                 if (!createFullscreenPipeline(compiledPresetMeshWarp_.c_str(), feedbackRenderPass_,
@@ -512,7 +519,9 @@ void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
             std::cerr << "[shader] warp GLSL compilation failed; using classic warp\n";
         }
     }
-    if (!shaders.composite.empty()) {
+    if (shaders.blurComposite > 0 && !blurAvailable_)
+        std::cerr << "[shader] composite GetBlur unavailable; using classic presentation\n";
+    if (!shaders.composite.empty() && (shaders.blurComposite == 0 || blurAvailable_)) {
         if (compilePresetFragment(shaders.composite, "preset_composite")) {
             compiledPresetComposite_ = "preset_composite.frag.spv";
             if (!createFullscreenPipeline(compiledPresetComposite_.c_str(), renderPass_,
@@ -521,6 +530,9 @@ void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
                 std::cerr << "[shader] composite GPU pipeline failed; using classic presentation\n";
             } else {
                 std::cerr << "[shader] programmable composite active\n";
+                if (shaders.blurComposite > 0)
+                    std::cerr << "[blur] composite feedback pyramid active (level "
+                              << shaders.blurComposite << ")\n";
             }
         } else {
             std::cerr << "[shader] composite GLSL compilation failed; using classic presentation\n";
@@ -1165,13 +1177,14 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     destroyWavePipeline();
     destroyGraphicsPipeline();
     destroyFramebuffers();
+    destroyBlurTargets();
     destroyFeedbackTargets();
     destroyFeedbackRenderPass();
     destroyRenderPass();
 
     if (!swapchain_.recreate(context_, width, height)) return false;
     if (!createRenderPass() || !createFeedbackRenderPass()) return false;
-    if (!createFramebuffers() || !createFeedbackTargets()) return false;
+    if (!createFramebuffers() || !createFeedbackTargets() || !createBlurTargets()) return false;
     if (!createGraphicsPipeline() || !createWavePipeline() ||
         !createShapePipeline() || !createCompositePipeline()) return false;
     if (!gpuMeshSpirvPath_.empty() &&
@@ -1300,7 +1313,8 @@ bool VkRenderer::createFeedbackTargets() {
         imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
         imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
         imageInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                          VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         if (vkCreateImage(context_.device(), &imageInfo, nullptr, &target.image) != VK_SUCCESS)
             return false;
@@ -1382,6 +1396,156 @@ void VkRenderer::destroyFeedbackTargets() {
             vkFreeMemory(context_.device(), target.memory, nullptr);
         target = {};
     }
+}
+
+// Stage 5: three progressively downsampled, linearly filtered images.
+// The shared chain is rebuilt BEFORE warp using previous feedback, and/or
+// AFTER geometry using the completed feedback. When no shader calls GetBlur,
+// it is not updated. No intermediate level is fed back recursively.
+bool VkRenderer::createBlurTargets() {
+    VkFormatProperties properties{};
+    vkGetPhysicalDeviceFormatProperties(context_.physicalDevice(), feedbackFormat_, &properties);
+    const VkFormatFeatureFlags required = VK_FORMAT_FEATURE_BLIT_SRC_BIT |
+        VK_FORMAT_FEATURE_BLIT_DST_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+        VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+    if ((properties.optimalTilingFeatures & required) != required) {
+        std::cerr << "[vk] blur unavailable: linear-filtered blit unsupported; GetBlur shaders use fallback\n";
+        blurAvailable_ = false;
+        return true;
+    }
+    const auto unavailable = [&]() {
+        destroyBlurTargets();
+        std::cerr << "[vk] blur resource allocation failed; GetBlur shaders use fallback\n";
+        return true; // Classic renderer must remain usable.
+    };
+    auto width = swapchain_.extent().width;
+    auto height = swapchain_.extent().height;
+    for (auto& target : blurTargets_) {
+        width = std::max(1u, width / 2u);
+        height = std::max(1u, height / 2u);
+        target.extent = {width, height};
+        VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        imageInfo.imageType = VK_IMAGE_TYPE_2D;
+        imageInfo.format = feedbackFormat_;
+        imageInfo.extent = {width,height,1};
+        imageInfo.mipLevels = 1;
+        imageInfo.arrayLayers = 1;
+        imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+        imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+        imageInfo.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                          VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        if (vkCreateImage(context_.device(), &imageInfo, nullptr, &target.image) != VK_SUCCESS)
+            return unavailable();
+        VkMemoryRequirements requirements{};
+        vkGetImageMemoryRequirements(context_.device(), target.image, &requirements);
+        const auto type = findMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (type == UINT32_MAX) return unavailable();
+        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        alloc.allocationSize = requirements.size;
+        alloc.memoryTypeIndex = type;
+        if (vkAllocateMemory(context_.device(), &alloc, nullptr, &target.memory) != VK_SUCCESS)
+            return unavailable();
+        if (vkBindImageMemory(context_.device(), target.image, target.memory, 0) != VK_SUCCESS)
+            return unavailable();
+        VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        view.image = target.image;
+        view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view.format = feedbackFormat_;
+        view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        view.subresourceRange.levelCount = 1;
+        view.subresourceRange.layerCount = 1;
+        if (vkCreateImageView(context_.device(), &view, nullptr, &target.view) != VK_SUCCESS)
+            return unavailable();
+    }
+    blurPyramidInitialized_ = false;
+    blurAvailable_ = true;
+    return true;
+}
+
+void VkRenderer::destroyBlurTargets() {
+    if (context_.device() != VK_NULL_HANDLE) {
+        for (auto& target : blurTargets_) {
+            if (target.view != VK_NULL_HANDLE)
+                vkDestroyImageView(context_.device(), target.view, nullptr);
+            if (target.image != VK_NULL_HANDLE)
+                vkDestroyImage(context_.device(), target.image, nullptr);
+            if (target.memory != VK_NULL_HANDLE)
+                vkFreeMemory(context_.device(), target.memory, nullptr);
+        }
+    }
+    blurTargets_ = {};
+    blurPyramidInitialized_ = false;
+    blurAvailable_ = false;
+}
+
+void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
+                                   VkExtent2D sourceExtent) {
+    // All layout transitions live in the same command buffer as the draw.
+    // In particular, the current feedback is only read AFTER the render pass.
+    const auto transition = [&](VkImage image, VkImageLayout oldLayout,
+                                VkImageLayout newLayout, VkAccessFlags srcAccess,
+                                VkAccessFlags dstAccess, VkPipelineStageFlags srcStage,
+                                VkPipelineStageFlags dstStage) {
+        VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        barrier.srcAccessMask = srcAccess;
+        barrier.dstAccessMask = dstAccess;
+        barrier.oldLayout = oldLayout;
+        barrier.newLayout = newLayout;
+        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.image = image;
+        barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        barrier.subresourceRange.levelCount = 1;
+        barrier.subresourceRange.layerCount = 1;
+        vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr,
+                             0, nullptr, 1, &barrier);
+    };
+    transition(source, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+               VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    VkImage sourceImage = source;
+    VkExtent2D previousExtent = sourceExtent;
+    for (std::size_t i = 0; i < blurTargets_.size(); ++i) {
+        const auto& target = blurTargets_[i];
+        transition(target.image,
+                   blurPyramidInitialized_ ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                                           : VK_IMAGE_LAYOUT_UNDEFINED,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   blurPyramidInitialized_ ? VK_ACCESS_SHADER_READ_BIT : 0,
+                   VK_ACCESS_TRANSFER_WRITE_BIT,
+                   blurPyramidInitialized_ ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
+                                           : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                   VK_PIPELINE_STAGE_TRANSFER_BIT);
+        VkImageBlit region{};
+        region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        region.srcSubresource.layerCount = 1;
+        region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        region.dstSubresource.layerCount = 1;
+        region.srcOffsets[1] = {static_cast<std::int32_t>(previousExtent.width),
+                                static_cast<std::int32_t>(previousExtent.height),1};
+        region.dstOffsets[1] = {static_cast<std::int32_t>(target.extent.width),
+                                static_cast<std::int32_t>(target.extent.height),1};
+        vkCmdBlitImage(cmd, sourceImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       target.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       1, &region, VK_FILTER_LINEAR);
+        transition(sourceImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                   VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_SHADER_READ_BIT,
+                   VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        const bool further = i + 1 < blurTargets_.size();
+        transition(target.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   further ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+                           : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                   VK_ACCESS_TRANSFER_WRITE_BIT,
+                   further ? VK_ACCESS_TRANSFER_READ_BIT : VK_ACCESS_SHADER_READ_BIT,
+                   VK_PIPELINE_STAGE_TRANSFER_BIT,
+                   further ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        sourceImage = target.image;
+        previousExtent = target.extent;
+    }
+    blurPyramidInitialized_ = true;
 }
 
 bool VkRenderer::initializeFeedbackImages() {
@@ -1477,8 +1641,28 @@ void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
         writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[i].pImageInfo = &images[i];
     }
+    // All stages share the same sequentially rebuilt downsample chain.
+    std::array<VkDescriptorImageInfo, 9> blurImages{};
+    std::array<VkWriteDescriptorSet, 9> blurWrites{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        for (std::size_t level = 0; level < 3; ++level) {
+            const auto index = i * 3 + level;
+            blurImages[index].sampler = feedbackSampler_;
+            blurImages[index].imageView = blurTargets_[level].view;
+            blurImages[index].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            blurWrites[index].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            blurWrites[index].dstSet = sets[i];
+            blurWrites[index].dstBinding = static_cast<std::uint32_t>(level + 3);
+            blurWrites[index].descriptorCount = 1;
+            blurWrites[index].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            blurWrites[index].pImageInfo = &blurImages[index];
+        }
+    }
     vkUpdateDescriptorSets(context_.device(), static_cast<std::uint32_t>(writes.size()),
                            writes.data(), 0, nullptr);
+    if (blurAvailable_)
+        vkUpdateDescriptorSets(context_.device(), static_cast<std::uint32_t>(blurWrites.size()),
+                               blurWrites.data(), 0, nullptr);
 }
 
 bool VkRenderer::createFramebuffers() {
@@ -1516,7 +1700,7 @@ void VkRenderer::destroyFramebuffers() {
 }
 
 bool VkRenderer::createDescriptorSetLayout() {
-    std::array<VkDescriptorSetLayoutBinding, 3> bindings{};
+    std::array<VkDescriptorSetLayoutBinding, 6> bindings{};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[0].descriptorCount = 1;
@@ -1529,6 +1713,12 @@ bool VkRenderer::createDescriptorSetLayout() {
     bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[2].descriptorCount = 1;
     bindings[2].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    for (std::uint32_t binding = 3; binding <= 5; ++binding) {
+        bindings[binding].binding = binding;
+        bindings[binding].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindings[binding].descriptorCount = 1;
+        bindings[binding].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    }
     VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     info.bindingCount = static_cast<std::uint32_t>(bindings.size());
     info.pBindings = bindings.data();
@@ -1545,7 +1735,7 @@ void VkRenderer::destroyDescriptorSetLayout() {
 bool VkRenderer::createDescriptorPool() {
     std::array<VkDescriptorPoolSize, 2> sizes{};
     sizes[0] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxFramesInFlight * 6};
-    sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 3};
+    sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 3 * 4};
     VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     info.maxSets = kMaxFramesInFlight * 3;
     info.poolSizeCount = static_cast<std::uint32_t>(sizes.size());
@@ -2033,6 +2223,10 @@ bool VkRenderer::recordAndSubmitDraw() {
     viewport.maxDepth = 1.0f;
     VkRect2D scissor{{0, 0}, swapchain_.extent()};
 
+    // Warp blur must sample the *previous* feedback image, never the destination.
+    if (requestedPixelShaders_.blurWarp > 0 && presetWarpFullscreen_ != VK_NULL_HANDLE)
+        recordBlurPyramid(cmd, feedbackTargets_[readIndex].image, swapchain_.extent());
+
     // First pass: warp previous feedback, then overlay new audio geometry.
     // Previous (sampled) and current (render target) are always different images.
     vkCmdBeginRenderPass(cmd, &feedbackBegin, VK_SUBPASS_CONTENTS_INLINE);
@@ -2150,6 +2344,10 @@ bool VkRenderer::recordAndSubmitDraw() {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr,
                          0, nullptr, 1, &available);
+    // Composite blur uses the current completed feedback, never the previous
+    // frame. Rebuilding here is safe: all commands execute on one graphics queue.
+    if (requestedPixelShaders_.blurComposite > 0 && presetComposite_ != VK_NULL_HANDLE)
+        recordBlurPyramid(cmd, feedbackTargets_[writeIndex].image, swapchain_.extent());
     if (timestamps)
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                             frame.gpuTimestampPool, kGpuQueryCompositeStart);

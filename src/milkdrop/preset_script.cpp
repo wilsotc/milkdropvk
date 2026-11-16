@@ -403,12 +403,17 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             return;
         }
         regular = full.glsl;
+        if (stage == milkdrop_shader::Stage::Warp)
+            candidate.pixelShaders_.blurWarp = full.maxBlurLevel;
+        else
+            candidate.pixelShaders_.blurComposite = full.maxBlurLevel;
         if (stage == milkdrop_shader::Stage::Warp) {
             const auto offset = milkdrop_shader::translate(stage, source, true);
             if (offset.supported) mesh = offset.glsl;
             else {
                 candidate.warnings_.push_back("warp shader mesh translation unsupported: " + offset.error);
                 regular.clear();
+                candidate.pixelShaders_.blurWarp = 0;
             }
         }
     };

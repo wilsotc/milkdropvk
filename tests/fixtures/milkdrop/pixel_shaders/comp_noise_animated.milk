@@ -1,0 +1,26 @@
+[preset00]
+fGammaAdj=1
+fDecay=0.95
+zoom=1
+rot=0
+dx=0
+dy=0
+nWaveMode=0
+fWaveAlpha=0
+shapecode_0_enabled=1
+shapecode_0_sides=5
+shapecode_0_rad=0.16
+shapecode_0_x=0.5
+shapecode_0_y=0.5
+shapecode_0_a=0.8
+shapecode_0_r=0.9
+shapecode_0_g=0.4
+shapecode_0_b=0.1
+shapecode_0_r2=0.9
+shapecode_0_g2=0.4
+shapecode_0_b2=0.1
+shapecode_0_a2=0.8
+comp_1=`shader_body
+comp_2=`{ float3 c = tex2D(sampler_main,uv).xyz;
+comp_3=`ret = c*0.7 + tex2D(sampler_noise_mq, uv_orig*2.0+rand_frame.xy).xyz*0.3;
+comp_4=`}

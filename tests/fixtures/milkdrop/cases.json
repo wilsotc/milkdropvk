@@ -2100,6 +2100,266 @@
         }
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_off.milk",
+      "preset": "comp_noise_off.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels",
+      "pair": "shader_noise_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_on.milk",
+      "preset": "comp_noise_on.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels",
+      "pair": "shader_noise_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_static.milk",
+      "preset": "comp_noise_static.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels",
+      "pair": "shader_noise_animation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_animated.milk",
+      "preset": "comp_noise_animated.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels",
+      "pair": "shader_noise_animation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_lite.milk",
+      "preset": "comp_noise_lite.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels",
+      "pair": "shader_noise_resolution"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_hq.milk",
+      "preset": "comp_noise_hq.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels",
+      "pair": "shader_noise_resolution"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_noise.milk",
+      "preset": "warp_noise.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Generated static noise varies only by shader sampler / UV; not identical to original MilkDrop random texels"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noise_unsupported_volume.milk",
+      "preset": "comp_noise_unsupported_volume.milk",
+      "feature": "MilkDrop 2 built-in 2D procedural noise sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "Unsupported 3D volume texture must use classic fallback"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_off.milk",
+      "preset": "comp_blur_off.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurComp": 0,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "Main sample mixed with unblurred main source",
+      "pair": "shader_blur_composite_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_on.milk",
+      "preset": "comp_blur_on.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurComp": 1,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "Main sample mixed with level-1 downsampled current feedback",
+      "pair": "shader_blur_composite_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_level1.milk",
+      "preset": "comp_blur_level1.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurComp": 1,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "GetBlur1: half resolution",
+      "pair": "shader_blur_strength_1_3"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_level2.milk",
+      "preset": "comp_blur_level2.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurComp": 2,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "GetBlur2: quarter resolution"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_level3.milk",
+      "preset": "comp_blur_level3.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurComp": 3,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "GetBlur3: eighth resolution",
+      "pair": "shader_blur_strength_1_3"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_blur_off.milk",
+      "preset": "warp_blur_off.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false,
+          "customShaderBlurComp": 0,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "Warp feedback from main texture only",
+      "pair": "shader_blur_warp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_blur_on.milk",
+      "preset": "warp_blur_on.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false,
+          "customShaderBlurComp": 0,
+          "customShaderBlurWarp": 1
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "Warp feedback using GetBlur1 of previous frame",
+      "pair": "shader_blur_warp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_unsupported.milk",
+      "preset": "comp_blur_unsupported.milk",
+      "feature": "MilkDrop 2 GetBlur GPU downsample chain",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false,
+          "customShaderBlurComp": 0,
+          "customShaderBlurWarp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
+      "notes": "GetBlur4 is unsupported: preserve classic fallback"
     }
   ],
   "semantic_schema_version": 1,

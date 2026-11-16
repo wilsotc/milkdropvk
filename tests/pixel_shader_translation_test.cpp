@@ -55,8 +55,36 @@ int main() {
     assert(screen.glsl.find("vec2 uv = vUV;") != std::string::npos);
     assert(screen.glsl.find("+ vUVOffset") == std::string::npos);
     assert(screen.glsl.find("vec3(1, .4, 1)") != std::string::npos);
-    assert(milkdrop_shader::translate(Stage::Warp,
-        "shader_body { ret=tex2D(sampler_noise_lq, uv).xyz; }").supported == false);
+    const auto noise = milkdrop_shader::translate(Stage::Warp,
+        "sampler sampler_noise_lq; float4 texsize_noise_lq; "
+        "shader_body { ret=tex2D(sampler_noise_lq, uv).xyz; }");
+    assert(noise.supported && noise.glsl.find("md_noiseSample(coord, 256") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(noise.glsl, "noise_warp");
+    const auto noiseLite = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret=tex2D(sampler_noise_lq_lite,uv + rand_frame.xy).xyz; }");
+    const auto noiseMedium = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret=tex2D(sampler_noise_mq,uv).xyz; }");
+    const auto noiseHigh = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret=tex2D(sampler_noise_hq,uv).xyz; }");
+    assert(noiseLite.supported && noiseMedium.supported && noiseHigh.supported);
+    verifySpirv(noiseLite.glsl, "noise_lite");
+    verifySpirv(noiseMedium.glsl, "noise_medium");
+    verifySpirv(noiseHigh.glsl, "noise_high");
+#endif
+    const auto blurredWarp = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { ret = 0.7 * GetBlur1(uv) + 0.3 * GetBlur3(uv); }");
+    const auto blurredComp = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret = GetBlur2(uv); }");
+    assert(blurredWarp.supported && blurredWarp.maxBlurLevel == 3);
+    assert(blurredComp.supported && blurredComp.maxBlurLevel == 2);
+    assert(blurredComp.glsl.find("binding=4) uniform sampler2D md_blur2") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(blurredWarp.glsl, "blur_warp");
+    verifySpirv(blurredComp.glsl, "blur_comp");
+#endif
+    assert(!milkdrop_shader::translate(Stage::Warp,
+        "shader_body { ret=tex3D(sampler_noisevol_lq,float3(uv,0.5)).xyz; }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "float3 helper(float2 x) { return 0; } shader_body { ret=0; }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
@@ -113,7 +141,7 @@ comp_2=`{ ret = tex2D(sampler_fc_main, uv).xyz * float3(0, 1, 0); }
     PresetScript withUnsupported;
     assert(withUnsupported.loadText(R"MILK([preset00]
 warp_1=`shader_body { ret = tex2D(sampler_main,uv).xyz * 0.8; }
-comp_1=`shader_body { ret = tex2D(sampler_noise_lq, uv).xyz; }
+comp_1=`shader_body { ret = tex3D(sampler_noisevol_lq, float3(uv,0.5)).xyz; }
 )MILK", error));
     assert(!withUnsupported.pixelShaders().warpFullscreen.empty());
     assert(withUnsupported.pixelShaders().composite.empty());

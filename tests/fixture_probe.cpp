@@ -167,6 +167,8 @@ int main(int argc, char** argv) {
                   << ",\"motionVertexCount\":" << motionGeometry.size()
                   << ",\"customShaderWarp\":" << (!script.pixelShaders().warpFullscreen.empty() ? "true" : "false")
                   << ",\"customShaderComp\":" << (!script.pixelShaders().composite.empty() ? "true" : "false")
+                  << ",\"customShaderBlurWarp\":" << script.pixelShaders().blurWarp
+                  << ",\"customShaderBlurComp\":" << script.pixelShaders().blurComposite
                   << ",\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
                   << ",\"hasGpuWarp\":" << (script.hasGpuWarp() ? "true" : "false")
                   << ",\"meshMaxOffset\":" << maxMeshOffset

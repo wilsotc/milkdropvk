@@ -21,6 +21,7 @@ struct Translation {
     bool supported = false;
     std::string glsl;
     std::string error;
+    int maxBlurLevel = 0; // 0 = none; 1/2/3 = highest GetBlur function used
 };
 
 inline std::string trim(std::string_view text) {
@@ -74,6 +75,9 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "true", "false",
         "sampler_main", "sampler_fw_main", "sampler_fc_main",
         "sampler_pw_main", "sampler_pc_main", "texsize",
+        "sampler_noise_lq", "sampler_noise_lq_lite", "sampler_noise_mq", "sampler_noise_hq",
+        "texsize_noise_lq", "texsize_noise_lq_lite", "texsize_noise_mq", "texsize_noise_hq",
+        "rand_frame", "GetBlur1", "GetBlur2", "GetBlur3",
         "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "sqrt",
         "pow", "exp", "exp2", "log", "log2", "floor", "ceil", "round",
         "min", "max", "clamp", "saturate", "frac", "fract", "lerp", "mix",
@@ -102,6 +106,8 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                 return false;
             }
             if (name == "tex2D") { result += "md_tex2D"; containsMainSample = true; }
+            else if (name == "GetBlur1" || name == "GetBlur2" || name == "GetBlur3")
+                result += "md_" + name;
             else if (name == "lerp") result += "mix";
             else if (name == "frac") result += "fract";
             else if (name == "saturate") result += "md_saturate";
@@ -162,8 +168,17 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // MilkDrop permits declarations/functions before shader_body. Stage 1
     // deliberately rejects these instead of pretending they were honored.
     const auto pos = source.find("shader_body");
-    if (pos == std::string::npos || trim(source.substr(0, pos)).size() != 0) {
-        t.error = "only a standalone shader_body is supported"; return t;
+    if (pos == std::string::npos) {
+        t.error = "missing shader_body"; return t;
+    }
+    // MilkDrop permits built-in sampler and texture-size declarations before
+    // shader_body. Accept only the known 2D noise identifiers here; arbitrary
+    // HLSL and external file-based samplers remain unsupported.
+    const std::string prelude = trim(source.substr(0, pos));
+    static const std::regex noisePrelude(
+        R"(^(\s*(?:(?:float4|half4)\s+(?:texsize_noise_lq|texsize_noise_lq_lite|texsize_noise_mq|texsize_noise_hq)|sampler\s+(?:sampler_noise_lq|sampler_noise_lq_lite|sampler_noise_mq|sampler_noise_hq))\s*;\s*)*$)");
+    if (!std::regex_match(prelude, noisePrelude)) {
+        t.error = "unsupported declarations before shader_body"; return t;
     }
     const auto open = source.find('{', pos + 11);
     if (open == std::string::npos ||
@@ -300,6 +315,12 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         if (t.error.empty()) t.error = "unexpected shader code after shader_body";
         return t;
     }
+    // Blur is a three-level GPU downsample chain; only emit a request for
+    // source code that actually calls a blur function (not the helper body).
+    for (int level = 1; level <= 3; ++level) {
+        const std::regex invocation("\\bGetBlur" + std::to_string(level) + "\\s*\\(");
+        if (std::regex_search(source.substr(open), invocation)) t.maxBlurLevel = level;
+    }
     // All output stages reuse the established GlobalUniforms layout/binding.
     // Main texture in warp samples last frame; main texture in composite
     // samples the *completed current feedback* and is presentation-only.
@@ -307,6 +328,10 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
 #extension GL_GOOGLE_include_directive : require
 #include "warp_uv_common.glsl"
 layout(set=0, binding=1) uniform sampler2D previousFrame;
+// Progressive downsampled feedback images (one pyramid per active stage).
+layout(set=0, binding=3) uniform sampler2D md_blur1;
+layout(set=0, binding=4) uniform sampler2D md_blur2;
+layout(set=0, binding=5) uniform sampler2D md_blur3;
 layout(location=0) in vec2 vUV;
 )GLSL";
     t.glsl = header;
@@ -317,12 +342,75 @@ const int sampler_fw_main=1;
 const int sampler_fc_main=2;
 const int sampler_pw_main=3;
 const int sampler_pc_main=4;
+const int sampler_noise_lq=5;
+const int sampler_noise_lq_lite=6;
+const int sampler_noise_mq=7;
+const int sampler_noise_hq=8;
+// Noise texel values are generated deterministically from their integer
+// coordinates; they remain stable across frames, just like a static texture.
+// This avoids a new descriptor while retaining wrapped bilinear UV sampling.
+uint md_noiseHash(uint x) {
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    x ^= x >> 16u;
+    return x;
+}
+float md_noise01(uint value) {
+    return float(value & 0x00ffffffu) / 16777215.0;
+}
+vec4 md_noiseTexel(ivec2 coord, int size, uint salt) {
+    ivec2 wrapped = ((coord % size) + size) % size;
+    uvec2 index = uvec2(wrapped);
+    uint base = md_noiseHash((index.x * 0x9e3779b9u) ^
+                             (index.y * 0x85ebca6bu) ^ salt);
+    return vec4(md_noise01(md_noiseHash(base + 1u * 0xc2b2ae35u)),
+                md_noise01(md_noiseHash(base + 2u * 0xc2b2ae35u)),
+                md_noise01(md_noiseHash(base + 3u * 0xc2b2ae35u)),
+                md_noise01(md_noiseHash(base + 4u * 0xc2b2ae35u)));
+}
+vec4 md_noiseSample(vec2 coord, int size, uint salt) {
+    // Texel centers are (i+0.5)/size, as for a linear-filtered Vulkan image.
+    // Wrap normalized UVs *before* conversion to int to avoid int overflow
+    // on large preset UV offsets.
+    vec2 point = fract(coord) * float(size) - vec2(0.5);
+    ivec2 cell = ivec2(floor(point));
+    vec2 f = fract(point);
+    vec4 bottom = mix(md_noiseTexel(cell, size, salt),
+                      md_noiseTexel(cell + ivec2(1,0), size, salt), f.x);
+    vec4 top = mix(md_noiseTexel(cell + ivec2(0,1), size, salt),
+                   md_noiseTexel(cell + ivec2(1,1), size, salt), f.x);
+    return mix(bottom, top, f.y);
+}
+// UV clamp is performed before sampling; color values are not remapped at
+// this stage. The original per-level blur min/max EEL controls are future work.
+vec3 md_GetBlur1(vec2 coord) {
+    vec2 halfTexel = 0.5 / vec2(textureSize(md_blur1,0));
+    return texture(md_blur1,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+}
+vec3 md_GetBlur2(vec2 coord) {
+    vec2 halfTexel = 0.5 / vec2(textureSize(md_blur2,0));
+    return texture(md_blur2,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+}
+vec3 md_GetBlur3(vec2 coord) {
+    vec2 halfTexel = 0.5 / vec2(textureSize(md_blur3,0));
+    return texture(md_blur3,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+}
 const float pi=3.14159265358979323846;
 float md_saturate(float x) { return clamp(x,0.0,1.0); }
 vec2 md_saturate(vec2 x) { return clamp(x,0.0,1.0); }
 vec3 md_saturate(vec3 x) { return clamp(x,0.0,1.0); }
 vec4 md_saturate(vec4 x) { return clamp(x,0.0,1.0); }
 vec4 md_tex2D(int samplerId, vec2 coord) {
+    if (samplerId == sampler_noise_lq)
+        return md_noiseSample(coord, 256, 0x3a5c7421u);
+    if (samplerId == sampler_noise_lq_lite)
+        return md_noiseSample(coord, 32, 0x1d9f02adu);
+    if (samplerId == sampler_noise_mq)
+        return md_noiseSample(coord, 64, 0x5b2d0c73u);
+    if (samplerId == sampler_noise_hq)
+        return md_noiseSample(coord, 32, 0x0c1e8a5bu);
     // Point samplers bypass the image's linear VkSampler. Each texel is
     // addressed explicitly so wrap and clamp coexist in one descriptor set.
     // Normalized coordinate u selects texel floor(u*N); exactly u=1 wraps
@@ -370,6 +458,16 @@ void main() {
     float treb_att = ubo.shaderAudioAtt.z, vol_att = ubo.shaderAudioAtt.w;
     vec2 md_main_dimensions = vec2(textureSize(previousFrame, 0));
     vec4 texsize = vec4(md_main_dimensions, 1.0 / md_main_dimensions);
+    vec4 texsize_noise_lq = vec4(256.0,256.0,1.0/256.0,1.0/256.0);
+    vec4 texsize_noise_lq_lite = vec4(32.0,32.0,1.0/32.0,1.0/32.0);
+    vec4 texsize_noise_mq = vec4(64.0,64.0,1.0/64.0,1.0/64.0);
+    vec4 texsize_noise_hq = vec4(32.0,32.0,1.0/32.0,1.0/32.0);
+    // Per-frame pseudo-random offsets, shared by all pixels in the frame.
+    uint md_frameSeed = uint(max(frame, 0.0));
+    vec4 rand_frame = vec4(md_noise01(md_noiseHash(md_frameSeed + 11u)),
+                           md_noise01(md_noiseHash(md_frameSeed + 23u)),
+                           md_noise01(md_noiseHash(md_frameSeed + 37u)),
+                           md_noise01(md_noiseHash(md_frameSeed + 53u)));
     vec3 ret = vec3(0.0);
 )GLSL";
     t.glsl += glslStatements;

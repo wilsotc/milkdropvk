@@ -118,3 +118,69 @@ The `comp_branch_off/on` and `comp_ternary_off/on` fixtures isolate the
 branch and ternary effects; `comp_audio_runtime` tests variable acceptance,
 and `comp_unsupported_loop` checks stage-local fallback. Live screenshot
 appearance is not an automated GPU correctness claim.
+
+## Stage 4 — built-in 2D procedural noise samplers
+
+Stage 4 accepts `tex2D(sampler_noise_lq, uv)`,
+`sampler_noise_lq_lite`, `sampler_noise_mq` and `sampler_noise_hq`
+inside either shader stage. Their declared dimensions are 256², 32²,
+64² and 32² respectively, following the original preset-authoring guide.
+It also accepts the corresponding `texsize_noise_*` float4 values and
+`rand_frame.xyzw`. Optional `sampler sampler_noise_lq;` and
+`float4 texsize_noise_lq;` declarations before `shader_body` are allowed.
+
+**This is a procedural 2D noise texture surrogate, not a byte-identical
+port of MilkDrop's internally generated noise texture resources.** Noise
+values are computed from wrapped integer texel coordinates using a fixed
+32-bit hash, and samples are bilinearly interpolated using a half-texel
+center convention. Each texture's contents stay stable between frames;
+`rand_frame` provides per-frame random UV offsets, not random regeneration
+of texel contents. This requires no additional image descriptors or
+staging buffers, but is more expensive than sampling a GPU-resident image
+and does not duplicate original noise filtering/distribution precisely.
+
+The `pixel_shader_noise_math` CPU test covers dimensions, wraparound,
+hard-coded channel values, bilinear interpolation and parser rejection.
+`pixel_shader_translation` additionally compiles generated GLSL with
+`glslc` when present. Neither CPU test substitutes for GPU verification.
+The fixture pairs isolate noise enablement, animated UV offset and noise
+texture choice; none makes pixel-perfect comparisons to a reference
+renderer because MilkDrop's built-in noise is randomly generated.
+
+Visual checks:
+
+```sh
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_off.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_on.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_static.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_animated.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_noise.milk --fps 120
+```
+
+The volume samplers (`sampler_noisevol_*` and `tex3D`), blur samplers and
+`GetBlur1/2/3`, external image samplers, and other arbitrary HLSL are **not
+implemented** in Stage 4. They continue to trigger independent stage-local
+classic fallback. The existing `comp_unsupported.milk` fixture now tests
+an unsupported volume sampler instead of the newly supported 2D noise.
+
+## Stage 5: `GetBlur1/2/3` (initial Vulkan multiscale blur)
+
+- `GetBlur1(uv)`, `GetBlur2(uv)`, and `GetBlur3(uv)` return `float3` from three
+  progressively downsampled feedback images (half-, quarter-, and eighth-size).
+- The implementation performs linear-filtered `vkCmdBlitImage` downsampling in
+  queue order, with explicit transfer/fragment barriers. Blur is rebuilt from
+  **previous feedback before programmable warp** and from **completed current
+  feedback after overlays, before programmable composite**. Blur images do not
+  become the feedback history themselves.
+- The blur images, views, and descriptors are allocated with the framebuffer;
+  the image contents are generated only when an active programmable stage
+  actually uses a GetBlur function. Descriptors use bindings 3, 4 and 5.
+- Stage 5 uses a simple cascading 2x box-like linear-downsample approximation.
+  Exact MilkDrop 2 multi-pass blur strength, `blur1_min/max`,
+  `blur2_min/max`, `blur3_min/max`, `blur1_edge_darken`, packed/unpacked
+  values, and arbitrary source texture samplers are not implemented. The stage
+  is a functional stepping stone, not a claim of pixel-perfect reference blur.
+- `GetBlur4` and other unknown calls are rejected with the usual stage-specific
+  classic fallback. Unsupported HLSL is never silently executed.
+- GPU synchronization and stage ordering are source-inspected and CPU-tested;
+  the full Vulkan build and rendered output require a workstation check.

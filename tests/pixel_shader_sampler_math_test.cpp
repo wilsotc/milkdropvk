@@ -37,6 +37,8 @@ int main() {
     assert(info.supported);
     assert(info.glsl.find("vec4 texsize = vec4(md_main_dimensions") != std::string::npos);
     assert(info.glsl.find("vec2 stepUV = vec2(texsize.z, texsize.w)") != std::string::npos);
-    assert(!translate(Stage::Composite,
+    assert(translate(Stage::Composite,
         "shader_body { ret=tex2D(sampler_noise_lq,uv).xyz; }").supported);
+    assert(!translate(Stage::Composite,
+        "shader_body { ret=tex3D(sampler_noisevol_lq,vec3(uv,0.5)).xyz; }").supported);
 }

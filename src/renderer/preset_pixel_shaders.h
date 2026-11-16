@@ -8,5 +8,7 @@ struct PresetPixelShaders {
     std::string warpFullscreen;
     std::string warpMesh;
     std::string composite;
+    int blurWarp = 0;
+    int blurComposite = 0;
     bool operator==(const PresetPixelShaders&) const = default;
 };
