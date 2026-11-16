@@ -342,6 +342,10 @@ inline std::vector<WaveVertex> makeCenteredSpiroMilkdropWave(
 // approximation to MilkDrop's relative beat estimator; a future dedicated
 // beat detector can replace it without changing mode-3 geometry.
 inline float milkdropRelativeTreble(const SoundInfo& sound) {
+    if (sound.hasRelativeBeat) {
+        const float value = 0.5f * (sound.beatImmediate[0][2] + sound.beatImmediate[1][2]);
+        return std::isfinite(value) ? std::clamp(value, 0.0f, 4.0f) : 0.0f;
+    }
     const float instant = 0.5f * (sound.imm[0][2] + sound.imm[1][2]);
     const float baseline = 0.5f * (sound.long_avg[0][2] + sound.long_avg[1][2]);
     if (!std::isfinite(instant) || !std::isfinite(baseline) ||

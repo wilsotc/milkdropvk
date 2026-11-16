@@ -436,12 +436,17 @@ void PresetScript::installBuiltins(PresetProgram::Variables& v, const FrameInfo&
     v["frame"] = static_cast<double>(frame.frameIndex);
     v["fps"] = frame.fps;
     v["progress"] = 0.0;
-    v["bass"] = mean(sound.imm, 0);
-    v["mid"] = mean(sound.imm, 1);
-    v["treb"] = mean(sound.imm, 2);
-    v["bass_att"] = mean(sound.avg, 0);
-    v["mid_att"] = mean(sound.avg, 1);
-    v["treb_att"] = mean(sound.avg, 2);
+    // Live PipeWire analysis has gain-relative values near unity for steady
+    // music. Keep the older arrays as a fallback for manually constructed
+    // SoundInfo fixture producers and compatibility probes.
+    const auto& current = sound.hasRelativeBeat ? sound.beatImmediate : sound.imm;
+    const auto& attenuated = sound.hasRelativeBeat ? sound.beatAttenuated : sound.avg;
+    v["bass"] = mean(current, 0);
+    v["mid"] = mean(current, 1);
+    v["treb"] = mean(current, 2);
+    v["bass_att"] = mean(attenuated, 0);
+    v["mid_att"] = mean(attenuated, 1);
+    v["treb_att"] = mean(attenuated, 2);
 }
 
 void PresetScript::update(const FrameInfo& frame, const SoundInfo& sound) {

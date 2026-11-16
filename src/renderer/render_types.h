@@ -124,6 +124,16 @@ struct SoundInfo {
     float infinite_avg[2][3]{};
     float waveform[2][kWaveformSamples]{};
     float spectrum[2][kSpectrumBins]{};
+    // MilkDrop-style, uncompressed FFT magnitudes for bSpectrum custom waves.
+    // The display/beat-facing spectrum above deliberately retains its own
+    // normalized scale. Synthetic SoundInfo users can omit this optional data.
+    float classicSpectrum[2][kSpectrumBins]{};
+    bool hasClassicSpectrum = false;
+    // Classic-style gain-relative EEL beat readings; the absolute band data
+    // above remains available to legacy debug rendering and diagnostics.
+    float beatImmediate[2][3]{};
+    float beatAttenuated[2][3]{};
+    bool hasRelativeBeat = false;
 };
 
 struct FrameInfo {

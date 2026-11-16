@@ -51,6 +51,23 @@ int main() {
     functions.update(frame, SoundInfo{});
     assert(near(functions.feedback().rot, -1.0));
 
+    // Live analyzed sound uses relative beat values, but synthetic fixtures
+    // without the optional fields still use the original absolute arrays.
+    SoundInfo relative{};
+    relative.hasRelativeBeat = true;
+    relative.imm[0][0] = relative.imm[1][0] = 0.02f;
+    relative.beatImmediate[0][0] = relative.beatImmediate[1][0] = 1.75f;
+    relative.beatAttenuated[0][0] = relative.beatAttenuated[1][0] = 1.20f;
+    PresetScript relPreset;
+    assert(relPreset.loadText("[preset00]\nper_frame_1=rot=bass; zoom=bass_att;\n", error));
+    relPreset.update(frame, relative);
+    assert(near(relPreset.variable("bass"), 1.75));
+    assert(near(relPreset.variable("bass_att"), 1.20));
+    assert(near(relPreset.feedback().rot, 1.75));
+    relative.hasRelativeBeat = false;
+    relPreset.update(frame, relative);
+    assert(near(relPreset.variable("bass"), 0.02));
+
     PresetScript unsupported;
     assert(unsupported.loadText("[preset00]\nper_pixel_1=zoom=rad;\ncomp_1=shader_body;\n", error));
     assert(unsupported.hasPerPixel());

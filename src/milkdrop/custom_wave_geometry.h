@@ -67,8 +67,13 @@ inline float audioAt(const SoundInfo& sound, bool spectrum, int channel, double 
     const int i = static_cast<int>(clamped);
     const int j = std::min(i+1, maxIndex);
     const float f = static_cast<float>(clamped-i);
-    const float a = spectrum ? sound.spectrum[channel][i] : sound.waveform[channel][i];
-    const float b = spectrum ? sound.spectrum[channel][j] : sound.waveform[channel][j];
+    // Prefer the true legacy-scaled FFT when the live analyzer produced it.
+    // Preserve spectrum[] for synthetic fixtures and third-party SoundInfo
+    // producers that have not populated the optional classic channel.
+    const auto& bins = sound.hasClassicSpectrum
+        ? sound.classicSpectrum[channel] : sound.spectrum[channel];
+    const float a = spectrum ? bins[i] : sound.waveform[channel][i];
+    const float b = spectrum ? bins[j] : sound.waveform[channel][j];
     return (std::isfinite(a) && std::isfinite(b)) ? a + (b-a)*f : 0.0f;
 }
 

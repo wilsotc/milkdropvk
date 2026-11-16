@@ -51,3 +51,12 @@ a smaller absolute CPU-time or cycle rate is the important improvement.
 The benchmark measures the *standalone stereo analysis*, not GPU execution or
 application frame time. This patch does **not** move FFTs to the GPU; small
 1024-point FFTs are better suited to this lightweight CPU backend.
+
+### Classic spectrum path
+
+The analyzer performs two additional 1024-point transforms per processed audio
+snapshot (one per stereo channel) for uncompressed legacy spectrum amplitude.
+The original display FFT and beat-facing normalization are unchanged. The
+FFTW path reuses its existing persistent plan and buffers; fallback reuses
+its precomputed bit-reversal and twiddle tables. Measure with
+`./build/audio_analysis_benchmark` if performance regresses.

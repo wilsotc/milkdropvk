@@ -47,3 +47,35 @@ fidelity is claimed. PCM frame/window timing and alignment also remain tied to
 the current PipeWire analyzer and are not bit-identical to the original engine.
 The custom-wave feature tests validate semantics independently of pixel-perfect
 reference frames. Full Vulkan functionality must be checked on your workstation.
+
+### Classic spectrum amplitude normalization
+
+The live `AudioAnalyzer` now produces a **separate, uncompressed**
+`SoundInfo::classicSpectrum` buffer for `bSpectrum` custom waves. For every
+channel it takes the newest 576 normalized PCM frames, multiplies them by 128
+to use Winamp/MilkDrop's signed 8-bit amplitude scale, damps each sample against
+the preceding one, applies MilkDrop's 576-sample periodic Hann envelope, and
+runs an unnormalized 1024-point FFT. Bin `i` uses the frequency equalizer
+`-0.02 * log((512-i)/512)` (bin 0 is zero). Both FFTW3f and the radix-2
+fallback are tested against an independent direct DFT.
+
+`spectrum[2][512]` remains the original display/beat-oriented, sqrt-compressed
+magnitude, so debug bars and existing beat heuristics are unaffected. The
+custom wave uses `classicSpectrum` if `hasClassicSpectrum=true` and falls back
+to `spectrum` for manually constructed or older `SoundInfo` producers.
+
+The existing custom-wave multiplier `scaling * waveScale * 0.15` now acts on
+classic-magnitude FFT values as intended. Compared with earlier MilkDropVK
+builds, `bSpectrum=1` waveforms may become significantly larger or move
+outside the viewport at the same settings. This is a semantic scale change,
+not evidence of a geometry regression.
+
+**Limits:** Winamp's 8-bit input conversion and its exact timing are not
+reproduced bit-for-bit from float PipeWire PCM; the custom-wave PCM sample
+alignment and 480/512 safety policy remain independent known approximations.
+The pipeline performs an extra two FFTs per analyzed audio update; check its
+cost with the existing `audio_analysis_benchmark` on the target machine.
+
+Source: original MilkDrop2 `pluginshell.cpp::AnalyzeNewSound()` and
+`fft.cpp::FFT::time_to_frequency_domain()` in the
+`projectM-visualizer/milkdrop2` repository.

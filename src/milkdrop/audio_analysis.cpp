@@ -63,6 +63,15 @@ AudioAnalyzer::AudioAnalyzer() {
         const float angle = -2.0f * kPi * static_cast<float>(i) / kFftSize;
         twiddles_[i] = {std::cos(angle), std::sin(angle)};
     }
+    for (unsigned i = 0; i < kWaveformSamples; ++i) {
+        // Original FFT::InitEnvelopeTable(power=1): periodic, not symmetric.
+        classicWindow_[i] = 0.5f - 0.5f * std::cos(
+            2.0f * kPi * static_cast<float>(i) / kWaveformSamples);
+    }
+    for (unsigned i = 0; i < kSpectrumBins; ++i) {
+        classicEqualizer_[i] = -0.02f * std::log(
+            static_cast<float>(kSpectrumBins - i) / kSpectrumBins);
+    }
 #ifdef MILKDROPVK_HAVE_FFTW
     fftw_ = std::make_unique<FftwPlan>();
 #endif
@@ -72,6 +81,8 @@ AudioAnalyzer::~AudioAnalyzer() = default;
 
 void AudioAnalyzer::reset() noexcept {
     smoothed_ = {};
+    beatLevels_.reset();
+    lastInputFrame_ = 0;
 }
 
 void AudioAnalyzer::fallbackFft() {
@@ -124,10 +135,22 @@ bool AudioAnalyzer::update(const AudioSampleRing& ring,
     }
 
     SoundInfo current{};
+    // Derive elapsed time from actually published PCM frames rather than
+    // rendering FPS. Re-reading unchanged samples should not move the IIR.
+    const auto frameCount = ring.totalFrames();
+    const std::uint64_t newlyPublished = frameCount >= lastInputFrame_
+        ? frameCount - lastInputFrame_ : 0;
+    const float beatDt = lastInputFrame_ == 0
+        ? 1.0f / 60.0f
+        : static_cast<float>(newlyPublished) /
+          static_cast<float>(std::max(sampleRate, 1u));
+    lastInputFrame_ = frameCount;
+    current.hasRelativeBeat = true;
     static_assert(kFftSize >= kWaveformSamples);
     static_assert(kFftSize / 2 == kSpectrumBins);
     const float sr = static_cast<float>(std::max(sampleRate, 1u));
     constexpr float amplitudeNormalization = 4.0f / (kFftSize - 1);
+    current.hasClassicSpectrum = true;
 
     for (int channel = 0; channel < 2; ++channel) {
         for (int i = 0; i < kWaveformSamples; ++i) {
@@ -157,10 +180,41 @@ bool AudioAnalyzer::update(const AudioSampleRing& ring,
             ++bandCounts[band];
         }
 
+        // A second 1024-point FFT produces the legacy spectrum independently
+        // of the normalized, sqrt-compressed display spectrum. MilkDrop's
+        // original Winamp input used signed 8-bit amplitude (~+-128), and its
+        // FFT accepted a contiguous 576-sample window from each channel.
+        // It first averaged each sample with the preceding one (sample 0
+        // with itself), then multiplied by the 576-point periodic Hann window.
+        // The unnormalized magnitudes are multiplied by FFT's log equalizer.
+        // Input comes from the NEWEST 576 samples of our ring snapshot.
+        constexpr int offset = kFftSize - kWaveformSamples;
+        for (int i = 0; i < kFftSize; ++i) {
+            float value = 0.0f;
+            if (i < kWaveformSamples) {
+                const auto& now = samples_[offset + i];
+                const auto& before = samples_[offset + std::max(i - 1, 0)];
+                const float a = channel == 0 ? now.left : now.right;
+                const float b = channel == 0 ? before.left : before.right;
+                const float damped = (std::isfinite(a) && std::isfinite(b))
+                    ? (0.5f * (a + b) * 128.0f) : 0.0f;
+                value = damped * classicWindow_[i];
+            }
+            fftBuffer_[i] = {value, 0.0f};
+        }
+        transform();
+        for (int bin = 0; bin < kSpectrumBins; ++bin) {
+            current.classicSpectrum[channel][bin] =
+                std::abs(frequencyBins_[bin]) * classicEqualizer_[bin];
+        }
+
         for (int band = 0; band < 3; ++band) {
             const float energy = bandCounts[band] != 0
                 ? bandSums[band] / bandCounts[band] : 0.0f;
             current.imm[channel][band] = energy;
+            const auto relative = beatLevels_.update(channel, band, energy, beatDt);
+            current.beatImmediate[channel][band] = relative.immediate;
+            current.beatAttenuated[channel][band] = relative.attenuated;
             smoothed_.avg[channel][band] = smooth(smoothed_.avg[channel][band], energy, 0.25f);
             smoothed_.med_avg[channel][band] = smooth(smoothed_.med_avg[channel][band], energy, 0.10f);
             smoothed_.long_avg[channel][band] = smooth(smoothed_.long_avg[channel][band], energy, 0.035f);

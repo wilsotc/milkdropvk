@@ -72,6 +72,18 @@ int main() {
     p.sep = 256;
     d = custom_wave::geometry(audio, feedback, p, {}, point);
     assert(near(d.vertices[1].x, 0.15));
+    // Analyzer-produced spectrum uses the legacy magnitude scale while
+    // manually created/synthetic SoundInfo retains its previous behavior.
+    audio.classicSpectrum[0][128] = 3.0f;
+    audio.hasClassicSpectrum = true;
+    assert(near(custom_wave::audioAt(audio, true, 0, 128), 3.0));
+    p.sep = 0;
+    d = custom_wave::geometry(audio, feedback, p, {}, point);
+    assert(near(d.vertices[1].x, 0.9)); // 2 * (3 * 0.15)
+    audio.hasClassicSpectrum = false;
+    d = custom_wave::geometry(audio, feedback, p, {}, point);
+    assert(near(d.vertices[1].x, 0.3)); // original fixture spectrum
+
     p.sep = 5000;  // never access outside the 512 spectrum bins
     d = custom_wave::geometry(audio, feedback, p, {}, point);
     assert(std::isfinite(d.vertices[3].x));

@@ -171,6 +171,33 @@ if(BUILD_TESTING)
     milkdropvk_audio_fft_backend(audio_analysis_test)
     target_compile_options(audio_analysis_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME audio_analysis COMMAND audio_analysis_test)
+    # Deterministic stereo reference FFT verification; the fallback target
+    # deliberately does not receive MILKDROPVK_HAVE_FFTW, even when available.
+    add_executable(classic_spectrum_analysis_test
+        tests/classic_spectrum_analysis_test.cpp
+        src/milkdrop/audio_analysis.cpp)
+    target_include_directories(classic_spectrum_analysis_test PRIVATE src)
+    target_compile_options(classic_spectrum_analysis_test PRIVATE -Wall -Wextra -Wpedantic)
+    milkdropvk_audio_fft_backend(classic_spectrum_analysis_test)
+    add_test(NAME classic_spectrum_analysis COMMAND classic_spectrum_analysis_test)
+
+    add_executable(classic_spectrum_fallback_test
+        tests/classic_spectrum_analysis_test.cpp
+        src/milkdrop/audio_analysis.cpp)
+    target_include_directories(classic_spectrum_fallback_test PRIVATE src)
+    target_compile_options(classic_spectrum_fallback_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME classic_spectrum_fallback COMMAND classic_spectrum_fallback_test)
+
+    # Gain-relative bass/mid/treb and time-based _att smoothing; assertions
+    # stay active in Release builds and on the fallback FFT path.
+    add_executable(relative_beat_levels_test
+        tests/relative_beat_levels_test.cpp
+        src/milkdrop/audio_analysis.cpp)
+    target_include_directories(relative_beat_levels_test PRIVATE src)
+    target_compile_options(relative_beat_levels_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    milkdropvk_audio_fft_backend(relative_beat_levels_test)
+    add_test(NAME relative_beat_levels COMMAND relative_beat_levels_test)
+
     add_executable(audio_analysis_scheduler_test
         tests/audio_analysis_scheduler_test.cpp)
     target_include_directories(audio_analysis_scheduler_test PRIVATE src)
