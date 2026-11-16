@@ -1885,7 +1885,7 @@
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_unsupported.milk",
       "preset": "comp_unsupported.milk",
       "feature": "MilkDrop 2 programmable shader_body subset",
-      "notes": "Unsupported noise sampler is rejected and classic composite is used",
+      "notes": "Unknown noisevol_mq sampler is rejected and classic composite is used",
       "semantic_expectations": {
         "probe": {
           "customShaderWarp": false,
@@ -2217,7 +2217,7 @@
         }
       },
       "rendering_status": "not_verified",
-      "notes": "Unsupported 3D volume texture must use classic fallback"
+      "notes": "Invalid tex2D(volume) call triggers classic fallback (dimension mismatch)"
     },
     {
       "group": "pixel_shaders",
@@ -2505,6 +2505,148 @@
       "rendering_status": "not_verified",
       "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
       "notes": "Per-frame EEL controls blur range on CPU and GPU uniforms"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_off.milk",
+      "preset": "comp_noisevol_off.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_on.milk",
+      "preset": "comp_noisevol_on.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_static.milk",
+      "preset": "comp_noisevol_static.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_animation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_animated.milk",
+      "preset": "comp_noisevol_animated.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_animation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_lq.milk",
+      "preset": "comp_noisevol_lq.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_resolution"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_hq.milk",
+      "preset": "comp_noisevol_hq.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_resolution"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_noisevol_off.milk",
+      "preset": "warp_noisevol_off.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_warp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_noisevol_on.milk",
+      "preset": "warp_noisevol_on.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampling (32^3 LQ / 8^3 HQ)",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Trilinear GPU pixel output and actual 120-FPS performance not verified",
+      "notes": "Stable wrapped 3D procedural noise approximation, not exact original MilkDrop volume texels",
+      "pair": "shader_noisevol_warp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_wrong_sampler.milk",
+      "preset": "comp_noisevol_wrong_sampler.milk",
+      "feature": "MilkDrop 2 procedural 3D volume noise sampler dimension checking",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "notes": "tex3D(main) is rejected without compiling an unintended shader"
     }
   ],
   "semantic_schema_version": 1,

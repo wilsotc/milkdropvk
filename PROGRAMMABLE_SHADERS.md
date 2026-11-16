@@ -216,3 +216,46 @@ Test the sample-space controls with isolated fixtures:
 Range-clipped should cap brightness; high edge-darkening should reduce light
 near the viewport boundary. Paired fixtures change only one static parameter.
 The EEL-driven fixture checks a varying `blur1_max` with synthetic frame time.
+
+## Stage 7 — procedural 3D volume noise samplers
+
+The built-in `sampler_noisevol_lq` (32×32×32) and `sampler_noisevol_hq`
+(8×8×8) are accepted as `tex3D(sampler, float3(u,v,w))` sources in
+**both** programmable warp and composite shader stages. An optional
+`sampler sampler_noisevol_lq;` / `sampler sampler_noisevol_hq;` declaration
+before `shader_body` is accepted. The shader translator rejects using a
+volume sampler through `tex2D` or using `tex3D` with a main/2D sampler;
+unsupported unknown volume names also fall back to the classic stage.
+
+Each noise volume is computed procedurally from a distinct stable 32-bit
+coordinate hash and trilinearly interpolated. Coordinates wrap independently
+in X/Y/Z, with a half-texel center convention. The volume is **static**
+across frames; animate the third coordinate with `time`, `rand_frame.z`, or
+other supported shader inputs. Generated random texel values are *not* the
+original MilkDrop texture contents. The procedural 3D samples require eight
+hashed voxels per lookup and are more expensive than GPU-native 3D texture
+fetches; measure 120-FPS behavior on the target GPU before adopting them as
+an optimized implementation. The existing 2D-noise samplers and Vulkan blur
+pyramid are unchanged. Arbitrary external texture files, other volume
+samplers, and `texsize_noisevol_*` declarations remain unsupported.
+
+The extended `pixel_shader_noise_math` test independently checks fixed
+hash values, wrapped coordinates, voxel centers, trilinear midpoints, depth
+variation, and sampler misuse. The `pixel_shader_translation` test compiles
+both stage outputs with `glslc` on a workstation where it is installed.
+The 9 new `.milk` fixtures include four setting-isolated pairs and one
+invalid sampler, all marked `NOT_VERIFIED` for GPU output.
+
+```sh
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_off.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_on.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_static.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_animated.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_lq.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_hq.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_noisevol_on.milk --fps 120
+```
+
+Stage 6's blur-range packing and edge-treatment approximations remain
+unchanged. They should be revisited separately rather than being treated
+as fixed by adding volume noise.

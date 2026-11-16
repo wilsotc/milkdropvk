@@ -21,4 +21,4 @@ shapecode_0_g2=0.4
 shapecode_0_b2=0.1
 shapecode_0_a2=0.8
 comp_1=`shader_body
-comp_2=`{ ret=tex3D(sampler_noisevol_lq,float3(uv,0.5)).xyz; }
+comp_2=`{ ret=tex2D(sampler_noisevol_lq,uv).xyz; }

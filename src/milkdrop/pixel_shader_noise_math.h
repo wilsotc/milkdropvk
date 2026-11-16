@@ -6,10 +6,18 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace milkdrop_shader::noise {
 
 enum class Texture { Low, LowLite, Medium, High };
+enum class VolumeTexture { Low, High };
+constexpr int dimension(VolumeTexture type) {
+    return type == VolumeTexture::Low ? 32 : 8;
+}
+constexpr std::uint32_t salt(VolumeTexture type) {
+    return type == VolumeTexture::Low ? 0x69c17e2bu : 0x129e5ac7u;
+}
 
 constexpr int dimension(Texture type) {
     switch (type) {
@@ -68,6 +76,50 @@ inline std::array<float, 4> sample(Texture type, float u, float v) {
         out[ch] = (a[ch] * (1 - tx) + b[ch] * tx) * (1 - ty) +
                   (c[ch] * (1 - tx) + d[ch] * tx) * ty;
     return out;
+}
+
+// Deterministic 3D volume reference for the GLSL trilinear lookup.
+inline std::array<float, 4> texel3D(VolumeTexture type, int x, int y, int z) {
+    const int size = dimension(type);
+    const auto sx = static_cast<std::uint32_t>(wrap(x, size));
+    const auto sy = static_cast<std::uint32_t>(wrap(y, size));
+    const auto sz = static_cast<std::uint32_t>(wrap(z, size));
+    const auto base = hash((sx * 0x9e3779b9u) ^
+                           (sy * 0x85ebca6bu) ^
+                           (sz * 0xc2b2ae35u) ^ salt(type));
+    std::array<float, 4> out{};
+    for (std::uint32_t channel = 0; channel < 4; ++channel)
+        out[channel] = static_cast<float>(hash(base + (channel + 1u) * 0x27d4eb2du) & 0x00ffffffu) / 16777215.0f;
+    return out;
+}
+inline std::array<float, 4> sample3D(VolumeTexture type, float u, float v, float w) {
+    const int size = dimension(type);
+    const auto axis = [size](float value) {
+        const float normalized = value - std::floor(value);
+        const float point = normalized * float(size) - 0.5f;
+        return std::pair<int, float>{int(std::floor(point)), point - std::floor(point)};
+    };
+    const auto [x, fx] = axis(u);
+    const auto [y, fy] = axis(v);
+    const auto [z, fz] = axis(w);
+    std::array<float, 4> result{};
+    for (int ch = 0; ch < 4; ++ch) {
+        float bottom=0.f, top=0.f;
+        for (int dz = 0; dz < 2; ++dz) {
+            float face = 0.f;
+            for (int dy = 0; dy < 2; ++dy) {
+                const auto left = texel3D(type, x, y + dy, z + dz)[ch];
+                const auto right = texel3D(type, x + 1, y + dy, z + dz)[ch];
+                const float value = left * (1.f - fx) + right * fx;
+                if (dy == 0) face = value;
+                else face = face * (1.f - fy) + value * fy;
+            }
+            if (dz == 0) bottom = face;
+            else top = face;
+        }
+        result[ch] = bottom * (1.f - fz) + top * fz;
+    }
+    return result;
 }
 
 } // namespace milkdrop_shader::noise
