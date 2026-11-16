@@ -12,6 +12,9 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 meshDebug;     // cols, rows, destination grid, address mode
     vec4 uvDiagnostic;  // stage diagnostic, invert, gamma, classic filter flags
     vec4 echoParams; // alpha, zoom, signed orientation, reserved
+    vec4 shaderTiming; // fps, frame index, reserved
+    vec4 shaderAudio; // bass, mid, treb, vol relative beat readings
+    vec4 shaderAudioAtt; // attenuated levels
 } ubo;
 
 vec2 globalWarpUV(vec2 uv) {

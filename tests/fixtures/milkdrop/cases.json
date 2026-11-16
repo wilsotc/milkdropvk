@@ -1909,6 +1909,197 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_zoom_linear_wrap.milk",
+      "preset": "comp_zoom_linear_wrap.milk",
+      "feature": "MilkDrop 2 main texture sampler filtering",
+      "notes": "sampler_fw_main: main feedback texture, zoomed 3.33x to reveal sampling differences",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "pair": "shader_sampler_wrap_filter",
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translation verified; Vulkan point/linear GPU output needs workstation checks"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_zoom_point_wrap.milk",
+      "preset": "comp_zoom_point_wrap.milk",
+      "feature": "MilkDrop 2 main texture sampler filtering",
+      "notes": "sampler_pw_main: main feedback texture, zoomed 3.33x to reveal sampling differences",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "pair": "shader_sampler_wrap_filter",
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translation verified; Vulkan point/linear GPU output needs workstation checks"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_zoom_linear_clamp.milk",
+      "preset": "comp_zoom_linear_clamp.milk",
+      "feature": "MilkDrop 2 main texture sampler filtering",
+      "notes": "sampler_fc_main: main feedback texture, zoomed 3.33x to reveal sampling differences",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "pair": "shader_sampler_clamp_filter",
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translation verified; Vulkan point/linear GPU output needs workstation checks"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_zoom_point_clamp.milk",
+      "preset": "comp_zoom_point_clamp.milk",
+      "feature": "MilkDrop 2 main texture sampler filtering",
+      "notes": "sampler_pc_main: main feedback texture, zoomed 3.33x to reveal sampling differences",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "pair": "shader_sampler_clamp_filter",
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translation verified; Vulkan point/linear GPU output needs workstation checks"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_edge_point_wrap.milk",
+      "preset": "comp_edge_point_wrap.milk",
+      "feature": "MilkDrop 2 point sampler edge address mode",
+      "notes": "sampler_pw_main with x UVs covering 0.05..1.55: repeated polygon should appear at right edge for wrap",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "pair": "shader_sampler_point_address",
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parsing and texel index math verified; actual GPU addressing remains manual"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_edge_point_clamp.milk",
+      "preset": "comp_edge_point_clamp.milk",
+      "feature": "MilkDrop 2 point sampler edge address mode",
+      "notes": "sampler_pc_main with x UVs covering 0.05..1.55: repeated polygon should appear at right edge for wrap",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "pair": "shader_sampler_point_address",
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parsing and texel index math verified; actual GPU addressing remains manual"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_branch_off.milk",
+      "preset": "comp_branch_off.milk",
+      "feature": "Conditional programmable composite: comp_branch_off.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "pair": "shader_branch_uv"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_branch_on.milk",
+      "preset": "comp_branch_on.milk",
+      "feature": "Conditional programmable composite: comp_branch_on.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "pair": "shader_branch_uv"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_ternary_off.milk",
+      "preset": "comp_ternary_off.milk",
+      "feature": "Conditional programmable composite: comp_ternary_off.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "pair": "shader_ternary_uv"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_ternary_on.milk",
+      "preset": "comp_ternary_on.milk",
+      "feature": "Conditional programmable composite: comp_ternary_on.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "pair": "shader_ternary_uv"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_audio_runtime.milk",
+      "preset": "comp_audio_runtime.milk",
+      "feature": "Conditional programmable composite: comp_audio_runtime.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_frame_runtime.milk",
+      "preset": "comp_frame_runtime.milk",
+      "feature": "Conditional programmable composite: comp_frame_runtime.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_unsupported_loop.milk",
+      "preset": "comp_unsupported_loop.milk",
+      "feature": "Conditional programmable composite: comp_unsupported_loop.milk",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

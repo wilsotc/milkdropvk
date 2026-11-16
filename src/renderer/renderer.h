@@ -44,6 +44,8 @@ public:
     virtual bool drawGpuWarpMesh(const GpuWarpProgram& program) = 0;
     virtual void drawText(const TextDraw& draw) = 0;
     virtual void setAudioLevels(float bass, float mids, float treble) = 0;
+    // Shader band inputs use the same relative-level arrays as preset EEL.
+    virtual void setShaderBeatLevels(const SoundInfo& sound) = 0;
     virtual void setPresetFeedback(const PresetFeedback& params) = 0;
     virtual void setPresetPixelShaders(const PresetPixelShaders& shaders) = 0;
 };

@@ -33,6 +33,7 @@ public:
     bool drawGpuWarpMesh(const GpuWarpProgram& program) override;
     void drawText(const TextDraw& draw) override;
     void setAudioLevels(float bass, float mids, float treble) override;
+    void setShaderBeatLevels(const SoundInfo& sound) override;
     void setPresetFeedback(const PresetFeedback& params) override;
     void setPresetPixelShaders(const PresetPixelShaders& shaders) override;
 
@@ -79,8 +80,11 @@ private:
         float meshDebug[4] = {64.0f, 48.0f, 0.0f, 0.0f}; // cols,rows,grid,address
         float uvDiagnostic[4] = {}; // stage mode, invert output, gamma, classic filter bits
         float echoParams[4] = {0.0f, 2.0f, 0.0f, 0.0f}; // alpha, zoom, orient, reserved
+        float shaderTiming[4] = {}; // fps, frame index, reserved
+        float shaderAudio[4] = {}; // relative bass, mid, treb, vol
+        float shaderAudioAtt[4] = {}; // attenuated versions
     };
-    static_assert(sizeof(GlobalUniforms) == 128);
+    static_assert(sizeof(GlobalUniforms) == 176);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);
@@ -89,6 +93,9 @@ private:
     static_assert(offsetof(GlobalUniforms, meshDebug) == 80);
     static_assert(offsetof(GlobalUniforms, uvDiagnostic) == 96);
     static_assert(offsetof(GlobalUniforms, echoParams) == 112);
+    static_assert(offsetof(GlobalUniforms, shaderTiming) == 128);
+    static_assert(offsetof(GlobalUniforms, shaderAudio) == 144);
+    static_assert(offsetof(GlobalUniforms, shaderAudioAtt) == 160);
 
     struct GpuWaveVertex {
         float pos[2];
@@ -293,6 +300,8 @@ private:
     float audioBass_ = 0.0f;
     float audioMids_ = 0.0f;
     float audioTreble_ = 0.0f;
+    float shaderAudio_[4] = {};
+    float shaderAudioAtt_[4] = {};
     float feedbackZoom_ = 1.004f;
     float feedbackRotation_ = 0.002f;
     float feedbackDecay_ = 0.975f;

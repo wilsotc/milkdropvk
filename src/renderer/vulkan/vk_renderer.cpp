@@ -1,6 +1,7 @@
 #include "renderer/vulkan/vk_renderer.h"
 #include "renderer/wave_raster_passes.h"
 #include "milkdrop/classic_composite_math.h"
+#include "milkdrop/shader_beat_uniforms.h"
 #include "renderer/wave_strip_plan.h"
 #include "renderer/warp_uv_math.h"
 
@@ -455,6 +456,14 @@ void VkRenderer::setAudioLevels(float bass, float mids, float treble) {
     audioBass_ = std::clamp(bass, 0.0f, 1.0f);
     audioMids_ = std::clamp(mids, 0.0f, 1.0f);
     audioTreble_ = std::clamp(treble, 0.0f, 1.0f);
+}
+
+void VkRenderer::setShaderBeatLevels(const SoundInfo& sound) {
+    const auto levels = milkdrop_shader::makeBeatUniforms(sound);
+    for (int b = 0; b < 4; ++b) {
+        shaderAudio_[b] = levels.immediate[b];
+        shaderAudioAtt_[b] = levels.attenuated[b];
+    }
 }
 
 void VkRenderer::setPresetFeedback(const PresetFeedback& params) {
@@ -929,6 +938,12 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     ubo.audio[1] = std::clamp(audioMids_ * 5.0f, 0.0f, 1.0f);
     ubo.audio[2] = std::clamp(audioTreble_ * 5.0f, 0.0f, 1.0f);
     ubo.audio[3] = (ubo.audio[0] + ubo.audio[1] + ubo.audio[2]) / 3.0f;
+    ubo.shaderTiming[0] = frame.fps;
+    ubo.shaderTiming[1] = static_cast<float>(frame.frameIndex);
+    for (int b = 0; b < 4; ++b) {
+        ubo.shaderAudio[b] = shaderAudio_[b];
+        ubo.shaderAudioAtt[b] = shaderAudioAtt_[b];
+    }
     // feedback.w selects the demo-only procedural seed. MilkDrop presets
     // must not have unrelated color injected into recursive feedback.
     ubo.feedback[3] = presetFeedbackActive_ ? 1.0f : 0.0f;

@@ -18,7 +18,13 @@ The supported subset includes:
 - Float/vector arithmetic, swizzles, and common basic math functions;
   `lerp` → GLSL `mix`, `frac` → `fract`, `saturate` → clamp.
 - `tex2D(sampler_main, uv)`, `tex2D(sampler_fw_main, uv)` (bilinear repeat),
-  `tex2D(sampler_fc_main, uv)` (bilinear clamp) and `.xyz` etc. swizzles.
+  `tex2D(sampler_fc_main, uv)` (bilinear clamp),
+  `tex2D(sampler_pw_main, uv)` (nearest repeat), and
+  `tex2D(sampler_pc_main, uv)` (nearest clamp), including swizzles.
+  Point sampling uses `texelFetch` on the existing image binding; wrap and
+  clamp match the documented normalized-UV edge behavior.
+- Built-in `texsize` as `float4(width,height,1/width,1/height)` for the main
+  feedback texture, evaluated on each fragment (and after resize).
 - `uv`, `uv_orig`, `rad`, `ang`, `time`, `pi`. In the warp stage, `uv` is
   computed with the existing global warp and optional per-pixel EEL mesh;
   in composite, `uv` refers to the undistorted presentation coordinates.
@@ -40,9 +46,9 @@ The interactive UV diagnostic override still takes precedence over composite.
   loops, branching, preprocessor macros, matrices, arrays, arbitrary texture
   samplers, blur textures, noise textures, and other resource bindings are not
   supported. Rejected code is reported, not guessed or partially executed.
-- Point/nearest samplers (`sampler_pw_main`, `sampler_pc_main`) are not supported.
-  `sampler_main` is mapped to bilinear repeat regardless of `bTexWrap`, as in
-  MilkDrop 2's shader default. `sampler_fc_main` clamps to half-texel centers.
+- `sampler_main` remains bilinear repeat regardless of `bTexWrap`, consistent
+  with MilkDrop 2's shader default. `sampler_fc_main` clamps to half-texel
+  centers. Point samplers address the texture using integral texel indices.
 - Built-in `rad` and `ang` currently use simple normalized UV geometry;
   exact MilkDrop aspect-correct coordinate semantics and additional uniforms
   (`q`, `rand_frame`, `texsize`, beat variables, etc.) are future stages.
@@ -72,3 +78,43 @@ compare relative effects at similar elapsed times, not pixel-exact frames.
 warning and classic composite fallback. `warp_and_comp.milk` exercises both
 stages simultaneously. The `pixel_shader_translation` C++ test asserts
 source-generation invariants and that unsupported syntax is rejected.
+
+## Main sampler Stage 2 verification
+
+The four `comp_zoom_{linear,point}_{wrap,clamp}.milk` fixtures differ only
+by the main texture sampler. With the 3.33x magnification, the point cases
+should have jagged hard-edged texel transitions while linear cases interpolate
+neighboring texels. The filter pair fixtures are CPU-checked.  The independent
+`pixel_shader_sampler_math` CTest checks negative UV, `u=1`, dimensions,
+and clamped edges; the pixel shader translator test compiles the generated
+shaders with `glslc` when present. None of these CPU tests establishes GPU
+framebuffer semantics; GPU verification is separate.
+
+The `comp_edge_point_wrap.milk` vs `comp_edge_point_clamp.milk` pair
+forces sample coordinates past the texture's right edge (u up to 1.55).
+The wrap version should show a *repeated copy* of the feedback polygon
+near the right edge; the clamp version should stay dark there when the
+feedback edge is black. This pair holds everything but the sampler name
+constant, so it tests addressing independently of filtering.
+
+## Stage 3 — bounded conditional expressions and live inputs
+
+`if (scalar_boolean) { ... } else { ... }` supports braced blocks up to four
+levels deep. Scalar comparisons, logical operators, bool locals, and `?:`
+ternary expressions are supported. Loops, switch, array indexing, unbraced
+branches, user-defined functions, and arbitrary declarations before
+`shader_body` still trigger stage-local fallback. Generated GLSL uses the
+existing shader compiler validation; parser support does not imply universal
+HLSL syntax compatibility.
+
+Additional uniforms: `fps`, `frame`, `pixelsx`, `pixelsy`, `aspect.xyzw`, and
+`bass`, `mid`, `treb`, `vol` with their attenuated `_att` counterparts. The
+beat values come from the same analyzed relative levels used by per-frame
+preset EEL; the old debug spectrum remains unaffected. Frame index and FPS
+use the renderer's `FrameInfo`. `aspect` uses the display dimensions with
+unit maximum axis and inverse components `.zw`.
+
+The `comp_branch_off/on` and `comp_ternary_off/on` fixtures isolate the
+branch and ternary effects; `comp_audio_runtime` tests variable acceptance,
+and `comp_unsupported_loop` checks stage-local fallback. Live screenshot
+appearance is not an automated GPU correctness claim.

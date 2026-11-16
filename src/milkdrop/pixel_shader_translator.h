@@ -5,6 +5,7 @@
 // unsupported HLSL is rejected instead of silently changing visual meaning.
 #include <algorithm>
 #include <cctype>
+#include <functional>
 #include <map>
 #include <regex>
 #include <set>
@@ -48,6 +49,7 @@ inline bool identifierRest(unsigned char c) { return std::isalnum(c) || c == '_'
 
 inline std::string scalarType(const std::string& type) {
     if (type == "float" || type == "half") return "float";
+    if (type == "bool") return "bool";
     if (type == "float2" || type == "half2") return "vec2";
     if (type == "float3" || type == "half3") return "vec3";
     if (type == "float4" || type == "half4") return "vec4";
@@ -67,13 +69,17 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                                 std::string& result, std::string& error) {
     static const std::set<std::string> allowed{
         "ret", "uv", "uv_orig", "rad", "ang", "time", "pi",
+        "fps", "frame", "aspect", "pixelsx", "pixelsy",
+        "bass", "mid", "treb", "vol", "bass_att", "mid_att", "treb_att", "vol_att",
+        "true", "false",
         "sampler_main", "sampler_fw_main", "sampler_fc_main",
+        "sampler_pw_main", "sampler_pc_main", "texsize",
         "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "sqrt",
         "pow", "exp", "exp2", "log", "log2", "floor", "ceil", "round",
         "min", "max", "clamp", "saturate", "frac", "fract", "lerp", "mix",
         "step", "smoothstep", "dot", "length", "normalize", "distance",
         "reflect", "sign", "fmod", "mod", "tex2D", "float", "float2",
-        "float3", "float4", "half", "half2", "half3", "half4"};
+        "float3", "float4", "half", "half2", "half3", "half4", "bool"};
     result.clear();
     bool swizzleNext = false;
     int parentheses = 0;
@@ -125,7 +131,19 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             result += ')'; ++i; continue;
         }
         if (c == '.' ) { swizzleNext = true; result += '.'; ++i; continue; }
-        if (std::string_view("+-*/%,").find(static_cast<char>(c)) != std::string_view::npos) {
+        if (std::string_view("+-*/%,?:<>=!&|").find(static_cast<char>(c)) != std::string_view::npos) {
+            if ((c == '&' || c == '|') &&
+                (i + 1 >= source.size() || source[i + 1] != c)) {
+                error = "only && and || are supported"; return false;
+            }
+            if (c == '&' || c == '|') {
+                result.push_back(static_cast<char>(c)); ++i;
+            }
+            // A bare assignment is never a valid expression.
+            if (c == '=' && (i + 1 >= source.size() || source[i+1] != '=') &&
+                (i == 0 || std::string_view("!<>=").find(source[i-1]) == std::string_view::npos)) {
+                error = "assignment inside shader expression"; return false;
+            }
             result.push_back(static_cast<char>(c)); ++i; continue;
         }
         error = "unsupported shader expression punctuation";
@@ -148,64 +166,139 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         t.error = "only a standalone shader_body is supported"; return t;
     }
     const auto open = source.find('{', pos + 11);
-    const auto close = source.find('}', open == std::string::npos ? pos : open + 1);
-    if (open == std::string::npos || close == std::string::npos ||
-        !trim(source.substr(pos + 11, open - (pos + 11))).empty() ||
-        !trim(source.substr(close + 1)).empty()) {
+    if (open == std::string::npos ||
+        !trim(source.substr(pos + 11, open - (pos + 11))).empty()) {
         t.error = "expected shader_body { statements; }"; return t;
-    }
-    auto body = source.substr(open + 1, close - open - 1);
-    if (body.find('{') != std::string::npos || body.find('}') != std::string::npos) {
-        t.error = "nested HLSL control flow is not supported"; return t;
     }
     std::set<std::string> locals;
     std::string glslStatements;
-    static const std::regex declaration(R"(^\s*(float|float2|float3|float4|half|half2|half3|half4)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*(.+))?$)");
+    static const std::regex declaration(R"(^\s*(float|float2|float3|float4|half|half2|half3|half4|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*(.+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(=|\+=|-=|\*=|/=)\s*(.+)$)");
-    std::size_t count = 0;
-    while (!body.empty()) {
-        const auto semicolon = body.find(';');
-        if (semicolon == std::string::npos) {
-            if (!trim(body).empty()) { t.error = "missing semicolon"; return t; }
-            break;
-        }
-        const auto statement = trim(body.substr(0, semicolon));
-        body.erase(0, semicolon + 1);
-        if (statement.empty()) continue;
-        if (++count > 128) { t.error = "more than 128 shader statements"; return t; }
+    std::size_t cursor = open + 1, statementCount = 0;
+    const auto skipWhitespace = [&]() {
+        while (cursor < source.size() && std::isspace(static_cast<unsigned char>(source[cursor])))
+            ++cursor;
+    };
+    const auto hasKeyword = [&](std::string_view word) {
+        return source.compare(cursor, word.size(), word) == 0 &&
+            (cursor + word.size() >= source.size() ||
+             !identifierRest(static_cast<unsigned char>(source[cursor + word.size()])));
+    };
+    const auto emitStatement = [&](const std::string& statement, std::string& result,
+                                   unsigned level) -> bool {
         std::smatch match;
-        std::string expression, converted;
+        std::string converted;
+        const std::string indent(level * 4, ' ');
         if (std::regex_match(statement, match, declaration)) {
             const std::string name = match[2];
-            if (!validName(name) || name == "ret" || name == "uv" || name == "uv_orig" ||
-                name == "rad" || name == "ang" || name == "time" || name == "pi" ||
-                name.starts_with("sampler_") || locals.contains(name)) {
-                t.error = "reserved or duplicate local name: " + name; return t;
+            if (!validName(name) || name == "ret" || locals.contains(name)) {
+                t.error = "reserved or duplicate local name: " + name; return false;
             }
-            // Locals cannot shadow GLSL helpers, constructors or intrinsics.
+            // Every built-in, helper, constructor, and reserved identifier is protected.
             std::string probe, probeError;
             if (translateExpression(name, {}, probe, probeError)) {
-                t.error = "local shadows a shader builtin: " + name; return t;
+                t.error = "local shadows a shader builtin: " + name; return false;
             }
             locals.insert(name);
-            glslStatements += "    " + scalarType(match[1]) + " " + name;
+            result += indent + scalarType(match[1]) + " " + name;
             if (match[3].matched) {
-                expression = match[3];
-                if (!translateExpression(expression, locals, converted, t.error)) return t;
-                glslStatements += " = " + converted;
+                if (!translateExpression(match[3].str(), locals, converted, t.error)) return false;
+                result += " = " + converted;
             }
-            glslStatements += ";\n";
+            result += ";\n";
         } else if (std::regex_match(statement, match, assignment)) {
             const std::string name = match[1];
             if (name != "ret" && !locals.contains(name)) {
-                t.error = "only ret and declared local variables are writable"; return t;
+                t.error = "only ret and declared local variables are writable"; return false;
             }
-            expression = match[3];
-            if (!translateExpression(expression, locals, converted, t.error)) return t;
-            glslStatements += "    " + name + " " + std::string(match[2]) + " " + converted + ";\n";
+            if (!translateExpression(match[3].str(), locals, converted, t.error)) return false;
+            result += indent + name + " " + match[2].str() + " " + converted + ";\n";
         } else {
-            t.error = "unsupported shader statement: " + statement.substr(0, 80); return t;
+            t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
         }
+        return true;
+    };
+    // A bounded recursive parser admits braced if/else but never loops or
+    // arbitrary HLSL declarations/functions. Local declarations follow GLSL
+    // lexical scope; invalid identifiers do not escape branch blocks.
+    std::function<bool(std::string&, unsigned)> parseBlock;
+    parseBlock = [&](std::string& output, unsigned depth) -> bool {
+        if (depth > 4) { t.error = "shader branch nesting exceeds four levels"; return false; }
+        while (true) {
+            skipWhitespace();
+            if (cursor >= source.size()) {
+                t.error = "unterminated shader_body block"; return false;
+            }
+            if (source[cursor] == '}') { ++cursor; return true; }
+            if (++statementCount > 128) {
+                t.error = "more than 128 shader statements"; return false;
+            }
+            if (hasKeyword("if")) {
+                cursor += 2;
+                skipWhitespace();
+                if (cursor >= source.size() || source[cursor] != '(') {
+                    t.error = "expected if (condition)"; return false;
+                }
+                const auto start = ++cursor;
+                int parentheses = 1;
+                for (; cursor < source.size() && parentheses > 0; ++cursor) {
+                    if (source[cursor] == '(') ++parentheses;
+                    else if (source[cursor] == ')') --parentheses;
+                }
+                if (parentheses != 0) { t.error = "unterminated if condition"; return false; }
+                std::string condition;
+                if (!translateExpression(source.substr(start, cursor - start - 1),
+                                         locals, condition, t.error)) return false;
+                skipWhitespace();
+                if (cursor >= source.size() || source[cursor] != '{') {
+                    t.error = "if requires a braced body"; return false;
+                }
+                ++cursor;
+                const auto saved = locals;
+                std::string thenBlock;
+                if (!parseBlock(thenBlock, depth + 1)) return false;
+                locals = saved;
+                const std::string indent(depth * 4, ' ');
+                output += indent + "if (" + condition + ") {\n" + thenBlock + indent + "}\n";
+                skipWhitespace();
+                if (hasKeyword("else")) {
+                    cursor += 4;
+                    skipWhitespace();
+                    if (cursor >= source.size() || source[cursor] != '{') {
+                        t.error = "else requires a braced body"; return false;
+                    }
+                    ++cursor;
+                    std::string elseBlock;
+                    if (!parseBlock(elseBlock, depth + 1)) return false;
+                    locals = saved;
+                    output += indent + "else {\n" + elseBlock + indent + "}\n";
+                }
+            } else {
+                // Split on a top-level semicolon, respecting constructor and
+                // function argument parentheses, but never accepting braces.
+                const auto start = cursor;
+                int parentheses = 0;
+                while (cursor < source.size()) {
+                    const char c = source[cursor];
+                    if (c == '(') ++parentheses;
+                    else if (c == ')') --parentheses;
+                    if (parentheses < 0 || c == '{' || (c == '}' && parentheses != 0)) break;
+                    if (c == ';' && parentheses == 0) break;
+                    if (c == '}' && parentheses == 0) break;
+                    ++cursor;
+                }
+                if (cursor >= source.size() || source[cursor] != ';' || parentheses != 0) {
+                    t.error = "unsupported statement or missing semicolon"; return false;
+                }
+                const std::string statement = trim(source.substr(start, cursor - start));
+                ++cursor;
+                if (!statement.empty() && !emitStatement(statement, output, depth)) return false;
+            }
+        }
+    };
+    if (!parseBlock(glslStatements, 1) || !trim(source.substr(cursor)).empty()) {
+        if (t.error.empty()) t.error = "unexpected shader code after shader_body";
+        return t;
     }
     // All output stages reuse the established GlobalUniforms layout/binding.
     // Main texture in warp samples last frame; main texture in composite
@@ -222,14 +315,26 @@ layout(location=0) in vec2 vUV;
 const int sampler_main=0;
 const int sampler_fw_main=1;
 const int sampler_fc_main=2;
+const int sampler_pw_main=3;
+const int sampler_pc_main=4;
 const float pi=3.14159265358979323846;
 float md_saturate(float x) { return clamp(x,0.0,1.0); }
 vec2 md_saturate(vec2 x) { return clamp(x,0.0,1.0); }
 vec3 md_saturate(vec3 x) { return clamp(x,0.0,1.0); }
 vec4 md_saturate(vec4 x) { return clamp(x,0.0,1.0); }
 vec4 md_tex2D(int samplerId, vec2 coord) {
-    // Nearest-filter samplers, named external textures, blur, and noise
-    // are not supported in this first milestone.
+    // Point samplers bypass the image's linear VkSampler. Each texel is
+    // addressed explicitly so wrap and clamp coexist in one descriptor set.
+    // Normalized coordinate u selects texel floor(u*N); exactly u=1 wraps
+    // to texel 0, while clamp selects texel N-1.
+    if (samplerId == sampler_pw_main || samplerId == sampler_pc_main) {
+        ivec2 dimensions = textureSize(previousFrame, 0);
+        vec2 uvPoint = samplerId == sampler_pw_main
+            ? fract(coord) : clamp(coord, vec2(0.0), vec2(1.0));
+        ivec2 texel = clamp(ivec2(floor(uvPoint * vec2(dimensions))),
+                            ivec2(0), dimensions - ivec2(1));
+        return texelFetch(previousFrame, texel, 0);
+    }
     if (samplerId == sampler_fc_main) {
         vec2 halfTexel = vec2(0.5) / vec2(textureSize(previousFrame,0));
         return texture(previousFrame, clamp(coord,halfTexel,vec2(1.0)-halfTexel));
@@ -250,6 +355,21 @@ void main() {
     t.glsl += R"GLSL(    float rad = length((uv_orig-vec2(0.5))*2.0);
     float ang = atan(uv_orig.y-0.5,uv_orig.x-0.5);
     float time = ubo.time;
+    float fps = ubo.shaderTiming.x;
+    float frame = ubo.shaderTiming.y;
+    vec4 aspect = vec4(1.0, 1.0, 1.0, 1.0);
+    float aspectRatio = ubo.resolution.x / max(ubo.resolution.y, 1.0);
+    aspect.xy = aspectRatio > 1.0 ? vec2(1.0 / aspectRatio, 1.0)
+                                  : vec2(1.0, aspectRatio);
+    aspect.zw = 1.0 / aspect.xy;
+    float pixelsx = ubo.resolution.x;
+    float pixelsy = ubo.resolution.y;
+    float bass = ubo.shaderAudio.x, mid = ubo.shaderAudio.y;
+    float treb = ubo.shaderAudio.z, vol = ubo.shaderAudio.w;
+    float bass_att = ubo.shaderAudioAtt.x, mid_att = ubo.shaderAudioAtt.y;
+    float treb_att = ubo.shaderAudioAtt.z, vol_att = ubo.shaderAudioAtt.w;
+    vec2 md_main_dimensions = vec2(textureSize(previousFrame, 0));
+    vec4 texsize = vec4(md_main_dimensions, 1.0 / md_main_dimensions);
     vec3 ret = vec3(0.0);
 )GLSL";
     t.glsl += glslStatements;

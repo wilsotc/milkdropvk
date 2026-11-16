@@ -282,6 +282,16 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME pixel_shader_translation COMMAND pixel_shader_translation_test)
 
+    add_executable(pixel_shader_control_flow_test tests/pixel_shader_control_flow_test.cpp)
+    target_include_directories(pixel_shader_control_flow_test PRIVATE src)
+    target_compile_options(pixel_shader_control_flow_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME pixel_shader_control_flow COMMAND pixel_shader_control_flow_test)
+
+    add_executable(pixel_shader_sampler_math_test tests/pixel_shader_sampler_math_test.cpp)
+    target_include_directories(pixel_shader_sampler_math_test PRIVATE src)
+    target_compile_options(pixel_shader_sampler_math_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME pixel_shader_sampler_math COMMAND pixel_shader_sampler_math_test)
+
     add_executable(custom_wave_geometry_test
         tests/custom_wave_geometry_test.cpp
         src/milkdrop/preset_script.cpp

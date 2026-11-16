@@ -65,6 +65,28 @@ int main() {
         "shader_body { uv=uv+0.1; ret=tex2D(sampler_main,uv).xyz; }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret=texture2D(other,uv).rgb; }").supported);
+    const auto pointWrap = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { ret = tex2D(sampler_pw_main,uv).xyz; }");
+    const auto pointClamp = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret = tex2D(sampler_pc_main,uv).xyz; }");
+    const auto texsize = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float2 xy = texsize.zw; ret = tex2D(sampler_pc_main,uv+xy).xyz; }");
+    assert(pointWrap.supported && pointClamp.supported && texsize.supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(pointWrap.glsl, "point_wrap");
+    verifySpirv(pointClamp.glsl, "point_clamp");
+    verifySpirv(texsize.glsl, "texsize");
+#endif
+
+    const auto conditional = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float3 c=tex2D(sampler_pw_main,uv).xyz; "
+        "if (bass > 1.2 && frame > 0) { c*=float3(0,1,0); } else { c*=float3(1,0,0); } "
+        "ret = (fps > 30) ? c : c*0.5; }");
+    assert(conditional.supported && conditional.error.empty());
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(conditional.glsl, "conditional");
+#endif
+
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret=tex2D(sampler_main, uv).xyz").supported);
 

@@ -40,6 +40,7 @@ void PluginHost::update(const SoundInfo& sound, const FrameInfo& frame) {
         const float mids = 0.5f * (analyzed.avg[0][1] + analyzed.avg[1][1]);
         const float treble = 0.5f * (analyzed.avg[0][2] + analyzed.avg[1][2]);
         renderer_->setAudioLevels(bass, mids, treble);
+        renderer_->setShaderBeatLevels(analyzed);
     }
     runtime_.update(frame, analyzed);
     overlay_.update(frame);
