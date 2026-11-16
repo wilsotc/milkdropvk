@@ -3,6 +3,7 @@
 #include "milkdrop/custom_shape_geometry.h"
 #include "milkdrop/custom_wave_geometry.h"
 #include "milkdrop/pixel_shader_translator.h"
+#include "milkdrop/pixel_shader_blur_math.h"
 
 #include <algorithm>
 #include <cctype>
@@ -27,6 +28,10 @@ std::string baseName(const std::string& key) {
     static const std::map<std::string, std::string> aliases{
         {"fzoom", "zoom"}, {"frot", "rot"}, {"fdecay", "decay"},
         {"fgammaadj", "gamma"},
+        {"b1n", "blur1_min"}, {"b1x", "blur1_max"},
+        {"b2n", "blur2_min"}, {"b2x", "blur2_max"},
+        {"b3n", "blur3_min"}, {"b3x", "blur3_max"},
+        {"b1ed", "blur1_edge_darken"},
         {"fvideoechoalpha", "echo_alpha"}, {"fvideoechozoom", "echo_zoom"},
         {"nvideoechoorientation", "echo_orient"},
         {"nmotionvectorsx", "mv_x"}, {"nmotionvectorsy", "mv_y"},
@@ -44,7 +49,9 @@ std::string baseName(const std::string& key) {
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "gamma", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert", "brighten", "darken", "solarize",
+    static const std::string names[] = {"zoom", "rot", "decay", "gamma",
+        "blur1_min", "blur1_max", "blur2_min", "blur2_max",
+        "blur3_min", "blur3_max", "blur1_edge_darken", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "invert", "brighten", "darken", "solarize",
         "ob_size", "ob_r", "ob_g", "ob_b", "ob_a",
         "ib_size", "ib_r", "ib_g", "ib_b", "ib_a",
         "mv_x", "mv_y", "mv_dx", "mv_dy", "mv_l", "mv_r", "mv_g", "mv_b", "mv_a", "mv_enabled"};
@@ -170,6 +177,10 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     const PresetFeedback defaults{};
     vars = {{"zoom", defaults.zoom}, {"rot", defaults.rot}, {"decay", defaults.decay},
             {"gamma", defaults.gamma},
+            {"blur1_min", defaults.blur1Min}, {"blur1_max", defaults.blur1Max},
+            {"blur2_min", defaults.blur2Min}, {"blur2_max", defaults.blur2Max},
+            {"blur3_min", defaults.blur3Min}, {"blur3_max", defaults.blur3Max},
+            {"blur1_edge_darken", defaults.blur1EdgeDarken},
             {"echo_alpha", defaults.videoEchoAlpha},
             {"echo_zoom", defaults.videoEchoZoom},
             {"echo_orient", defaults.videoEchoOrientation},
@@ -560,6 +571,16 @@ void PresetScript::refreshFeedback() {
     // MilkDrop 2 clamps fGammaAdj to [0, 8]; it is additive brightness,
     // not an exponent for an sRGB transfer function.
     feedback_.gamma = bound(get("gamma"), 0.0f, 8.0f, 2.0f);
+    const auto blur1 = milkdrop_shader::blur::safeRange(
+        bound(get("blur1_min"), 0.f, 1.f, 0.f), bound(get("blur1_max"), 0.f, 1.f, 1.f));
+    const auto blur2 = milkdrop_shader::blur::safeRange(
+        bound(get("blur2_min"), 0.f, 1.f, 0.f), bound(get("blur2_max"), 0.f, 1.f, 1.f));
+    const auto blur3 = milkdrop_shader::blur::safeRange(
+        bound(get("blur3_min"), 0.f, 1.f, 0.f), bound(get("blur3_max"), 0.f, 1.f, 1.f));
+    feedback_.blur1Min = blur1.min; feedback_.blur1Max = blur1.max;
+    feedback_.blur2Min = blur2.min; feedback_.blur2Max = blur2.max;
+    feedback_.blur3Min = blur3.min; feedback_.blur3Max = blur3.max;
+    feedback_.blur1EdgeDarken = bound(get("blur1_edge_darken"), 0.f, 1.f, 0.25f);
     feedback_.outerBorderSize = bound(get("ob_size"), 0.0f, 0.5f, 0.0f);
     feedback_.outerBorderR = bound(get("ob_r"), 0.0f, 1.0f, 0.0f);
     feedback_.outerBorderG = bound(get("ob_g"), 0.0f, 1.0f, 0.0f);

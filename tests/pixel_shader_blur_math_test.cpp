@@ -35,6 +35,19 @@ int main() {
         assert(peak>0.f && peak<previousMaximum);
         previousMaximum=peak;
     }
+    // Range values follow static fields AND per-frame EEL. Narrow and reversed
+    // ranges never collapse into NaN-producing intervals.
+    const auto normal = safeRange(0.2f,0.8f);
+    assert(std::abs(normal.min - 0.2f) < 1e-6f && std::abs(normal.max - 0.8f) < 1e-6f);
+    const auto reversed = safeRange(0.8f,0.2f);
+    assert(std::abs(reversed.min - 0.2f) < 1e-6f && std::abs(reversed.max - 0.8f) < 1e-6f);
+    const auto narrow = safeRange(0.49f,0.52f);
+    assert(narrow.max-narrow.min >= 0.09999f);
+    assert(clipSample(0.1f,normal)==0.2f);
+    assert(clipSample(0.9f,normal)==0.8f);
+    assert(edgeFactor(0.5f,0.5f,1.f)==1.f);
+    assert(std::abs(edgeFactor(0.f,0.5f,0.5f)-0.5f)<1e-6f);
+    assert(edgeFactor(0.1f,0.5f,0.5f)>edgeFactor(0.f,0.5f,0.5f));
     // Parsing the functions must request the correct highest blur level.
     for (int level=1;level<=3;++level) {
         const std::string source="shader_body { ret=GetBlur"+std::to_string(level)+"(uv); }";
@@ -46,6 +59,12 @@ int main() {
     }
     assert(translate(Stage::Composite,"shader_body { ret=tex2D(sampler_main,uv).xyz; }").maxBlurLevel==0);
     assert(!translate(Stage::Composite,"shader_body { ret=GetBlur4(uv); }").supported);
+    const auto control = translate(Stage::Composite,
+        "shader_body { if (blur1_edge_darken > 0.1) { ret = "
+        "GetBlur1(uv)*blur1_max + GetBlur3(uv)*blur3_min; } }");
+    assert(control.supported);
+    assert(control.glsl.find("ubo.blurRanges3Edge.z")!=std::string::npos);
+    assert(control.glsl.find("float blur1_min = ubo.blurRanges12.x")!=std::string::npos);
     // Prevent regression of the Vulkan integration: images must be blitted
     // before the reading stages and rebuilt from current feedback after geometry.
 #ifdef MD_SOURCE_ROOT

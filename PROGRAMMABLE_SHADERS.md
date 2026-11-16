@@ -184,3 +184,35 @@ an unsupported volume sampler instead of the newly supported 2D noise.
   classic fallback. Unsupported HLSL is never silently executed.
 - GPU synchronization and stage ordering are source-inspected and CPU-tested;
   the full Vulkan build and rendered output require a workstation check.
+
+
+## Stage 6 — blur sample ranges and edge darkening (approximation)
+
+This increment recognizes the `b1n/b1x`, `b2n/b2x`, `b3n/b3x`, and `b1ed`
+`.milk` fields and exposes `blur1_min/max`, `blur2_min/max`,
+`blur3_min/max` and `blur1_edge_darken` to both the EEL per-frame code and
+programmable shader bodies. These parameters update GPU uniform values every
+frame without regenerating SPIR-V. Ranges are bounded to [0,1]; reversed
+ranges are sorted and narrower intervals are expanded to 0.1 safely.
+
+**Important:** Unlike original MilkDrop, we do **not yet pack the blur images
+into user-specified 8-bit color ranges or unpack them during GetBlur**. The
+shader applies range clipping *after sampling* from existing uncompressed
+UNORM blur images. The `blur1_edge_darken` effect is a simple 20%-edge vignette
+applied by `GetBlur1`, not darkening baked into the blur pyramid: levels 2/3
+will not inherit the vignette. These differences matter for presets that rely
+on precision remapping, very narrow ranges, or edge feedback effects. Do not
+mark those cases fully compatible based on this patch.
+
+Test the sample-space controls with isolated fixtures:
+
+```sh
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_range_full.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_range_clipped.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_none.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_high.milk --fps 120
+```
+
+Range-clipped should cap brightness; high edge-darkening should reduce light
+near the viewport boundary. Paired fixtures change only one static parameter.
+The EEL-driven fixture checks a varying `blur1_max` with synthetic frame time.

@@ -83,8 +83,10 @@ private:
         float shaderTiming[4] = {}; // fps, frame index, reserved
         float shaderAudio[4] = {}; // relative bass, mid, treb, vol
         float shaderAudioAtt[4] = {}; // attenuated versions
+        float blurRanges12[4] = {0.f, 1.f, 0.f, 1.f}; // levels 1 and 2 min/max
+        float blurRanges3Edge[4] = {0.f, 1.f, 0.25f, 0.f}; // level 3 and edge
     };
-    static_assert(sizeof(GlobalUniforms) == 176);
+    static_assert(sizeof(GlobalUniforms) == 208);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);
@@ -96,6 +98,8 @@ private:
     static_assert(offsetof(GlobalUniforms, shaderTiming) == 128);
     static_assert(offsetof(GlobalUniforms, shaderAudio) == 144);
     static_assert(offsetof(GlobalUniforms, shaderAudioAtt) == 160);
+    static_assert(offsetof(GlobalUniforms, blurRanges12) == 176);
+    static_assert(offsetof(GlobalUniforms, blurRanges3Edge) == 192);
 
     struct GpuWaveVertex {
         float pos[2];

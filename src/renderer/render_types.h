@@ -16,6 +16,10 @@ struct PresetFeedback {
     float rot = 0.002f;
     float decay = 0.975f;
     float gamma = 2.0f; // fGammaAdj: additive presentation brightness, not power-law gamma
+    float blur1Min = 0.f, blur1Max = 1.f;
+    float blur2Min = 0.f, blur2Max = 1.f;
+    float blur3Min = 0.f, blur3Max = 1.f;
+    float blur1EdgeDarken = 0.25f;
     // Classic borders are contiguous rings on the recursive feedback canvas.
     float outerBorderSize = 0.0f;
     float outerBorderR = 0.0f, outerBorderG = 0.0f, outerBorderB = 0.0f, outerBorderA = 0.0f;

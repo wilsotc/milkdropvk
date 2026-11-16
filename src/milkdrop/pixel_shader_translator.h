@@ -78,6 +78,8 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "sampler_noise_lq", "sampler_noise_lq_lite", "sampler_noise_mq", "sampler_noise_hq",
         "texsize_noise_lq", "texsize_noise_lq_lite", "texsize_noise_mq", "texsize_noise_hq",
         "rand_frame", "GetBlur1", "GetBlur2", "GetBlur3",
+        "blur1_min", "blur1_max", "blur2_min", "blur2_max",
+        "blur3_min", "blur3_max", "blur1_edge_darken",
         "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "sqrt",
         "pow", "exp", "exp2", "log", "log2", "floor", "ceil", "round",
         "min", "max", "clamp", "saturate", "frac", "fract", "lerp", "mix",
@@ -383,19 +385,30 @@ vec4 md_noiseSample(vec2 coord, int size, uint salt) {
                    md_noiseTexel(cell + ivec2(1,1), size, salt), f.x);
     return mix(bottom, top, f.y);
 }
-// UV clamp is performed before sampling; color values are not remapped at
-// this stage. The original per-level blur min/max EEL controls are future work.
+// The first blur-range compatibility pass applies per-level sample clipping.
+// It does not yet pack or quantize the intermediate Vulkan blur images to the
+// exact 8-bit MilkDrop blur range. Edge darkening is a deterministic sample-
+// space vignette, and does not feed into levels 2/3 as the original does.
+float md_blurEdgeFactor(vec2 coord) {
+    float nearEdge = min(min(coord.x,1.0-coord.x),min(coord.y,1.0-coord.y));
+    float edge = clamp((0.2-nearEdge)/0.2,0.0,1.0);
+    return 1.0 - ubo.blurRanges3Edge.z * edge;
+}
 vec3 md_GetBlur1(vec2 coord) {
     vec2 halfTexel = 0.5 / vec2(textureSize(md_blur1,0));
-    return texture(md_blur1,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    vec3 color = texture(md_blur1,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    return clamp(color, vec3(ubo.blurRanges12.x), vec3(ubo.blurRanges12.y)) *
+           md_blurEdgeFactor(clamp(coord,vec2(0.0),vec2(1.0)));
 }
 vec3 md_GetBlur2(vec2 coord) {
     vec2 halfTexel = 0.5 / vec2(textureSize(md_blur2,0));
-    return texture(md_blur2,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    vec3 color = texture(md_blur2,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    return clamp(color, vec3(ubo.blurRanges12.z), vec3(ubo.blurRanges12.w));
 }
 vec3 md_GetBlur3(vec2 coord) {
     vec2 halfTexel = 0.5 / vec2(textureSize(md_blur3,0));
-    return texture(md_blur3,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    vec3 color = texture(md_blur3,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    return clamp(color, vec3(ubo.blurRanges3Edge.x), vec3(ubo.blurRanges3Edge.y));
 }
 const float pi=3.14159265358979323846;
 float md_saturate(float x) { return clamp(x,0.0,1.0); }
@@ -456,6 +469,10 @@ void main() {
     float treb = ubo.shaderAudio.z, vol = ubo.shaderAudio.w;
     float bass_att = ubo.shaderAudioAtt.x, mid_att = ubo.shaderAudioAtt.y;
     float treb_att = ubo.shaderAudioAtt.z, vol_att = ubo.shaderAudioAtt.w;
+    float blur1_min = ubo.blurRanges12.x, blur1_max = ubo.blurRanges12.y;
+    float blur2_min = ubo.blurRanges12.z, blur2_max = ubo.blurRanges12.w;
+    float blur3_min = ubo.blurRanges3Edge.x, blur3_max = ubo.blurRanges3Edge.y;
+    float blur1_edge_darken = ubo.blurRanges3Edge.z;
     vec2 md_main_dimensions = vec2(textureSize(previousFrame, 0));
     vec4 texsize = vec4(md_main_dimensions, 1.0 / md_main_dimensions);
     vec4 texsize_noise_lq = vec4(256.0,256.0,1.0/256.0,1.0/256.0);

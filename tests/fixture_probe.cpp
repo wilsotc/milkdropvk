@@ -116,6 +116,10 @@ int main(int argc, char** argv) {
                   << ",\"rot\":" << f.rot
                   << ",\"decay\":" << f.decay
                   << ",\"gamma\":" << f.gamma
+                  << ",\"blur1Min\":" << f.blur1Min << ",\"blur1Max\":" << f.blur1Max
+                  << ",\"blur2Min\":" << f.blur2Min << ",\"blur2Max\":" << f.blur2Max
+                  << ",\"blur3Min\":" << f.blur3Min << ",\"blur3Max\":" << f.blur3Max
+                  << ",\"blur1EdgeDarken\":" << f.blur1EdgeDarken
                   << ",\"outerBorderSize\":" << f.outerBorderSize
                   << ",\"outerBorderA\":" << f.outerBorderA
                   << ",\"innerBorderSize\":" << f.innerBorderSize

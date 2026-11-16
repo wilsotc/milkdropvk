@@ -956,6 +956,15 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
         ubo.shaderAudio[b] = shaderAudio_[b];
         ubo.shaderAudioAtt[b] = shaderAudioAtt_[b];
     }
+    if (presetFeedbackActive_) {
+        ubo.blurRanges12[0] = presetFeedback_.blur1Min;
+        ubo.blurRanges12[1] = presetFeedback_.blur1Max;
+        ubo.blurRanges12[2] = presetFeedback_.blur2Min;
+        ubo.blurRanges12[3] = presetFeedback_.blur2Max;
+        ubo.blurRanges3Edge[0] = presetFeedback_.blur3Min;
+        ubo.blurRanges3Edge[1] = presetFeedback_.blur3Max;
+        ubo.blurRanges3Edge[2] = presetFeedback_.blur1EdgeDarken;
+    }
     // feedback.w selects the demo-only procedural seed. MilkDrop presets
     // must not have unrelated color injected into recursive feedback.
     ubo.feedback[3] = presetFeedbackActive_ ? 1.0f : 0.0f;

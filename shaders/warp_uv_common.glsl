@@ -15,6 +15,8 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 shaderTiming; // fps, frame index, reserved
     vec4 shaderAudio; // bass, mid, treb, vol relative beat readings
     vec4 shaderAudioAtt; // attenuated levels
+    vec4 blurRanges12; // blur 1/2 min/max
+    vec4 blurRanges3Edge; // blur 3 min/max and blur1 edge darken
 } ubo;
 
 vec2 globalWarpUV(vec2 uv) {

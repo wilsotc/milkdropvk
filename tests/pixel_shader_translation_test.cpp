@@ -79,6 +79,15 @@ int main() {
     assert(blurredWarp.supported && blurredWarp.maxBlurLevel == 3);
     assert(blurredComp.supported && blurredComp.maxBlurLevel == 2);
     assert(blurredComp.glsl.find("binding=4) uniform sampler2D md_blur2") != std::string::npos);
+    const auto rangedComp = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { if (blur1_max < 0.5) { ret=GetBlur1(uv); } "
+        "else { ret=GetBlur3(uv)*blur3_min; } }");
+    assert(rangedComp.supported && rangedComp.maxBlurLevel == 3);
+    assert(rangedComp.glsl.find("float blur1_min = ubo.blurRanges12.x") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(rangedComp.glsl, "blur_control_uniforms");
+#endif
+
 #ifdef MD_PIXEL_GLSLC
     verifySpirv(blurredWarp.glsl, "blur_warp");
     verifySpirv(blurredComp.glsl, "blur_comp");

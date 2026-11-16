@@ -2360,6 +2360,151 @@
       "rendering_status": "not_verified",
       "rendering_gap": "GPU blur visual and command synchronization not yet independently verified",
       "notes": "GetBlur4 is unsupported: preserve classic fallback"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_range_full.milk",
+      "preset": "comp_blur_range_full.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 1
+        },
+        "feedback": {
+          "blur1Min": 0,
+          "blur1Max": 1
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "Base blur1 range",
+      "pair": "shader_blur_range1_max"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_range_clipped.milk",
+      "preset": "comp_blur_range_clipped.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 1
+        },
+        "feedback": {
+          "blur1Min": 0,
+          "blur1Max": 0.35
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "Brightness ceiling on GetBlur1",
+      "pair": "shader_blur_range1_max"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_none.milk",
+      "preset": "comp_blur_edge_none.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 1
+        },
+        "feedback": {
+          "blur1EdgeDarken": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "No edge attenuation",
+      "pair": "shader_blur_edge_darkening"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_high.milk",
+      "preset": "comp_blur_edge_high.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 1
+        },
+        "feedback": {
+          "blur1EdgeDarken": 0.9
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "Vignette darkens blur1 near screen boundaries",
+      "pair": "shader_blur_edge_darkening"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_level3_floor_none.milk",
+      "preset": "comp_blur_level3_floor_none.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 3
+        },
+        "feedback": {
+          "blur3Min": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "Full low end of blur level 3",
+      "pair": "shader_blur_range3_min"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_level3_floor_high.milk",
+      "preset": "comp_blur_level3_floor_high.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 3
+        },
+        "feedback": {
+          "blur3Min": 0.45
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "Raised low end of level 3",
+      "pair": "shader_blur_range3_min"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_dynamic_range.milk",
+      "preset": "comp_blur_dynamic_range.milk",
+      "feature": "MilkDrop 2 blur min/max and edge-darken sample-space approximation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderComp": true,
+          "customShaderBlurComp": 1
+        },
+        "frames": [
+          {
+            "time": 0.0,
+            "feedback": {
+              "blur1Max": 0.3
+            }
+          },
+          {
+            "time": 1.0,
+            "feedback": {
+              "blur1Max": 0.4682941969615793
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU sample-space clipping and vignette not verified; intermediate texture range packing unsupported",
+      "notes": "Per-frame EEL controls blur range on CPU and GPU uniforms"
     }
   ],
   "semantic_schema_version": 1,
