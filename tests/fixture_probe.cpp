@@ -165,6 +165,8 @@ int main(int argc, char** argv) {
                       [](const ShapeVertex& v){ return v.additive > .5f; })
                   << ",\"borderVertexCount\":" << borderGeometry.size()
                   << ",\"motionVertexCount\":" << motionGeometry.size()
+                  << ",\"customShaderWarp\":" << (!script.pixelShaders().warpFullscreen.empty() ? "true" : "false")
+                  << ",\"customShaderComp\":" << (!script.pixelShaders().composite.empty() ? "true" : "false")
                   << ",\"hasPerPixel\":" << (script.hasPerPixel() ? "true" : "false")
                   << ",\"hasGpuWarp\":" << (script.hasGpuWarp() ? "true" : "false")
                   << ",\"meshMaxOffset\":" << maxMeshOffset

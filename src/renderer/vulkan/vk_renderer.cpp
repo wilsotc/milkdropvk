@@ -313,6 +313,7 @@ void VkRenderer::shutdown() {
 		vkDeviceWaitIdle(context_.device());
 	}
 
+    destroyPresetPixelPipelines();
     destroyCompositePipeline();
 	destroyShapePipeline();
 
@@ -459,6 +460,63 @@ void VkRenderer::setAudioLevels(float bass, float mids, float treble) {
 void VkRenderer::setPresetFeedback(const PresetFeedback& params) {
     presetFeedback_ = params;
     presetFeedbackActive_ = true;
+}
+
+void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
+    // Called every frame, but expensive work happens ONLY when the preset
+    // changes. On failure each stage retains the fixed-function fallback.
+    if (requestedPixelShaders_ == shaders) return;
+    requestedPixelShaders_ = shaders;
+    if (context_.device() == VK_NULL_HANDLE) return;
+    vkDeviceWaitIdle(context_.device());
+    destroyPresetPixelPipelines();
+    compiledPresetWarp_.clear();
+    compiledPresetMeshWarp_.clear();
+    compiledPresetComposite_.clear();
+    if (!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty()) {
+        if (compilePresetFragment(shaders.warpFullscreen, "preset_warp_fs") &&
+            compilePresetFragment(shaders.warpMesh, "preset_warp_mesh")) {
+            compiledPresetWarp_ = "preset_warp_fs.frag.spv";
+            compiledPresetMeshWarp_ = "preset_warp_mesh.frag.spv";
+            if (!createFullscreenPipeline(compiledPresetWarp_.c_str(), feedbackRenderPass_,
+                                          presetWarpFullscreen_) ||
+                !createFullscreenPipeline(compiledPresetMeshWarp_.c_str(), feedbackRenderPass_,
+                                          presetWarpMesh_, true)) {
+                std::cerr << "[shader] warp GPU pipeline failed; using classic warp\n";
+                if (presetWarpFullscreen_ != VK_NULL_HANDLE)
+                    vkDestroyPipeline(context_.device(), presetWarpFullscreen_, nullptr);
+                if (presetWarpMesh_ != VK_NULL_HANDLE)
+                    vkDestroyPipeline(context_.device(), presetWarpMesh_, nullptr);
+                presetWarpFullscreen_ = presetWarpMesh_ = VK_NULL_HANDLE;
+                compiledPresetWarp_.clear();
+                compiledPresetMeshWarp_.clear();
+            } else {
+                std::cerr << "[shader] programmable warp active\n";
+            }
+            if (presetWarpMesh_ != VK_NULL_HANDLE && !gpuMeshSpirvPath_.empty()) {
+                if (!createFullscreenPipeline(compiledPresetMeshWarp_.c_str(), feedbackRenderPass_,
+                                              presetWarpGpuMesh_, true,
+                                              gpuMeshSpirvPath_.c_str(), true))
+                    std::cerr << "[shader] GPU EEL mesh + pixel shader unavailable; using classic GPU warp\n";
+            }
+        } else {
+            std::cerr << "[shader] warp GLSL compilation failed; using classic warp\n";
+        }
+    }
+    if (!shaders.composite.empty()) {
+        if (compilePresetFragment(shaders.composite, "preset_composite")) {
+            compiledPresetComposite_ = "preset_composite.frag.spv";
+            if (!createFullscreenPipeline(compiledPresetComposite_.c_str(), renderPass_,
+                                          presetComposite_)) {
+                compiledPresetComposite_.clear();
+                std::cerr << "[shader] composite GPU pipeline failed; using classic presentation\n";
+            } else {
+                std::cerr << "[shader] programmable composite active\n";
+            }
+        } else {
+            std::cerr << "[shader] composite GLSL compilation failed; using classic presentation\n";
+        }
+    }
 }
 
 void VkRenderer::setWarpGridDimensions(unsigned cols, unsigned rows) {
@@ -1086,6 +1144,7 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     if (context_.device() == VK_NULL_HANDLE || width == 0 || height == 0) return false;
     vkDeviceWaitIdle(context_.device());
 
+    destroyPresetPixelPipelines();
     destroyCompositePipeline();
     destroyShapePipeline();
     destroyWavePipeline();
@@ -1105,6 +1164,7 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
         std::cerr << "[mesh] GPU pipelines could not be recreated after resize\n";
         gpuMeshSource_.clear();
     }
+    restorePresetPixelPipelines();
     feedbackReadIndex_ = 0;
     return true;
 }
@@ -1389,7 +1449,9 @@ void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
             ? (presetFeedback_.texWrap ? 2u : 0u) : feedbackAddressMode_;
         // Custom shapes always repeat at the texture edges, regardless of
         // bTexWrap used for the warp pass.
-        images[i].sampler = (i == 2 || (i == 0 && addressMode == 2))
+        images[i].sampler = (i == 2 ||
+            (i == 0 && (addressMode == 2 || presetWarpFullscreen_ != VK_NULL_HANDLE)) ||
+            (i == 1 && presetComposite_ != VK_NULL_HANDLE))
             ? feedbackRepeatSampler_ : feedbackSampler_;
         images[i].imageView = views[i];
         images[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1963,9 +2025,12 @@ bool VkRenderer::recordAndSubmitDraw() {
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     const bool gpuMesh = gpuMeshActive_ && gpuMeshWarpPipeline_ != VK_NULL_HANDLE;
     const bool meshActive = gpuMesh || frame.warpMeshVertexCount >= 3;
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                      gpuMesh ? gpuMeshWarpPipeline_ :
-                      (meshActive ? meshWarpPipeline_ : graphicsPipeline_));
+    VkPipeline warpPipeline = gpuMesh
+        ? (presetWarpGpuMesh_ != VK_NULL_HANDLE ? presetWarpGpuMesh_ : gpuMeshWarpPipeline_)
+        : (meshActive
+           ? (presetWarpMesh_ != VK_NULL_HANDLE ? presetWarpMesh_ : meshWarpPipeline_)
+           : (presetWarpFullscreen_ != VK_NULL_HANDLE ? presetWarpFullscreen_ : graphicsPipeline_));
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, warpPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.warpDescriptorSet, 0, nullptr);
     if (gpuMesh) {
@@ -2090,7 +2155,7 @@ bool VkRenderer::recordAndSubmitDraw() {
     const bool drawDiagnosticMesh = diagnostic && meshActive;
     VkPipeline presentPipeline = diagnostic
         ? (drawDiagnosticMesh ? (gpuMesh ? gpuMeshUvPipeline_ : meshUvDiagnosticPipeline_) : uvDiagnosticPipeline_)
-        : compositePipeline_;
+        : (presetComposite_ != VK_NULL_HANDLE ? presetComposite_ : compositePipeline_);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, presentPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.compositeDescriptorSet, 0, nullptr);
@@ -2208,6 +2273,63 @@ bool VkRenderer::updateGpuMeshUniforms() {
     return true;
 }
 
+bool VkRenderer::compilePresetFragment(const std::string& source, const char* stem) {
+    if (source.empty() || source.size() > 100000) return false;
+    const auto directory = std::filesystem::path(MILKDROPVK_SHADER_DIR);
+    const auto input = (directory / (std::string(stem) + ".frag")).string();
+    const auto output = input + ".spv";
+    {
+        std::ofstream file(input, std::ios::binary | std::ios::trunc);
+        if (!file || !(file << source)) return false;
+    }
+    const std::string includes = std::string("-I") + MILKDROPVK_SHADER_SOURCE_DIR;
+    const pid_t child = fork();
+    if (child < 0) return false;
+    if (child == 0) {
+        execl(MILKDROPVK_GLSLC, MILKDROPVK_GLSLC, includes.c_str(),
+              "-fshader-stage=frag", "--target-env=vulkan1.1", "-O",
+              "-o", output.c_str(), input.c_str(), static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    int status = 0;
+    return waitpid(child, &status, 0) == child &&
+           WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+void VkRenderer::destroyPresetPixelPipelines() {
+    if (context_.device() == VK_NULL_HANDLE) return;
+    for (auto* p : {&presetWarpFullscreen_, &presetWarpMesh_,
+                     &presetWarpGpuMesh_, &presetComposite_}) {
+        if (*p != VK_NULL_HANDLE) vkDestroyPipeline(context_.device(), *p, nullptr);
+        *p = VK_NULL_HANDLE;
+    }
+}
+
+void VkRenderer::restorePresetPixelPipelines() {
+    // Rebuild from persisted SPIR-V when swapchain render passes change.
+    if (!compiledPresetWarp_.empty() && !compiledPresetMeshWarp_.empty()) {
+        if (!createFullscreenPipeline(compiledPresetWarp_.c_str(), feedbackRenderPass_,
+                                      presetWarpFullscreen_) ||
+            !createFullscreenPipeline(compiledPresetMeshWarp_.c_str(), feedbackRenderPass_,
+                                      presetWarpMesh_, true)) {
+            std::cerr << "[shader] warp resize fallback to classic pipeline\n";
+            if (presetWarpFullscreen_ != VK_NULL_HANDLE)
+                vkDestroyPipeline(context_.device(), presetWarpFullscreen_, nullptr);
+            if (presetWarpMesh_ != VK_NULL_HANDLE)
+                vkDestroyPipeline(context_.device(), presetWarpMesh_, nullptr);
+            presetWarpFullscreen_ = presetWarpMesh_ = VK_NULL_HANDLE;
+        }
+    }
+    if (!compiledPresetComposite_.empty() &&
+        !createFullscreenPipeline(compiledPresetComposite_.c_str(), renderPass_,
+                                  presetComposite_))
+        std::cerr << "[shader] composite resize fallback to classic pipeline\n";
+    if (!compiledPresetMeshWarp_.empty() && !gpuMeshSpirvPath_.empty() &&
+        presetWarpGpuMesh_ == VK_NULL_HANDLE)
+        (void)createFullscreenPipeline(compiledPresetMeshWarp_.c_str(), feedbackRenderPass_,
+                                       presetWarpGpuMesh_, true, gpuMeshSpirvPath_.c_str(), true);
+}
+
 bool VkRenderer::compilePresetGpuShader(const std::string& source,
                                          std::string& spirvPath) {
     if (source.empty() || source.size() > 250000) return false;
@@ -2252,11 +2374,20 @@ bool VkRenderer::createGpuMeshPipelines(const std::string& vertexSpirvPath) {
         destroyGpuMeshPipelines();
         return false;
     }
+    if (!compiledPresetMeshWarp_.empty()) {
+        if (!createFullscreenPipeline(compiledPresetMeshWarp_.c_str(), feedbackRenderPass_,
+                                      presetWarpGpuMesh_, true,
+                                      vertexSpirvPath.c_str(), true))
+            std::cerr << "[shader] programmable GPU mesh pipeline unavailable; classic mesh fallback\n";
+    }
     return true;
 }
 
 void VkRenderer::destroyGpuMeshPipelines() {
     if (context_.device() == VK_NULL_HANDLE) return;
+    if (presetWarpGpuMesh_ != VK_NULL_HANDLE)
+        vkDestroyPipeline(context_.device(), presetWarpGpuMesh_, nullptr);
+    presetWarpGpuMesh_ = VK_NULL_HANDLE;
     if (gpuMeshWarpPipeline_ != VK_NULL_HANDLE)
         vkDestroyPipeline(context_.device(), gpuMeshWarpPipeline_, nullptr);
     if (gpuMeshUvPipeline_ != VK_NULL_HANDLE)

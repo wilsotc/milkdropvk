@@ -55,3 +55,6 @@ missing values cause a command-line error before SDL/Vulkan initialization.
 `MILKDROPVK_MAX_FPS` remains supported when `--fps` is omitted; the command-line
 value always takes precedence. Display/Vulkan presentation may still constrain
 actual frame throughput.
+
+
+Programmable MilkDrop 2 shader_body subset: see [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md).

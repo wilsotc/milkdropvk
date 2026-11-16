@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/render_types.h"
+#include "renderer/preset_pixel_shaders.h"
 
 #include <SDL.h>
 #include <cstdint>
@@ -44,4 +45,5 @@ public:
     virtual void drawText(const TextDraw& draw) = 0;
     virtual void setAudioLevels(float bass, float mids, float treble) = 0;
     virtual void setPresetFeedback(const PresetFeedback& params) = 0;
+    virtual void setPresetPixelShaders(const PresetPixelShaders& shaders) = 0;
 };

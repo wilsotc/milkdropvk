@@ -34,6 +34,7 @@ public:
     void drawText(const TextDraw& draw) override;
     void setAudioLevels(float bass, float mids, float treble) override;
     void setPresetFeedback(const PresetFeedback& params) override;
+    void setPresetPixelShaders(const PresetPixelShaders& shaders) override;
 
     // Demo controls: Q/E zoom, A/D rotation, Z/X persistence.
     void adjustFeedback(float zoomDelta, float rotationDelta, float decayDelta);
@@ -165,6 +166,9 @@ private:
     bool createGpuMeshPipelines(const std::string& vertexSpirvPath);
     void destroyGpuMeshPipelines();
     bool compilePresetGpuShader(const std::string& source, std::string& spirvPath);
+    bool compilePresetFragment(const std::string& source, const char* stem);
+    void destroyPresetPixelPipelines();
+    void restorePresetPixelPipelines();
 
     bool createShapeResources();
     void destroyShapeResources();
@@ -259,6 +263,14 @@ private:
     GpuWarpProgram gpuFrameProgram_{};
     bool gpuMeshActive_ = false;
     VkPipeline compositePipeline_ = VK_NULL_HANDLE; // present current frame
+    VkPipeline presetWarpFullscreen_ = VK_NULL_HANDLE;
+    VkPipeline presetWarpMesh_ = VK_NULL_HANDLE;
+    VkPipeline presetWarpGpuMesh_ = VK_NULL_HANDLE;
+    VkPipeline presetComposite_ = VK_NULL_HANDLE;
+    PresetPixelShaders requestedPixelShaders_{};
+    std::string compiledPresetWarp_;
+    std::string compiledPresetMeshWarp_;
+    std::string compiledPresetComposite_;
     VkPipeline uvDiagnosticPipeline_ = VK_NULL_HANDLE;
     VkPipeline meshUvDiagnosticPipeline_ = VK_NULL_HANDLE;
     VkPipeline wavePipeline_ = VK_NULL_HANDLE; // legacy additive line strip

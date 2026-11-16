@@ -265,6 +265,23 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixture_compatibility_test.py" -q)
     endif()
 
+    # Strict MilkDrop 2 shader_body subset: parser, GLSL source, independent
+    # stage fallback, and source rejection tested with Release assertions on.
+    add_executable(pixel_shader_translation_test
+        tests/pixel_shader_translation_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_expression.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp)
+    target_include_directories(pixel_shader_translation_test PRIVATE src)
+    target_compile_options(pixel_shader_translation_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    if(Vulkan_GLSLC_EXECUTABLE)
+        target_compile_definitions(pixel_shader_translation_test PRIVATE
+            MD_PIXEL_GLSLC="${Vulkan_GLSLC_EXECUTABLE}"
+            MD_PIXEL_SHADERS="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+    endif()
+    add_test(NAME pixel_shader_translation COMMAND pixel_shader_translation_test)
+
     add_executable(custom_wave_geometry_test
         tests/custom_wave_geometry_test.cpp
         src/milkdrop/preset_script.cpp

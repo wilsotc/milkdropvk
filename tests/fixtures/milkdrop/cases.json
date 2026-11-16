@@ -1815,6 +1815,100 @@
       },
       "rendering_status": "not_verified",
       "rendering_gap": "CPU signal-driven audio sampling tested; GPU output has not been independently verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_short_trails.milk",
+      "preset": "warp_short_trails.milk",
+      "feature": "MilkDrop 2 programmable shader_body subset",
+      "notes": "Shader-defined feedback decay of 0.30, not fDecay",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation",
+      "pair": "shader_warp_decay"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_long_trails.milk",
+      "preset": "warp_long_trails.milk",
+      "feature": "MilkDrop 2 programmable shader_body subset",
+      "notes": "Shader-defined feedback decay of 0.97, not fDecay",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation",
+      "pair": "shader_warp_decay"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_unmodified.milk",
+      "preset": "comp_unmodified.milk",
+      "feature": "MilkDrop 2 programmable shader_body subset",
+      "notes": "Presentation-only identity color sampling",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation",
+      "pair": "shader_comp_tint"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_green.milk",
+      "preset": "comp_green.milk",
+      "feature": "MilkDrop 2 programmable shader_body subset",
+      "notes": "Presentation-only green tint must not enter feedback",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation",
+      "pair": "shader_comp_tint"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_unsupported.milk",
+      "preset": "comp_unsupported.milk",
+      "feature": "MilkDrop 2 programmable shader_body subset",
+      "notes": "Unsupported noise sampler is rejected and classic composite is used",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_and_comp.milk",
+      "preset": "warp_and_comp.milk",
+      "feature": "MilkDrop 2 programmable shader_body subset",
+      "notes": "Both stages parsed independently",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser/translation verified; full GLSL compilation and GPU output require workstation"
     }
   ],
   "semantic_schema_version": 1,

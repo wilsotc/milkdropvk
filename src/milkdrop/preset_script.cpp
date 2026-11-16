@@ -2,6 +2,7 @@
 #include "milkdrop/classic_video_echo_math.h"
 #include "milkdrop/custom_shape_geometry.h"
 #include "milkdrop/custom_wave_geometry.h"
+#include "milkdrop/pixel_shader_translator.h"
 
 #include <algorithm>
 #include <cctype>
@@ -202,6 +203,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     std::map<int, std::string> initLines;
     std::map<int, std::string> frameLines;
     std::map<int, std::string> pixelLines;
+    std::map<int, std::string> warpShaderLines;
+    std::map<int, std::string> compShaderLines;
     std::array<std::map<int, std::string>, 4> shapeInitLines{};
     std::array<std::map<int, std::string>, 4> shapeFrameLines{};
     std::array<std::map<int, std::string>, 4> waveInitLines{};
@@ -295,6 +298,18 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             else ++skippedShaders;
             continue;
         }
+        // Numbered MilkDrop 2 HLSL shader_body lines. Preserve their order
+        // instead of treating each warp_N/comp_N as an independent script.
+        const int warpShaderIndex = scriptIndex(key, "warp_");
+        const int compShaderIndex = scriptIndex(key, "comp_");
+        if (warpShaderIndex >= 0 || compShaderIndex >= 0) {
+            std::string fragment = val;
+            // MilkDrop's INI writer prefixes each shader line with a backtick.
+            if (!fragment.empty() && fragment.front() == '`') fragment.erase(0, 1);
+            auto& lines = warpShaderIndex >= 0 ? warpShaderLines : compShaderLines;
+            lines[warpShaderIndex >= 0 ? warpShaderIndex : compShaderIndex] += fragment;
+            continue;
+        }
         const int initIndex = scriptIndex(key, "per_frame_init_");
         const int frameIndex = scriptIndex(key, "per_frame_");
         const int pixelIndex = scriptIndex(key, "per_pixel_");
@@ -373,6 +388,35 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             error.clear();
         }
     }
+    // Each shader is independent: unsupported HLSL disables that stage,
+    // never the preset or its other shader. Renderers also fall back if
+    // runtime GLSL->SPIR-V compilation or Vulkan pipeline creation fails.
+    const auto translateStage = [&](const std::map<int, std::string>& lines,
+                                    milkdrop_shader::Stage stage,
+                                    std::string& regular, std::string& mesh) {
+        if (lines.empty()) return;
+        const std::string source = milkdrop_shader::assemble(lines);
+        const auto full = milkdrop_shader::translate(stage, source, false);
+        if (!full.supported) {
+            candidate.warnings_.push_back(std::string(stage == milkdrop_shader::Stage::Warp
+                ? "warp" : "comp") + " shader unsupported: " + full.error);
+            return;
+        }
+        regular = full.glsl;
+        if (stage == milkdrop_shader::Stage::Warp) {
+            const auto offset = milkdrop_shader::translate(stage, source, true);
+            if (offset.supported) mesh = offset.glsl;
+            else {
+                candidate.warnings_.push_back("warp shader mesh translation unsupported: " + offset.error);
+                regular.clear();
+            }
+        }
+    };
+    translateStage(warpShaderLines, milkdrop_shader::Stage::Warp,
+                   candidate.pixelShaders_.warpFullscreen, candidate.pixelShaders_.warpMesh);
+    std::string unusedMesh;
+    translateStage(compShaderLines, milkdrop_shader::Stage::Composite,
+                   candidate.pixelShaders_.composite, unusedMesh);
     candidate.variables_ = candidate.base_;
     candidate.init_.execute(candidate.variables_);
     for (const auto& [key, value] : candidate.variables_) {

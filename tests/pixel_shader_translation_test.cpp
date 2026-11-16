@@ -1,0 +1,103 @@
+#include "milkdrop/pixel_shader_translator.h"
+#include "milkdrop/preset_script.h"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <string>
+
+// On the developer workstation, compile generated GLSL with the same glslc
+// toolchain used at runtime; a syntactically valid translator is not enough.
+#ifdef MD_PIXEL_GLSLC
+void verifySpirv(const std::string& source, const std::string& stem) {
+    namespace fs = std::filesystem;
+    const fs::path directory = fs::temp_directory_path() /
+        ("milkdropvk_shader_test_" + std::to_string(getpid()));
+    fs::create_directories(directory);
+    const auto input = (directory / (stem + ".frag")).string();
+    const auto output = input + ".spv";
+    {
+        std::ofstream stream(input, std::ios::binary | std::ios::trunc);
+        assert(stream && bool(stream << source));
+    }
+    const std::string include = std::string("-I") + MD_PIXEL_SHADERS;
+    const pid_t child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+        execl(MD_PIXEL_GLSLC, MD_PIXEL_GLSLC,
+              include.c_str(), "--target-env=vulkan1.1", "-fshader-stage=frag",
+              "-o", output.c_str(), input.c_str(), static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    int status = 0;
+    assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    assert(fs::file_size(output) >= 4);
+    fs::remove(input);
+    fs::remove(output);
+    fs::remove(directory);
+}
+#endif
+
+int main() {
+    using milkdrop_shader::Stage;
+    const auto warp = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { float3 c = tex2D(sampler_main, uv).xyz; ret = c * 0.95; }", true);
+    assert(warp.supported && warp.error.empty());
+    assert(warp.glsl.find("layout(location=1) in vec2 vUVOffset;") != std::string::npos);
+    assert(warp.glsl.find("globalWarpUV(vUV) + vUVOffset") != std::string::npos);
+    assert(warp.glsl.find("vec3 c = md_tex2D(sampler_main, uv).xyz") != std::string::npos);
+    assert(warp.glsl.find("outColor=vec4(clamp(ret") != std::string::npos);
+    const auto screen = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret = tex2D(sampler_fc_main, uv).xyz; ret *= float3(1, .4, 1); }");
+    assert(screen.supported);
+    assert(screen.glsl.find("vec2 uv = vUV;") != std::string::npos);
+    assert(screen.glsl.find("+ vUVOffset") == std::string::npos);
+    assert(screen.glsl.find("vec3(1, .4, 1)") != std::string::npos);
+    assert(milkdrop_shader::translate(Stage::Warp,
+        "shader_body { ret=tex2D(sampler_noise_lq, uv).xyz; }").supported == false);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "float3 helper(float2 x) { return 0; } shader_body { ret=0; }").supported);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "shader_body { for(int i=0;i<10;i++) ret+=1; }").supported);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "shader_body { uv=uv+0.1; ret=tex2D(sampler_main,uv).xyz; }").supported);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret=texture2D(other,uv).rgb; }").supported);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret=tex2D(sampler_main, uv).xyz").supported);
+
+    PresetScript preset;
+    std::string error;
+    assert(preset.loadText(R"MILK([preset00]
+fDecay=0.9
+warp_3=`ret = c * 0.95;
+warp_1=`shader_body
+warp_2=`{ float3 c = tex2D(sampler_main, uv).xyz;
+warp_4=`}
+comp_1=`shader_body
+comp_2=`{ ret = tex2D(sampler_fc_main, uv).xyz * float3(0, 1, 0); }
+)MILK", error));
+    assert(!preset.pixelShaders().warpFullscreen.empty());
+    assert(!preset.pixelShaders().warpMesh.empty());
+    assert(!preset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(preset.pixelShaders().warpFullscreen, "warp_fullscreen");
+    verifySpirv(preset.pixelShaders().warpMesh, "warp_mesh");
+    verifySpirv(preset.pixelShaders().composite, "composite");
+#endif
+    assert(preset.pixelShaders().warpFullscreen.find("c * 0.95") != std::string::npos);
+    PresetScript withUnsupported;
+    assert(withUnsupported.loadText(R"MILK([preset00]
+warp_1=`shader_body { ret = tex2D(sampler_main,uv).xyz * 0.8; }
+comp_1=`shader_body { ret = tex2D(sampler_noise_lq, uv).xyz; }
+)MILK", error));
+    assert(!withUnsupported.pixelShaders().warpFullscreen.empty());
+    assert(withUnsupported.pixelShaders().composite.empty());
+    assert(!withUnsupported.warnings().empty());
+    // No shader means classic fallback and no state leaked from prior presets.
+    assert(withUnsupported.loadText("[preset00]\nfDecay=0.95\n", error));
+    assert(withUnsupported.pixelShaders().warpFullscreen.empty());
+    assert(withUnsupported.pixelShaders().composite.empty());
+}

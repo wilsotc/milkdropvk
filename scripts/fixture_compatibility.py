@@ -19,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAIR_FIELDS = {
+    'shader_warp_decay': 'warp_3',
+    'shader_comp_tint': 'comp_3',
     'wave_mode_0_to_7': 'nWaveMode',
     'wave_dots': 'bWaveDots',
     'wave_additive': 'bAdditiveWaves',

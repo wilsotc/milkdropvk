@@ -15,7 +15,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(40, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(42, len({c['pair'] for c in cases if 'pair' in c}))
 
     def test_custom_wave_audio_fixtures_are_deterministic_and_isolated(self):
         import json

@@ -4,6 +4,7 @@
 #include "renderer/render_types.h"
 #include "milkdrop/custom_shape_geometry.h"
 #include "milkdrop/custom_wave_geometry.h"
+#include "renderer/preset_pixel_shaders.h"
 
 #include <cstddef>
 #include <array>
@@ -41,6 +42,7 @@ public:
     GpuWarpProgram gpuWarpProgram(const SoundInfo& sound, unsigned cols,
                                   unsigned rows, float maxOffset) const;
     const std::vector<std::string>& warnings() const { return warnings_; }
+    const PresetPixelShaders& pixelShaders() const { return pixelShaders_; }
     double variable(const std::string& name) const;
     // Four independent shape slots, each supporting 1..1024 instances.
     std::vector<ShapeVertex> customShapeGeometry(const FrameInfo& frame) const;
@@ -72,6 +74,7 @@ private:
 
     bool loaded_ = false;
     PresetFeedback feedback_{};
+    PresetPixelShaders pixelShaders_{};
     PresetProgram::Variables base_;
     PresetProgram::Variables variables_;
     PresetProgram init_;
