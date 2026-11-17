@@ -2647,6 +2647,228 @@
       },
       "rendering_status": "not_verified",
       "notes": "tex3D(main) is rejected without compiling an unintended shader"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_nested_parent_full.milk",
+      "preset": "comp_blur_nested_parent_full.milk",
+      "feature": "MilkDrop 2 nested blur ranges across levels 1-3",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        },
+        "feedback": {
+          "blur1Min": 0,
+          "blur1Max": 1,
+          "blur2Min": 0.2,
+          "blur2Max": 0.85,
+          "blur3Min": 0.2,
+          "blur3Max": 0.85
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan blur range encoding and shader pixel output not verified",
+      "notes": "Checks nested per-level CPU ranges, not GPU packed range encoding",
+      "pair": "shader_blur_nested_parent"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_nested_parent_clipped.milk",
+      "preset": "comp_blur_nested_parent_clipped.milk",
+      "feature": "MilkDrop 2 nested blur ranges across levels 1-3",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        },
+        "feedback": {
+          "blur1Min": 0,
+          "blur1Max": 0.35,
+          "blur2Min": 0,
+          "blur2Max": 0.35,
+          "blur3Min": 0,
+          "blur3Max": 0.35
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan blur range encoding and shader pixel output not verified",
+      "notes": "Checks nested per-level CPU ranges, not GPU packed range encoding",
+      "pair": "shader_blur_nested_parent"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_nested_child_wide.milk",
+      "preset": "comp_blur_nested_child_wide.milk",
+      "feature": "MilkDrop 2 nested blur ranges across levels 1-3",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        },
+        "feedback": {
+          "blur1Min": 0.1,
+          "blur1Max": 0.9,
+          "blur2Min": 0.2,
+          "blur2Max": 0.7,
+          "blur3Min": 0.2,
+          "blur3Max": 0.7
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan blur range encoding and shader pixel output not verified",
+      "notes": "Checks nested per-level CPU ranges, not GPU packed range encoding",
+      "pair": "shader_blur_nested_child"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_nested_child_narrow.milk",
+      "preset": "comp_blur_nested_child_narrow.milk",
+      "feature": "MilkDrop 2 nested blur ranges across levels 1-3",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        },
+        "feedback": {
+          "blur1Min": 0.1,
+          "blur1Max": 0.9,
+          "blur2Min": 0.45,
+          "blur2Max": 0.7,
+          "blur3Min": 0.45,
+          "blur3Max": 0.7
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Vulkan blur range encoding and shader pixel output not verified",
+      "notes": "Checks nested per-level CPU ranges, not GPU packed range encoding",
+      "pair": "shader_blur_nested_child"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_reference.milk",
+      "preset": "comp_blur_packed_range_reference.milk",
+      "feature": "MilkDrop 2 GPU pre-sample blur range packing and edge propagation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        },
+        "feedback": {
+          "blur1Max": 0.9
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
+      "notes": "Isolates packed_range: reference in comp stage",
+      "pair": "shader_blur_stage9_comp_packed_range"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_modified.milk",
+      "preset": "comp_blur_packed_range_modified.milk",
+      "feature": "MilkDrop 2 GPU pre-sample blur range packing and edge propagation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        },
+        "feedback": {
+          "blur1Max": 0.35
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
+      "notes": "Isolates packed_range: modified in comp stage",
+      "pair": "shader_blur_stage9_comp_packed_range"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_propagation_reference.milk",
+      "preset": "comp_blur_edge_propagation_reference.milk",
+      "feature": "MilkDrop 2 GPU pre-sample blur range packing and edge propagation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        },
+        "feedback": {
+          "blur1EdgeDarken": 0.0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
+      "notes": "Isolates edge_propagation: reference in comp stage",
+      "pair": "shader_blur_stage9_comp_edge_propagation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_propagation_modified.milk",
+      "preset": "comp_blur_edge_propagation_modified.milk",
+      "feature": "MilkDrop 2 GPU pre-sample blur range packing and edge propagation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        },
+        "feedback": {
+          "blur1EdgeDarken": 0.95
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
+      "notes": "Isolates edge_propagation: modified in comp stage",
+      "pair": "shader_blur_stage9_comp_edge_propagation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_blur_edge_propagation_reference.milk",
+      "preset": "warp_blur_edge_propagation_reference.milk",
+      "feature": "MilkDrop 2 GPU pre-sample blur range packing and edge propagation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false,
+          "customShaderBlurWarp": 2,
+          "customShaderBlurComp": 0
+        },
+        "feedback": {
+          "blur1EdgeDarken": 0.0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
+      "notes": "Isolates edge_propagation: reference in warp stage",
+      "pair": "shader_blur_stage9_warp_edge_propagation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_blur_edge_propagation_modified.milk",
+      "preset": "warp_blur_edge_propagation_modified.milk",
+      "feature": "MilkDrop 2 GPU pre-sample blur range packing and edge propagation",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false,
+          "customShaderBlurWarp": 2,
+          "customShaderBlurComp": 0
+        },
+        "feedback": {
+          "blur1EdgeDarken": 0.95
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
+      "notes": "Isolates edge_propagation: modified in warp stage",
+      "pair": "shader_blur_stage9_warp_edge_propagation"
     }
   ],
   "semantic_schema_version": 1,

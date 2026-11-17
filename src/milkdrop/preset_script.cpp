@@ -571,12 +571,13 @@ void PresetScript::refreshFeedback() {
     // MilkDrop 2 clamps fGammaAdj to [0, 8]; it is additive brightness,
     // not an exponent for an sRGB transfer function.
     feedback_.gamma = bound(get("gamma"), 0.0f, 8.0f, 2.0f);
-    const auto blur1 = milkdrop_shader::blur::safeRange(
-        bound(get("blur1_min"), 0.f, 1.f, 0.f), bound(get("blur1_max"), 0.f, 1.f, 1.f));
-    const auto blur2 = milkdrop_shader::blur::safeRange(
-        bound(get("blur2_min"), 0.f, 1.f, 0.f), bound(get("blur2_max"), 0.f, 1.f, 1.f));
-    const auto blur3 = milkdrop_shader::blur::safeRange(
-        bound(get("blur3_min"), 0.f, 1.f, 0.f), bound(get("blur3_max"), 0.f, 1.f, 1.f));
+    const auto blurRanges = milkdrop_shader::blur::nestedRanges(
+        {bound(get("blur1_min"), 0.f, 1.f, 0.f), bound(get("blur1_max"), 0.f, 1.f, 1.f)},
+        {bound(get("blur2_min"), 0.f, 1.f, 0.f), bound(get("blur2_max"), 0.f, 1.f, 1.f)},
+        {bound(get("blur3_min"), 0.f, 1.f, 0.f), bound(get("blur3_max"), 0.f, 1.f, 1.f)});
+    const auto& blur1 = blurRanges.level1;
+    const auto& blur2 = blurRanges.level2;
+    const auto& blur3 = blurRanges.level3;
     feedback_.blur1Min = blur1.min; feedback_.blur1Max = blur1.max;
     feedback_.blur2Min = blur2.min; feedback_.blur2Max = blur2.max;
     feedback_.blur3Min = blur3.min; feedback_.blur3Max = blur3.max;

@@ -259,3 +259,60 @@ invalid sampler, all marked `NOT_VERIFIED` for GPU output.
 Stage 6's blur-range packing and edge-treatment approximations remain
 unchanged. They should be revisited separately rather than being treated
 as fixed by adding volume noise.
+
+## Stage 8 — blur dimensions and nested ranges
+
+The Vulkan blur target dimensions now follow MilkDrop 2's approximate canvas
+ratios: blur1 = 1/4 by 1/4, blur2 = 1/8 by 1/8 and blur3 = 1/16 by
+1/16 (minimum 1 pixel per dimension, integer truncation). The GPU continues
+to use linearly filtered image blits, so these are not the original separable
+blur kernels or packed 8-bit blur textures.
+
+The preset evaluator now sanitizes and nests the blur ranges at each frame:
+blur2 lies inside blur1; blur3 lies inside blur2. Ranges narrower than 0.1
+are widened safely when possible. This also applies to ranges changed by
+per-frame EEL. The CPU blur math test includes an 8-bit encode/decode
+reference and quantization error limits; **GPU blur images remain ordinary
+UNORM colors, not range-encoded values**, and `GetBlurN` still clamps at
+sample time. The edge-darkening surrogate is unchanged and does not feed
+into the deeper blur levels. Real range encoding/unpacking and edge treatment
+inside the blur generation passes remain separate milestones.
+
+Check the new `comp_blur_nested_*` pairs with controlled synthetic feedback
+or a repeatable visual input. CPU fixture expectations test the effective
+nested settings, not pixels.
+
+## Stage 9 — compute-encoded blur ranges and edge propagation
+
+`GetBlur1/2/3` now read **normalized RGBA8 packed brightness values**,
+which are decoded using the corresponding `b1n/b1x`, `b2n/b2x`, and
+`b3n/b3x` ranges at sampling time. A dedicated `blur_pack.comp` pass
+low-pass downsamples and range-encodes the feedback image at quarter,
+one-eighth, and one-sixteenth of the canvas dimensions. Each deeper
+level decodes the previous packed range before filtering and repacking
+into its own nested range. `b1ed` edge attenuation is applied while
+creating blur1, so levels 2 and 3 inherit that effect rather than
+adding a separate sample-space vignette. The renderer allocates separate
+blur pyramids for its two in-flight frame slots to avoid overwriting a
+blur image that another command buffer is using.
+
+All effects remain **functional approximations**: spatial filtering uses
+four linearly filtered taps per output texel rather than original
+MilkDrop 2's separable kernels, and `b1ed` uses a deterministic screen-edge
+curve rather than the original treatment. The 8-bit encoding uses
+round-to-nearest normalized UNORM. Normal/edge/nested ranges and
+warp-versus-composite ordering are covered by deterministic CPU tests
+and six paired `.milk` fixtures, but GPU output is **NOT_VERIFIED** until
+workstation visual or capture checks are performed. Hardware without
+RGBA8 storage-image support retains stage-local classic fallback.
+
+Diagnostic fixtures:
+
+```sh
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_reference.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_modified.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_propagation_reference.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_edge_propagation_modified.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_blur_edge_propagation_reference.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_blur_edge_propagation_modified.milk --fps 120
+```

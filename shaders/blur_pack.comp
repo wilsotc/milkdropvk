@@ -1,0 +1,45 @@
+#version 450
+// Stage 9: range-encoded RGBA8 compute downsample pyramid. The input to
+// level 0 is unencoded feedback; inputs to levels 1/2 are normalized packed
+// images from the preceding level. Affine decoding commutes with filtering.
+layout(local_size_x=8, local_size_y=8, local_size_z=1) in;
+layout(set=0,binding=0) uniform sampler2D sourceImage;
+layout(rgba8,set=0,binding=1) writeonly uniform image2D packedOutput;
+layout(push_constant) uniform BlurParameters {
+    vec4 ranges;   // src_min,src_max,dst_min,dst_max
+    vec4 settings; // level1_edge_darken, level, reserved, reserved
+} p;
+
+float edgeFactor(vec2 uv, float strength) {
+    float nearEdge = min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y));
+    float edge = clamp((0.2-nearEdge)/0.2,0.0,1.0);
+    return 1.0 - clamp(strength,0.0,1.0)*edge;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dimensions = imageSize(packedOutput);
+    if (any(greaterThanEqual(pixel,dimensions))) return;
+    vec2 uv = (vec2(pixel)+0.5)/vec2(dimensions);
+    // Four linearly filtered samples approximate a low-pass downsample.
+    // The nearest border is clamped to source texel centers, not wrapped.
+    vec2 offset = 0.25/vec2(dimensions);
+    vec2 sourceHalfTexel = 0.5/vec2(textureSize(sourceImage,0));
+    vec3 color = vec3(0.0);
+    for (int y=-1; y<=1; y+=2) {
+        for (int x=-1; x<=1; x+=2) {
+            vec2 sampleUV = clamp(uv+vec2(x,y)*offset,
+                                   sourceHalfTexel,vec2(1.0)-sourceHalfTexel);
+            color += textureLod(sourceImage,sampleUV,0.0).rgb*0.25;
+        }
+    }
+    if (p.settings.y > 0.5)
+        color = vec3(p.ranges.x) + color*(p.ranges.y-p.ranges.x);
+    else
+        color *= edgeFactor(uv,p.settings.x);
+    // Explicitly round to RGBA8 before storage; imageStore adds no further
+    // quantization beyond this exact 0..255 normalized representation.
+    float span = max(p.ranges.w-p.ranges.z,0.000001);
+    vec3 encoded = floor(clamp((color-vec3(p.ranges.z))/span,0.0,1.0)*255.0+0.5)/255.0;
+    imageStore(packedOutput,pixel,vec4(encoded,1.0));
+}

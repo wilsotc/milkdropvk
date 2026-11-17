@@ -454,30 +454,23 @@ vec4 md_tex3D(int samplerId, vec3 coord) {
         return md_noiseVolumeSample(coord, 8, 0x129e5ac7u);
     return vec4(0.0); // never reachable through the validated translator
 }
-// The first blur-range compatibility pass applies per-level sample clipping.
-// It does not yet pack or quantize the intermediate Vulkan blur images to the
-// exact 8-bit MilkDrop blur range. Edge darkening is a deterministic sample-
-// space vignette, and does not feed into levels 2/3 as the original does.
-float md_blurEdgeFactor(vec2 coord) {
-    float nearEdge = min(min(coord.x,1.0-coord.x),min(coord.y,1.0-coord.y));
-    float edge = clamp((0.2-nearEdge)/0.2,0.0,1.0);
-    return 1.0 - ubo.blurRanges3Edge.z * edge;
-}
+// Stage 9: blur images contain RGBA8 normalized range-encoded colors.
+// Decode AFTER bilinear sampling (the range conversion is affine). Edge
+// darkening already affected blur1 at generation, and thus blur2/blur3 too.
 vec3 md_GetBlur1(vec2 coord) {
     vec2 halfTexel = 0.5 / vec2(textureSize(md_blur1,0));
-    vec3 color = texture(md_blur1,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
-    return clamp(color, vec3(ubo.blurRanges12.x), vec3(ubo.blurRanges12.y)) *
-           md_blurEdgeFactor(clamp(coord,vec2(0.0),vec2(1.0)));
+    vec3 packed = texture(md_blur1,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    return vec3(ubo.blurRanges12.x) + packed * (ubo.blurRanges12.y-ubo.blurRanges12.x);
 }
 vec3 md_GetBlur2(vec2 coord) {
     vec2 halfTexel = 0.5 / vec2(textureSize(md_blur2,0));
-    vec3 color = texture(md_blur2,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
-    return clamp(color, vec3(ubo.blurRanges12.z), vec3(ubo.blurRanges12.w));
+    vec3 packed = texture(md_blur2,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    return vec3(ubo.blurRanges12.z) + packed * (ubo.blurRanges12.w-ubo.blurRanges12.z);
 }
 vec3 md_GetBlur3(vec2 coord) {
     vec2 halfTexel = 0.5 / vec2(textureSize(md_blur3,0));
-    vec3 color = texture(md_blur3,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
-    return clamp(color, vec3(ubo.blurRanges3Edge.x), vec3(ubo.blurRanges3Edge.y));
+    vec3 packed = texture(md_blur3,clamp(coord,halfTexel,vec2(1.0)-halfTexel)).rgb;
+    return vec3(ubo.blurRanges3Edge.x) + packed * (ubo.blurRanges3Edge.y-ubo.blurRanges3Edge.x);
 }
 const float pi=3.14159265358979323846;
 float md_saturate(float x) { return clamp(x,0.0,1.0); }

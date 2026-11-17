@@ -11,6 +11,36 @@
 int main() {
     using namespace milkdrop_shader;
     using namespace milkdrop_shader::blur;
+    // Stage 8: match MilkDrop 2's quarter/eighth/sixteenth blur image sizes.
+    assert(levelSize({1600,900},1).width==400);
+    assert(levelSize({1600,900},1).height==225);
+    assert(levelSize({1600,900},2).width==200);
+    assert(levelSize({1600,900},2).height==112);
+    assert(levelSize({1600,900},3).width==100);
+    assert(levelSize({1600,900},3).height==56);
+    assert(levelSize({1,1},3).width==1 && levelSize({1,1},3).height==1);
+    assert(levelSize({7,9},1).width==1 && levelSize({7,9},1).height==2);
+    // A nested range must never extend beyond its parent; a too-wide child
+    // adopts the parent's full interval rather than violating containment.
+    const auto nested = nestedRanges({0.1f,0.6f},{0.35f,0.85f},{0.2f,0.9f});
+    assert(std::abs(nested.level1.min-0.1f)<1e-6f);
+    assert(std::abs(nested.level1.max-0.6f)<1e-6f);
+    assert(nested.level2.min >= nested.level1.min - 1e-6f);
+    assert(nested.level2.max <= nested.level1.max + 1e-6f);
+    assert(nested.level3.min >= nested.level2.min - 1e-6f);
+    assert(nested.level3.max <= nested.level2.max + 1e-6f);
+    const auto collapsed = nestedRanges({0.3f,0.31f},{0.f,1.f},{0.f,1.f});
+    assert(std::abs(collapsed.level1.max-collapsed.level1.min-0.1f)<1e-5f);
+    assert(std::abs(collapsed.level2.max-collapsed.level2.min-0.1f)<1e-5f);
+    // Reference-only 8-bit range encoding and decoding; quantization error
+    // is bounded by half a bin in the selected range.
+    const auto encodingRange = safeRange(0.2f,0.8f);
+    assert(encodeByte(0.0f,encodingRange)==0u);
+    assert(encodeByte(1.0f,encodingRange)==255u);
+    assert(std::abs(decodeByte(encodeByte(0.5f,encodingRange),encodingRange)-0.5f) <
+           (encodingRange.max-encodingRange.min)/510.f + 1e-5f);
+    assert(decodeByte(0,encodingRange)==encodingRange.min);
+    assert(decodeByte(255,encodingRange)==encodingRange.max);
     assert(nextSize({1600,900}).width==800);
     assert(nextSize({1600,900}).height==450);
     assert(nextSize(nextSize({1600,900})).width==400);
@@ -65,16 +95,20 @@ int main() {
     assert(control.supported);
     assert(control.glsl.find("ubo.blurRanges3Edge.z")!=std::string::npos);
     assert(control.glsl.find("float blur1_min = ubo.blurRanges12.x")!=std::string::npos);
-    // Prevent regression of the Vulkan integration: images must be blitted
-    // before the reading stages and rebuilt from current feedback after geometry.
+    // Prevent regression of the Vulkan integration: each compute level is
+    // packed during generation, and separate frame-slot intermediates avoid
+    // descriptors being overwritten while prior submissions are in flight.
 #ifdef MD_SOURCE_ROOT
     const auto root=std::filesystem::path(MD_SOURCE_ROOT);
     std::ifstream stream(root/"src/renderer/vulkan/vk_renderer.cpp");
     assert(stream);
     const std::string code((std::istreambuf_iterator<char>(stream)),{});
-    assert(code.find("vkCmdBlitImage(cmd, sourceImage")!=std::string::npos);
-    assert(code.find("VK_IMAGE_USAGE_TRANSFER_SRC_BIT")!=std::string::npos);
-    assert(code.find("blurPyramidInitialized_")!=std::string::npos);
+    assert(code.find("const auto divisor = level == 0 ? 4u : 2u;")!=std::string::npos);
+    assert(code.find("VK_IMAGE_USAGE_STORAGE_BIT")!=std::string::npos);
+    assert(code.find("vkCmdDispatch(cmd,")!=std::string::npos);
+    assert(code.find("vkCmdPushConstants(cmd, blurComputePipelineLayout_")!=std::string::npos);
+    assert(code.find("blurPyramidInitialized_[currentFrameSlot_]")!=std::string::npos);
+    assert(code.find("updateBlurComputeDescriptors(readIndex, writeIndex)")!=std::string::npos);
     const auto record=code.substr(code.find("bool VkRenderer::recordAndSubmitDraw()"));
     assert(record.find("recordBlurPyramid(cmd, feedbackTargets_[readIndex].image") <
            record.find("vkCmdBeginRenderPass(cmd, &feedbackBegin"));

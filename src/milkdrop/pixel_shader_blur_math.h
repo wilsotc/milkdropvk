@@ -1,16 +1,15 @@
 #pragma once
-// CPU reference for the Stage 5 2x linear-blit blur pyramid, suitable for
-// deterministic tests without Vulkan. Does not define original MilkDrop's
-// stronger separable blur kernel or blur_min/max packing semantics.
+// CPU reference for the Stage 9 Vulkan compute blur encoding and decoding.
+// It models range quantization, nesting, and pre-downsample edge treatment;
+// the spatial filter is intentionally simpler than the original renderer.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 namespace milkdrop_shader::blur {
-// Unlike the original 8-bit packed blur render targets, the Stage 6
-// approximation clips sampled colors. Keep the user range finite and wide
-// enough that the visual effect is stable on both Vulkan and CPU references.
+// Range sanitization shared by the compute encoder and GetBlur decoder.
+// Stage 9 encodes normalized 8-bit values in each intermediate RGBA8 image.
 struct Range { float min = 0.f, max = 1.f; };
 inline Range safeRange(float low, float high) {
     if (!std::isfinite(low) || !std::isfinite(high)) return {};
@@ -27,16 +26,76 @@ inline Range safeRange(float low, float high) {
 inline float clipSample(float sample, Range range) {
     return std::clamp(sample, range.min, range.max);
 }
-// Screen-space edge darkening on level 1 only. This is an explicit, stable
-// vignette surrogate, NOT MilkDrop's original pre-downsample edge treatment.
+// Keep level 2 within level 1 and level 3 within level 2. The original
+// MilkDrop 2 renderer nests these ranges before encoding the blur textures.
+// We preserve the requested width when possible and shift it inside the
+// parent; a requested interval wider than the parent uses the whole parent.
+inline Range nestedRange(float low, float high, Range parent) {
+    parent = safeRange(parent.min, parent.max);
+    const Range requested = safeRange(low, high);
+    const float available = parent.max - parent.min;
+    const float width = std::min(requested.max - requested.min, available);
+    const float center = 0.5f * (requested.min + requested.max);
+    const float start = std::clamp(center - width * 0.5f, parent.min,
+                                   parent.max - width);
+    return {start, start + width};
+}
+struct Ranges { Range level1, level2, level3; };
+inline Ranges nestedRanges(Range one, Range two, Range three) {
+    Ranges output{};
+    output.level1 = safeRange(one.min, one.max);
+    output.level2 = nestedRange(two.min, two.max, output.level1);
+    output.level3 = nestedRange(three.min, three.max, output.level2);
+    return output;
+}
+// Reference for normalized 8-bit range packing, now also done by the GPU
+// compute shader. Round-to-nearest is chosen explicitly before imageStore.
+inline std::uint8_t encodeByte(float value, Range range) {
+    range = safeRange(range.min, range.max);
+    if (!std::isfinite(value)) return 0;
+    const float normalized = std::clamp((value - range.min) /
+                                        (range.max - range.min), 0.f, 1.f);
+    return static_cast<std::uint8_t>(std::floor(normalized * 255.f + 0.5f));
+}
+inline float decodeByte(std::uint8_t encoded, Range range) {
+    range = safeRange(range.min, range.max);
+    return range.min + (range.max - range.min) * (static_cast<float>(encoded) / 255.f);
+}
+inline float normalizedByte(float value, Range range) {
+    return static_cast<float>(encodeByte(value, range)) / 255.f;
+}
+inline float decodeNormalized(float packed, Range range) {
+    range = safeRange(range.min, range.max);
+    return range.min + (range.max - range.min) * std::clamp(packed, 0.f, 1.f);
+}
+// Edge darkening is now performed during level-1 generation, so it feeds
+// into levels 2/3. The radial curve remains an approximation of MilkDrop.
 inline float edgeFactor(float u, float v, float edgeDarken) {
     const float nearestEdge = std::min({u, 1.f-u, v, 1.f-v});
     const float edge = std::clamp((0.2f-nearestEdge)/0.2f, 0.f, 1.f);
     return 1.f - std::clamp(edgeDarken, 0.f, 1.f) * edge;
 }
+// Stage 9's range-encoded intermediate contract.
+inline float packLevel1(float color, float u, float v, Range one, float edgeDarken) {
+    return normalizedByte(color * edgeFactor(u, v, edgeDarken), one);
+}
+inline float repackLevel(float previousPacked, Range previous, Range current) {
+    return normalizedByte(decodeNormalized(previousPacked, previous), current);
+}
 struct Size { std::uint32_t width, height; };
 inline Size nextSize(Size size) {
     return {std::max(1u,size.width/2u), std::max(1u,size.height/2u)};
+}
+// Classic MilkDrop 2 blur sizes are approximately 1/4, 1/8, 1/16 of
+// the source canvas, not 1/2, 1/4, 1/8 as in the initial Vulkan pyramid.
+inline Size firstBlurSize(Size size) {
+    return {std::max(1u,size.width/4u), std::max(1u,size.height/4u)};
+}
+inline Size levelSize(Size source, unsigned level) {
+    Size result = firstBlurSize(source);
+    for (unsigned i = 1; i < std::clamp(level, 1u, 3u); ++i)
+        result = nextSize(result);
+    return result;
 }
 // For dimensions divisible by two, a linear VkBlitImage 2x downsample
 // samples exactly the four texels around each output texel center.

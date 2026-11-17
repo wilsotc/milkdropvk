@@ -114,6 +114,7 @@ if(MILKDROPVK_BUILD_SHADERS)
         ${SHADER_DIR}/uv_stage.frag
         ${SHADER_DIR}/mesh_uv_stage.frag
         ${SHADER_DIR}/composite.frag
+        ${SHADER_DIR}/blur_pack.comp
 	)
 
 	set(SPIRV_OUTPUTS)
@@ -297,6 +298,12 @@ if(BUILD_TESTING)
     target_compile_options(pixel_shader_blur_math_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(pixel_shader_blur_math_test PRIVATE MD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME pixel_shader_blur_math COMMAND pixel_shader_blur_math_test)
+
+    add_executable(pixel_shader_blur_pack_test tests/pixel_shader_blur_pack_test.cpp)
+    target_include_directories(pixel_shader_blur_pack_test PRIVATE src)
+    target_compile_options(pixel_shader_blur_pack_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(pixel_shader_blur_pack_test PRIVATE MD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME pixel_shader_blur_pack COMMAND pixel_shader_blur_pack_test)
 
     add_executable(pixel_shader_sampler_math_test tests/pixel_shader_sampler_math_test.cpp)
     target_include_directories(pixel_shader_sampler_math_test PRIVATE src)

@@ -129,6 +129,11 @@ private:
         VkDescriptorSet warpDescriptorSet = VK_NULL_HANDLE;
         VkDescriptorSet compositeDescriptorSet = VK_NULL_HANDLE;
         VkDescriptorSet shapeDescriptorSet = VK_NULL_HANDLE; // previous feedback + repeat sampler
+        // Separate warp/composite sets: descriptor writes must be complete
+        // before either dispatch is recorded or the command buffer is submitted.
+        std::array<std::array<VkDescriptorSet, 3>, 2> blurComputeSets{};
+        float blurRanges[3][2] = {{0.f,1.f},{0.f,1.f},{0.f,1.f}};
+        float blurEdgeDarken = 0.25f;
 
         VkBuffer waveBuffer = VK_NULL_HANDLE;
         VkDeviceMemory waveBufferMemory = VK_NULL_HANDLE;
@@ -196,7 +201,11 @@ private:
     bool initializeFeedbackImages();
     bool createBlurTargets();
     void destroyBlurTargets();
-    void recordBlurPyramid(VkCommandBuffer cmd, VkImage source, VkExtent2D sourceExtent);
+    bool createBlurComputeResources();
+    void destroyBlurComputeResources();
+    void updateBlurComputeDescriptors(std::uint32_t readIndex, std::uint32_t writeIndex);
+    void recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
+                           VkExtent2D sourceExtent, std::uint32_t stageIndex);
     void updateFeedbackDescriptorSets(FrameResources& frame, std::uint32_t readIndex,
                                       std::uint32_t writeIndex);
 
@@ -268,8 +277,14 @@ private:
         VkImageView view = VK_NULL_HANDLE;
         VkExtent2D extent{};
     };
-    std::array<BlurTarget, 3> blurTargets_{};
-    bool blurPyramidInitialized_ = false;
+    // Per-frame-slot intermediates avoid read/write hazards between the
+    // two possible in-flight command buffers.
+    std::array<std::array<BlurTarget, 3>, kMaxFramesInFlight> blurTargets_{};
+    std::array<bool, kMaxFramesInFlight> blurPyramidInitialized_{};
+    VkDescriptorSetLayout blurComputeLayout_ = VK_NULL_HANDLE;
+    VkDescriptorPool blurComputePool_ = VK_NULL_HANDLE;
+    VkPipelineLayout blurComputePipelineLayout_ = VK_NULL_HANDLE;
+    VkPipeline blurComputePipeline_ = VK_NULL_HANDLE;
     bool blurAvailable_ = false;
     VkSampler feedbackSampler_ = VK_NULL_HANDLE;
     VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;
