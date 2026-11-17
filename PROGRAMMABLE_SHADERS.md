@@ -755,3 +755,50 @@ Unlike packed blur images, final presentation PPMs contain output RGB bytes;
 **do not** supply blur decoding ranges. Both tests are semantic invariants for
 these deterministic fixtures, not cross-renderer screenshot similarity scores.
 Shader compilation/runtime/pixel evidence must come from the Vulkan workstation.
+
+
+## Stage 19 — deterministic temporal q32 composite verification
+
+Stage 18 verified static EEL q32 values in the composite stage. The new
+`comp_q32_present_temporal.milk` fixture tests whether the **same running
+preset** can change its register and have the new value delivered to the
+programmable composite without a frame delay. Its only difference from the
+static low fixture is `per_frame_1=q32=0.2+0.7*above(time,0.3);`. The
+composite stage writes `ret.r=c.r*q32`; only red is affected. Stage 19 is
+fixture/test-only: it does not modify the renderer, shader compiler or blur.
+
+The C++ `pixel_shader_q_temporal` test checks EEL updates before and after
+the threshold and that a new preset resets q32. For a stronger GPU test,
+compare the temporal capture with the matching static low preset at frame 20
+and the matching static high preset at frame 60. Both comparisons use the
+same deterministic silent-audio, fixed-step clock and window dimensions.
+The frame counter is a **submitted-frame number**, not an externally supplied
+wall-clock timestamp. Capture `comp_q32_present_temporal` and the appropriate
+static preset independently at each frame. The expected invariant is **exact
+image equality at matched frames**, not equality across two different frames.
+Feedback evolves with time, so do not compare frame 20 to frame 60 directly.
+
+Example for frame 20 (temporal vs static low) and frame 60 (temporal vs
+static high), with the existing Stage 17 final presentation readback:
+
+```sh
+for frame in 20 60; do
+  if [ "$frame" -eq 20 ]; then static=low; else static=high; fi
+  for variant in temporal "$static"; do
+    MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_PRESENT_CAPTURE=1 \
+    MILKDROPVK_PRESENT_CAPTURE_FRAME="$frame" \
+    MILKDROPVK_PRESENT_CAPTURE_PATH="reports/fidelity/q19-${variant}-${frame}.ppm" \
+    ./build/milkdropvk \
+      --preset "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_${variant}.milk" \
+      --fps 120
+  done
+done
+python3 scripts/blur_gpu_compare.py reports/fidelity/q19-temporal-20.ppm \
+  reports/fidelity/q19-low-20.ppm --expect-identical
+python3 scripts/blur_gpu_compare.py reports/fidelity/q19-temporal-60.ppm \
+  reports/fidelity/q19-high-60.ppm --expect-identical
+```
+
+This controls the feedback image and confirms the frame-dependent register
+behavior in the final composite. It does not prove arbitrary EEL timing,
+frame blending, or reference-renderer pixel fidelity.

@@ -139,3 +139,5 @@ inside the **final composite** shader, using the Stage 17 final presentation
 capture. Stage 18 adds no renderer changes. See
 [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md) for repeatability,
 red-channel isolation, and composite-UV difference test commands.
+
+Stage 19 adds a deterministic per-frame q32 composite fixture and a C++ temporal-register test; see [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md#stage-19--deterministic-temporal-q32-composite-verification).

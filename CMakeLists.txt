@@ -307,6 +307,17 @@ if(BUILD_TESTING)
     target_compile_options(pixel_shader_q_registers_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME pixel_shader_q_registers COMMAND pixel_shader_q_registers_test)
 
+    # Stage 19: prove time-varying EEL q32 reaches the current-frame shader snapshot.
+    add_executable(pixel_shader_q_temporal_test
+        tests/pixel_shader_q_temporal_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_expression.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp)
+    target_include_directories(pixel_shader_q_temporal_test PRIVATE src)
+    target_compile_options(pixel_shader_q_temporal_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME pixel_shader_q_temporal COMMAND pixel_shader_q_temporal_test)
+
     add_executable(pixel_shader_control_flow_test tests/pixel_shader_control_flow_test.cpp)
     target_include_directories(pixel_shader_control_flow_test PRIVATE src)
     target_compile_options(pixel_shader_control_flow_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

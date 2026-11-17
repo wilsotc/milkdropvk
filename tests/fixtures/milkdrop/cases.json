@@ -3264,6 +3264,37 @@
       "rendering_status": "not_verified",
       "rendering_gap": "Actual final presentation GPU bytes require deterministic Vulkan readback",
       "notes": "Only comp_2 differs; feedback image and composite shader structure otherwise identical"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_temporal.milk",
+      "preset": "comp_q32_present_temporal.milk",
+      "feature": "Stage19 temporal EEL q32 update visible in final composite",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        },
+        "frames": [
+          {
+            "time": 0.15,
+            "probe": {
+              "shaderQ32": 0.2
+            }
+          },
+          {
+            "time": 0.5,
+            "probe": {
+              "shaderQ32": 0.9
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Temporal GPU register upload must be checked against static low/high final-presentation captures at matching submitted frames",
+      "notes": "Only per_frame_1 differs from static low/high fixtures; q32 switches at time>0.3 seconds and composite reads ret.r=c.r*q32"
     }
   ],
   "semantic_schema_version": 1,
