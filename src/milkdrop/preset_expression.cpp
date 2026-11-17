@@ -213,6 +213,15 @@ std::int32_t eelBits(double v) {
     if (!std::isfinite(v)) return 0;
     return static_cast<std::int32_t>(std::trunc(std::clamp(v, -2147483000.0, 2147483000.0)));
 }
+// NS-EEL's % and %= convert both operands to integers before remainder.
+// This is distinct from fmod(x, y), which deliberately retains fractional
+// operands. Presets such as ORB - Fireworks Sparkle use time%2 as a second-
+// parity switch; a floating-point remainder breaks their alternating buffers.
+double eelIntegerRemainder(double a, double b) {
+    const std::int32_t rhs = eelBits(b);
+    if (rhs == 0) return 0.0;
+    return static_cast<double>(eelBits(a) % rhs);
+}
 }
 
 double PresetProgram::evaluate(const Node& node, Variables& variables) {
@@ -241,7 +250,7 @@ double PresetProgram::evaluate(const Node& node, Variables& variables) {
             if (node.name == "-") return a - b;
             if (node.name == "*") return a * b;
             if (node.name == "/") return b == 0 ? 0 : a / b;
-            if (node.name == "%") return b == 0 ? 0 : std::fmod(a, b);
+            if (node.name == "%") return eelIntegerRemainder(a, b);
             if (node.name == "^") return std::pow(a, b);
             if (node.name == "&") return static_cast<double>(eelBits(a) & eelBits(b));
             if (node.name == "|") return static_cast<double>(eelBits(a) | eelBits(b));
@@ -344,7 +353,7 @@ void PresetProgram::execute(Variables& variables) const {
         if (stmt.operation == "-=") value = current - rhs;
         if (stmt.operation == "*=") value = current * rhs;
         if (stmt.operation == "/=") value = rhs == 0 ? 0 : current / rhs;
-        if (stmt.operation == "%=") value = rhs == 0 ? 0 : std::fmod(current, rhs);
+        if (stmt.operation == "%=") value = eelIntegerRemainder(current, rhs);
         if (stmt.operation == "&=") value = static_cast<double>(eelBits(current) & eelBits(rhs));
         if (stmt.operation == "|=") value = static_cast<double>(eelBits(current) | eelBits(rhs));
         if (stmt.operation == "~=") value = static_cast<double>(eelBits(current) ^ eelBits(rhs));
@@ -413,7 +422,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         if (n.kind == Node::Kind::Binary) {
             const std::string a = emit(*n.args[0]), b = emit(*n.args[1]);
             if (n.name == "/") return "mdDiv(" + a + "," + b + ")";
-            if (n.name == "%") return "mdMod(" + a + "," + b + ")";
+            if (n.name == "%") return "mdIntMod(" + a + "," + b + ")";
             if (n.name == "^") return "pow(" + a + "," + b + ")";
             if (n.name == "&" || n.name == "|" || n.name == "~") {
                 const auto asBits = [](const std::string& s) {
@@ -481,7 +490,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
             const char* op = statement.operation == "~=" ? "^" : statement.operation == "&=" ? "&" : "|";
             rhs = "float((" + asBits(dest) + ") " + op + " (" + asBits(rhs) + "))";
         } else if (statement.operation == "/=") rhs = "mdDiv(" + dest + "," + rhs + ")";
-        else if (statement.operation == "%=") rhs = "mdMod(" + dest + "," + rhs + ")";
+        else if (statement.operation == "%=") rhs = "mdIntMod(" + dest + "," + rhs + ")";
         else if (statement.operation != "=") {
             rhs = "(" + dest + statement.operation.substr(0,1) + "(" + rhs + "))";
         }

@@ -46,6 +46,13 @@ float mdBool(bool x) { return x ? 1.0 : 0.0; }
 float mdDiv(float x,float y) { return y==0.0 ? 0.0 : x/y; }
 float mdMod(float x,float y) { return y==0.0 ? 0.0 : x-y*trunc(x/y); }
 float mdClean(float x) { return isnan(x)||isinf(x) ? 0.0 : clamp(x,-1e12,1e12); }
+// Match EEL's integer % operator, which is not the same as fmod().
+// Clamp to the same safe int32 range as the CPU expression evaluator.
+float mdIntMod(float x,float y) {
+    int a = int(clamp(mdClean(x), -2147483000.0, 2147483000.0));
+    int b = int(clamp(mdClean(y), -2147483000.0, 2147483000.0));
+    return b == 0 ? 0.0 : float(a % b);
+}
 vec2 mdPresetUV(vec2 uv, float zoom,float rot,float dx,float dy,
                 float cx,float cy,float sx,float sy,float warp) {
     cx=clamp(mdClean(cx),0.0,1.0);

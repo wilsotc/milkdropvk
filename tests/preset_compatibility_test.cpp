@@ -243,6 +243,80 @@ per_frame_1=echo_alpha=0.6*above(time,1);echo_zoom=1+above(time,1);echo_orient=3
     assert(near(vars["b"], -4));
     assert(near(vars["c"], 7));
     assert(near(vars["d"], 1));
+
+    // Original EEL '%' truncates operands to integers, unlike fmod().
+    // This matters when real presets use time%2 to alternate between
+    // per-second audio volume buffers (ORB - Fireworks Sparkle).
+    PresetProgram integerRemainder;
+    PresetProgram::Variables parity;
+    assert(integerRemainder.compile(
+        "even=0.9%2; odd=1.9%2; next=2.1%2; "
+        "negative=-3.9%2; negative_rhs=3.9%-2; "
+        "float_rem=fmod(1.9,2); "
+        "switch=equal(1.9%2,1); "
+        "compound=5.9; compound%=2.1; "
+        "zero=3%0; zero_compound=3;zero_compound%=0;", error));
+    integerRemainder.execute(parity);
+    assert(near(parity["even"], 0));
+    assert(near(parity["odd"], 1));
+    assert(near(parity["next"], 0));
+    assert(near(parity["negative"], -1));
+    assert(near(parity["negative_rhs"], 1));
+    assert(near(parity["float_rem"], 1.9));
+    assert(near(parity["switch"], 1));
+    assert(near(parity["compound"], 1));
+    assert(near(parity["zero"], 0));
+    assert(near(parity["zero_compound"], 0));
+
+    // GPU-generated per-pixel EEL must use the same integer operator;
+    // preserve mdMod for the explicitly floating-point fmod() function.
+    PresetProgram gpuMod;
+    assert(gpuMod.compile("dx=x%2;dy=fmod(y,2);rot=5.9;rot%=2;", error));
+    std::string gpuModSource, gpuModError;
+    std::vector<std::string> gpuModNames;
+    assert(gpuMod.emitGpuGlsl(gpuModSource, gpuModNames, gpuModError));
+    assert(gpuModSource.find("mdIntMod(") != std::string::npos);
+    assert(gpuModSource.find("mdMod(") != std::string::npos);
+
+    // Real-preset regression: alternating one-second averaging windows in
+    // ORB - Fireworks Sparkle. Floating-point time%2 never increments the
+    // buffers except at isolated exact-second frames, so q3 stays below its
+    // firework-launch threshold even during a sharp audio transient.
+    PresetScript audioParity;
+    assert(audioParity.loadText(R"([preset00]
+per_frame_1=stickybit=time%2;
+per_frame_2=vol=pow(bass+mid+treb,2);
+per_frame_3=volAvg=volAvg+vol*equal(stickybit,1);
+per_frame_4=sample1=sample1+equal(stickybit,1);
+per_frame_5=volAvg2=volAvg2+vol*equal(stickybit,0);
+per_frame_6=sample2=sample2+equal(stickybit,0);
+per_frame_7=edge=bnot(equal(bit2,stickybit));
+per_frame_8=volAvg=volAvg-volAvg*edge*stickybit;
+per_frame_9=volAvg2=volAvg2-volAvg2*edge*equal(stickybit,0);
+per_frame_10=sample1=sample1-sample1*edge*stickybit;
+per_frame_11=sample2=sample2-sample2*edge*equal(stickybit,0);
+per_frame_12=diff=if(equal(stickybit,1),vol/(volAvg2/sample2),0);
+per_frame_13=diff=if(equal(stickybit,0),vol/(volAvg/sample1),diff);
+per_frame_14=q3=diff;
+per_frame_15=bit2=time%2;
+)", error));
+    FrameInfo parityFrame{};
+    parityFrame.fps = 120;
+    SoundInfo paritySound{};
+    for (int f = 0; f <= 121; ++f) {
+        parityFrame.frameIndex = f;
+        parityFrame.timeSeconds = double(f) / 120.0;
+        const float level = f == 121 ? 2.7f : 0.3f;
+        for (int channel = 0; channel < 2; ++channel)
+            for (int band = 0; band < 3; ++band)
+                paritySound.imm[channel][band] = level;
+        audioParity.update(parityFrame, paritySound);
+    }
+    assert(near(audioParity.variable("stickybit"), 1));
+    assert(near(audioParity.variable("sample1"), 1));
+    assert(near(audioParity.variable("sample2"), 120));
+    assert(audioParity.variable("q3") > 2); // firework launch condition
+
     assert(!program.compile("a=assign(1,2);", error));
     assert(error.find("assign()") != std::string::npos);
     std::cout << "preset_compatibility_test passed\n";

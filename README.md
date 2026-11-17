@@ -156,3 +156,14 @@ slot. This is required by stateful original presets such as ORB - Fireworks
 Sparkle, which increment `state`/`yval`/`burst` until a launch becomes a burst.
 Per-vertex output fields are regenerated independently, and state is cleared
 when a new preset loads. Original shader warp compatibility is a separate gap.
+
+### Real-preset EEL integer modulo
+
+The EEL `%` and `%=` operators convert their operands to 32-bit integers
+before taking the remainder, unlike the explicitly floating-point `fmod()`
+function. This matters for presets that use `time%2` to alternate one-second
+audio averaging buffers: a fractional remainder prevents the corresponding
+`equal(...,0)`/`equal(...,1)` tests from accumulating samples and can suppress
+custom-wave launch triggers. The GPU-generated EEL per-pixel path now uses a
+matching `mdIntMod()` helper, while `fmod()` keeps its float semantics. A CPU
+regression models the trigger in `ORB - Fireworks Sparkle.milk`.
