@@ -481,3 +481,32 @@ some pixels brightened before attributing it to the shader. This is a
 semantic invariant for a controlled pair, **not** image MAE or a reference
 renderer fidelity metric. No `.milk` semantics or blur kernels change, so
 162 CPU fixtures remain the expected count; one new Python CTest is added.
+
+## Stage 13 — binomial blur filtering (approximate kernel)
+
+The Stage 9 GPU blur generator previously averaged four bilinear samples.
+Stage 13 uses a separable five-tap binomial `[1,4,6,4,1]/16` low-pass filter
+in each axis. Nine bilinear source lookups implement the 5×5 filter; the
+source-texel offsets are `[-1.2,0,+1.2]` and their weights are `[5,6,5]/16`.
+The offset scale uses the *source image* dimensions, so level 1 (4× reduction)
+and levels 2/3 (2× reduction) get consistent source-space smoothing. Edges
+are clamped to source texel centers. Positive normalized weights preserve a
+constant image and order: darkening the input cannot brighten filtered output
+before range packing. The CPU reference is `pixel_shader_blur_filter.h`, with
+`pixel_shader_blur_filter` CTest.
+
+The output format, per-level nested range encoding, `b1ed` edge treatment,
+resource synchronization, and diagnostic readback are unchanged. This remains
+an **approximation**, not the exact MilkDrop 2 blur kernel; GPU image contents
+will intentionally differ from Stage 12. The extra five bilinear lookups per
+output pixel have a GPU cost; test FPS with real presets before treating this
+filter as an optimization.
+
+**GPU verification:** keep your previous Stage 12 deterministic `comp:2` PPM
+captures as comparison references. Repeat `comp_blur_edge_propagation_reference`
+and `comp_blur_edge_propagation_modified` with deterministic replay at frame 60,
+using new filenames. First compare the new reference against itself (two runs),
+then check `--expect-darkening --spatial-report` on the new same-range pair.
+Finally, compare the old and new references with `--expect-difference`: the
+only intended rendering change between stages is the downsample kernel.
+These are relative feature invariants, not pixel matching against projectM.

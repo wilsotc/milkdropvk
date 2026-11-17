@@ -92,3 +92,11 @@ This reports changed-image bounds and 3x3 change counts, and checks that
 at least one pixel darkens without significant brightening elsewhere. It
 requires equal effective packed ranges. See `PROGRAMMABLE_SHADERS.md` for
 ROI selection and the distinction from reference-renderer fidelity.
+
+### Binomial GPU blur kernel (Stage 13)
+
+The GPU blur compute shader now uses nine bilinear samples to implement a
+separable five-tap binomial low-pass approximation, with a matching CPU
+reference and `pixel_shader_blur_filter` CTest. Stage 12 deterministic PPM
+captures are useful as pre-change controls. See `PROGRAMMABLE_SHADERS.md` for
+the repeatability, same-range edge-darkening and pre/post filter comparisons.

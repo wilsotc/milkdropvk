@@ -305,6 +305,12 @@ if(BUILD_TESTING)
     target_compile_definitions(pixel_shader_blur_pack_test PRIVATE MD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME pixel_shader_blur_pack COMMAND pixel_shader_blur_pack_test)
 
+    add_executable(pixel_shader_blur_filter_test tests/pixel_shader_blur_filter_test.cpp)
+    target_include_directories(pixel_shader_blur_filter_test PRIVATE src)
+    target_compile_options(pixel_shader_blur_filter_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(pixel_shader_blur_filter_test PRIVATE MD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME pixel_shader_blur_filter COMMAND pixel_shader_blur_filter_test)
+
     add_executable(deterministic_capture_clock_test tests/deterministic_capture_clock_test.cpp)
     target_include_directories(deterministic_capture_clock_test PRIVATE src)
     target_compile_options(deterministic_capture_clock_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
