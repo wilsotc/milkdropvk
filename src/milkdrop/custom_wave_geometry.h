@@ -138,7 +138,8 @@ inline float previousSampleWeight(float smoothing) {
 
 inline CustomWaveDraw geometry(const SoundInfo& sound, const PresetFeedback& feedback,
                               const Params& params, PresetProgram::Variables variables,
-                              const PresetProgram& perPoint) {
+                              const PresetProgram& perPoint,
+                              PresetProgram::Variables* persistentState = nullptr) {
     CustomWaveDraw result;
     result.dots = params.dots;
     result.additive = params.additive;
@@ -185,6 +186,19 @@ inline CustomWaveDraw geometry(const SoundInfo& sound, const PresetFeedback& fee
         v.b = wrapColor8(f("b", params.b));
         v.a = wrapColor8(f("a", params.a));
         raw.push_back(v);
+    }
+    // MilkDrop custom-wave per_point code can be stateful across frames.
+    // The point EEL program has updated its local variables over all samples;
+    // retain authored state (e.g. firework state/yval/burst) for the next
+    // frame. Point-specific inputs and output channels are regenerated per
+    // vertex and must not overwrite the wave's per-frame defaults.
+    if (persistentState) {
+        for (const auto& [name, value] : variables) {
+            if (name == "sample" || name == "value1" || name == "value2" ||
+                name == "x" || name == "y" || name == "r" || name == "g" ||
+                name == "b" || name == "a") continue;
+            (*persistentState)[name] = value;
+        }
     }
     if (params.dots || count < 2) {
         result.vertices = std::move(raw);

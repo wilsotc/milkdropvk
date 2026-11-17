@@ -67,6 +67,97 @@ wave_1_per_point1=x=q1;y=.5;
     assert(near(waves[0].vertices[0].r, 76.0 / 255.0)); // .3 -> 8-bit byte 76
     assert(near(waves[1].vertices[0].x,-.6)); // other slot receives original q1=.2
     assert(near(script.variable("q1"),.2));
+    // A real MilkDrop firework advances state/yval/burst in per_point EEL.
+    // The last point's authored variables must survive into the next frame;
+    // otherwise a launch restarts from zero every frame and never explodes.
+    PresetScript persistent;
+    assert(persistent.loadText(R"([preset00]
+wavecode_0_enabled=1
+wavecode_0_samples=2
+wavecode_0_bUseDots=1
+wave_0_per_point1=state=state+1;x=state*0.1;y=.5;
+wavecode_1_enabled=1
+wavecode_1_samples=2
+wavecode_1_bUseDots=1
+wave_1_per_point1=state=state+1;x=state*0.01;y=.5;
+)", error));
+    frame.timeSeconds = 0;
+    persistent.update(frame, sound);
+    auto first = persistent.customWaveGeometry(sound);
+    assert(first.size() == 2);
+    assert(near(first[0].vertices[0].x,-.8)); // first point: state=1
+    assert(near(first[0].vertices[1].x,-.6)); // second point: state=2
+    assert(near(first[1].vertices[0].x,-.98)); // independent slot state
+    frame.timeSeconds = .1;
+    persistent.update(frame, sound);
+    auto second = persistent.customWaveGeometry(sound);
+    assert(second.size() == 2);
+    assert(near(second[0].vertices[0].x,-.4)); // retained state=2, now 3
+    assert(near(second[0].vertices[1].x,-.2)); // state=4
+    assert(near(second[1].vertices[0].x,-.94)); // state=3 in other slot
+    // Loading a new preset resets the old point-state entirely.
+    assert(persistent.loadText(R"([preset00]
+wavecode_0_enabled=1
+wavecode_0_samples=2
+wavecode_0_bUseDots=1
+wave_0_per_point1=state=state+1;x=state*0.1;y=.5;
+)", error));
+    persistent.update(frame, sound);
+    auto reset = persistent.customWaveGeometry(sound);
+    assert(reset.size() == 1);
+    assert(near(reset[0].vertices[0].x,-.8));
+    // Reduced form of ORB - Fireworks Sparkle's launch/apogee state machine.
+    // At 512 samples per frame, a 0.00004 step reaches the burst threshold
+    // after about 25 frames; resetting per_point state per draw never can.
+    PresetScript firework;
+    assert(firework.loadText(R"([preset00]
+per_frame_1=q3=3;
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_bUseDots=1
+wave_0_per_point1=flag=above(q3,2);state=state+flag*equal(state,0);
+wave_0_per_point2=yval=yval+0.00004*equal(state,1);
+wave_0_per_point3=state=if(above(yval,.5),2,state);
+wave_0_per_point4=x=.5;y=.5+yval*0.1;g=state*0.3;
+)", error));
+    for (int f = 0; f < 25; ++f) {
+        frame.timeSeconds = f / 60.0;
+        firework.update(frame,sound);
+        const auto fireworks = firework.customWaveGeometry(sound);
+        assert(fireworks.size() == 1);
+        const auto& vertices = fireworks[0].vertices;
+        assert(vertices.size() == 512);
+        if (f == 0) {
+            assert(near(vertices.back().y,2.0*512*.00004*.1,1e-4));
+            assert(near(vertices.back().g,76.0/255.0));
+        }
+        if (f == 24) {
+            // The accumulated yval crossed 0.5 and the wave entered burst.
+            assert(vertices.back().y > 0.09);
+            assert(near(vertices.back().g,153.0/255.0));
+        }
+    }
+    // A zero-sample/disabled slot must not run point code or change state.
+    PresetProgram increment;
+    assert(increment.compile("state=state+1;x=state*0.1;", error));
+    custom_wave::Params disabledParams;
+    disabledParams.samples=0; disabledParams.enabled=true;
+    PresetProgram::Variables retained{{"state",4}};
+    (void)custom_wave::geometry(sound, PresetFeedback{}, disabledParams,
+                                retained, increment, &retained);
+    assert(near(retained["state"],4));
+    // Point input/output channels are not carried into next-frame defaults.
+    PresetProgram geometryPoint;
+    assert(geometryPoint.compile("state=state+1;x=.9;r=.2;", error));
+    custom_wave::Params twoPoints;
+    twoPoints.enabled=true; twoPoints.samples=2; twoPoints.dots=true;
+    PresetProgram::Variables external{{"state",0},{"r",1}};
+    (void)custom_wave::geometry(sound, PresetFeedback{}, twoPoints,
+                                external, geometryPoint, &external);
+    assert(near(external["state"],2));
+    assert(near(external["r"],1));
+    assert(!external.contains("sample") && !external.contains("x"));
+
     // Dynamic samples, independent colour/opacity and dots.
     PresetScript dynamic;
     assert(dynamic.loadText(R"([preset00]

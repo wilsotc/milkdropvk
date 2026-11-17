@@ -48,7 +48,7 @@ public:
     std::array<float, 32> shaderQRegisters() const;
     // Four independent shape slots, each supporting 1..1024 instances.
     std::vector<ShapeVertex> customShapeGeometry(const FrameInfo& frame) const;
-    std::vector<CustomWaveDraw> customWaveGeometry(const SoundInfo& sound) const;
+    std::vector<CustomWaveDraw> customWaveGeometry(const SoundInfo& sound);
 
 private:
     static std::string assembleGpuVertexSource(const std::string&, const std::vector<std::string>&);

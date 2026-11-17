@@ -5,7 +5,12 @@ This stage adds four independent `wavecode_0`–`wavecode_3` slots, and the
 Each slot has its own pool for private `t` variables and general user variables.
 The main per-frame `q1`–`q32` values flow into each custom wave; modifications
 inside a wave do not leak into the main script or neighbouring waves. Within
-a wave, per-point variables persist between successive samples.
+a wave, per-point variables persist between successive samples and now carry
+forward across frames. Authored firework state (`state`, `yval`, `burst`, etc.)
+therefore advances from launch to burst instead of resetting on each render.
+The generated per-vertex inputs/outputs (`sample`, `value1`, `value2`, `x`,
+`y`, `r`, `g`, `b`, `a`) are not copied back as defaults. Slots remain
+independent; loading a different preset resets their private state.
 
 Supported static/per-frame settings: `enabled`, `samples` (0–512), `bSpectrum`,
 `bUseDots`, `bAdditive`, `sep`, `scaling`, `smoothing`, base RGBA. Per-point

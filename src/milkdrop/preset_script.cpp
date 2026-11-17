@@ -644,12 +644,13 @@ std::vector<ShapeVertex> PresetScript::customShapeGeometry(const FrameInfo& fram
     return out;
 }
 
-std::vector<CustomWaveDraw> PresetScript::customWaveGeometry(const SoundInfo& sound) const {
+std::vector<CustomWaveDraw> PresetScript::customWaveGeometry(const SoundInfo& sound) {
     std::vector<CustomWaveDraw> draws;
-    for (const auto& wave : waves_) {
+    for (auto& wave : waves_) {
         if (!wave.declared) continue;
         const auto params = custom_wave::params(wave.variables);
-        auto draw = custom_wave::geometry(sound, feedback_, params, wave.variables, wave.perPoint);
+        auto draw = custom_wave::geometry(sound, feedback_, params, wave.variables,
+                                          wave.perPoint, &wave.variables);
         if (!draw.vertices.empty()) draws.push_back(std::move(draw));
     }
     return draws;

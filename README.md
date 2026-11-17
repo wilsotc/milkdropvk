@@ -148,3 +148,11 @@ Stage 20 adds an adjacent-frame temporal EEL q32 fixture and C++ clock/register 
   across multiple lines; the bounded translator handles the full RHS and tests
   a real-preset-style multiline `lerp` composite. Matrix-heavy warp remains
   unsupported, and a successful translation is not proof of full preset fidelity.
+
+### Custom-wave EEL persistence (Stage 22)
+
+Custom-wave `per_point` EEL state now persists across frames within each wave
+slot. This is required by stateful original presets such as ORB - Fireworks
+Sparkle, which increment `state`/`yval`/`burst` until a launch becomes a burst.
+Per-vertex output fields are regenerated independently, and state is cleared
+when a new preset loads. Original shader warp compatibility is a separate gap.
