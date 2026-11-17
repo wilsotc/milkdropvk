@@ -143,3 +143,8 @@ red-channel isolation, and composite-UV difference test commands.
 Stage 19 adds a deterministic per-frame q32 composite fixture and a C++ temporal-register test; see [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md#stage-19--deterministic-temporal-q32-composite-verification).
 
 Stage 20 adds an adjacent-frame temporal EEL q32 fixture and C++ clock/register test; see [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md#stage-20--adjacent-frame-temporal-q32-transition).
+
+- Stage 21: numbered MilkDrop shader-body lines may split a single assignment
+  across multiple lines; the bounded translator handles the full RHS and tests
+  a real-preset-style multiline `lerp` composite. Matrix-heavy warp remains
+  unsupported, and a successful translation is not proof of full preset fidelity.

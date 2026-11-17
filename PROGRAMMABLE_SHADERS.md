@@ -847,3 +847,19 @@ python3 scripts/blur_gpu_compare.py reports/fidelity/q20-adjacent-38.ppm \
 Both equalities must hold. Only the red channel is sensitive to q32 in these
 fixtures. No renderer, translation, or `.milk` feature semantics are modified.
 This verifies the isolated timing invariant, not reference-renderer fidelity.
+
+## Stage 21 — Multiline shader-body assignments
+
+MilkDrop numbered `comp_N`/`warp_N` entries are concatenated into one shader body.
+An expression can span multiple lines before its terminating semicolon (for
+example, the three-argument `lerp` in `ORB - Fireworks Sparkle.milk`). The
+bounded HLSL translator now accepts a multiline RHS in local initializers and
+assignments, without admitting extra statements or unsupported identifiers.
+The semicolon-aware statement parser, token validator, and independent
+stage-local fallback remain in place.
+
+This stage **does not** add HLSL matrix declarations, `mul`, implicit vector
+truncation, or the other unsupported warp features in that preset. The warp
+shader will continue to fall back independently; rendering the preset's
+custom-wave fireworks also depends on its EEL/audio event behavior. A
+successful composite translation does not imply the entire preset is faithful.

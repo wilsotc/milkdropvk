@@ -282,8 +282,11 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     std::set<std::string> locals;
     std::map<std::string, unsigned> localWidths;
     std::string glslStatements;
-    static const std::regex declaration(R"(^\s*(float|float2|float3|float4|half|half2|half3|half4|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*(.+))?$)");
-    static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*(.+)$)");
+    // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
+    // lines into one body, and valid HLSL expressions often span several lines.
+    // Match their full RHS while the semicolon-aware parser still bounds it.
+    static const std::regex declaration(R"(^\s*(float|float2|float3|float4|half|half2|half3|half4|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
         while (cursor < source.size() && std::isspace(static_cast<unsigned char>(source[cursor])))

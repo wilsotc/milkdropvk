@@ -49,6 +49,36 @@ int main() {
     assert(warp.glsl.find("globalWarpUV(vUV) + vUVOffset") != std::string::npos);
     assert(warp.glsl.find("vec3 c = md_tex2D(sampler_main, uv).xyz") != std::string::npos);
     assert(warp.glsl.find("outColor=vec4(clamp(ret") != std::string::npos);
+    // Real-world MilkDrop presets split a single HLSL assignment across
+    // comp_N lines. `lerp` was already supported, but the RHS regex
+    // rejected newlines even though the statement parser counted parentheses.
+    const auto multilineComposite = milkdrop_shader::translate(Stage::Composite,
+        R"(shader_body {
+          float2 uv_echo = (uv - 0.5)*0.993*float2(-1,1) + 0.5;
+          ret = lerp( tex2D(sampler_main, uv).xyz,
+                      tex2D(sampler_main, uv_echo).xyz,
+                      0.50
+                    );
+          ret *= 2.00;
+          ret = ret*(1-ret)*10;
+        })");
+    assert(multilineComposite.supported);
+    assert(multilineComposite.glsl.find("ret = mix(") != std::string::npos);
+    assert(multilineComposite.glsl.find("md_tex2D(sampler_main, uv_echo)") != std::string::npos);
+    // A declaration initializer can also occupy multiple lines.
+    const auto multilineDeclaration = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float3 c = tex2D(sampler_main,\n"
+        "  uv).xyz; ret=c; }");
+    assert(multilineDeclaration.supported);
+    // Multiline support must not admit unsupported symbols or incomplete HLSL.
+    const auto badMultiline = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret = lerp(tex2D(sampler_main, uv).xyz,\n"
+        " arbitraryTexture(uv), 0.5); }");
+    assert(!badMultiline.supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(multilineComposite.glsl, "multiline_comp");
+    verifySpirv(multilineDeclaration.glsl, "multiline_decl");
+#endif
     const auto screen = milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret = tex2D(sampler_fc_main, uv).xyz; ret *= float3(1, .4, 1); }");
     assert(screen.supported);
