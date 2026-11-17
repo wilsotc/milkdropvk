@@ -333,6 +333,11 @@ if(BUILD_TESTING)
     target_compile_options(deterministic_capture_clock_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME deterministic_capture_clock COMMAND deterministic_capture_clock_test)
 
+    add_executable(present_gpu_probe_test tests/present_gpu_probe_test.cpp)
+    target_include_directories(present_gpu_probe_test PRIVATE src)
+    target_compile_options(present_gpu_probe_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME present_gpu_probe COMMAND present_gpu_probe_test)
+
     add_executable(blur_gpu_probe_test tests/blur_gpu_probe_test.cpp)
     target_include_directories(blur_gpu_probe_test PRIVATE src)
     target_compile_options(blur_gpu_probe_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

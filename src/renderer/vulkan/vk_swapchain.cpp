@@ -123,7 +123,11 @@ bool VkSwapchain::create(VkContext& context, std::uint32_t width, std::uint32_t 
     createInfo.imageColorSpace = surfaceFormat.colorSpace;
     createInfo.imageExtent = extent_;
     createInfo.imageArrayLayers = 1;
-    createInfo.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    // Optional presentation readback requires TRANSFER_SRC. Never request an
+    // unsupported swapchain usage; normal rendering works without it.
+    transferSourceSupported_ = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+    createInfo.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+        (transferSourceSupported_ ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : VkImageUsageFlags{0});
 
     if (context.graphicsQueueFamily() != context.presentQueueFamily()) {
         createInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
@@ -188,6 +192,7 @@ void VkSwapchain::destroy(VkContext& context) {
         imageViews_.clear();
         images_.clear();
         swapchain_ = VK_NULL_HANDLE;
+        transferSourceSupported_ = false;
         extent_ = {};
         return;
     }
@@ -206,4 +211,5 @@ void VkSwapchain::destroy(VkContext& context) {
     }
 
     extent_ = {};
+    transferSourceSupported_ = false;
 }

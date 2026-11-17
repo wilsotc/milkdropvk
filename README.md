@@ -123,3 +123,11 @@ and Stage 10 Blur 2 capture, `scripts/blur_gpu_compare.py` now supports
 `--channel-report`, `--expect-only-channels r`, and
 `--expect-channels-changed rgb`. See `PROGRAMMABLE_SHADERS.md` for the
 interpretation and equal-range requirement. Normal Vulkan rendering is unchanged.
+
+### GPU composite presentation capture (Stage 17)
+
+Use `MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_PRESENT_CAPTURE=1` to save
+one final swapchain image to `reports/fidelity/present.ppm` (default frame 60).
+`MILKDROPVK_PRESENT_CAPTURE_FRAME` and `MILKDROPVK_PRESENT_CAPTURE_PATH`
+select the submitted frame and file. The opt-in capture is separate from
+`MILKDROPVK_BLUR_CAPTURE` and requires swapchain transfer-source support.

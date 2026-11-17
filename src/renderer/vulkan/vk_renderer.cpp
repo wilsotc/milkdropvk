@@ -1,5 +1,6 @@
 #include "renderer/vulkan/vk_renderer.h"
 #include "renderer/vulkan/blur_gpu_probe.h"
+#include "renderer/vulkan/present_gpu_probe.h"
 #include "renderer/wave_raster_passes.h"
 #include "milkdrop/classic_composite_math.h"
 #include "milkdrop/shader_beat_uniforms.h"
@@ -57,6 +58,7 @@ namespace {
 
 bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32_t height) {
     configureBlurProbe();
+    configurePresentProbe();
 	window_ = window;
 	width_ = width;
 	height_ = height;
@@ -155,6 +157,7 @@ bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32
     }
 
     createBlurProbeResources();
+    createPresentProbeResources();
 
     if (!createGraphicsPipeline()) {
 		shutdown();
@@ -322,7 +325,10 @@ bool VkRenderer::updateShapeBuffer() {
 void VkRenderer::shutdown() {
 	if (context_.device() != VK_NULL_HANDLE) {
 		vkDeviceWaitIdle(context_.device());
-        for (auto& frame : frames_) collectBlurProbe(frame);
+        for (auto& frame : frames_) {
+            collectBlurProbe(frame);
+            collectPresentProbe(frame);
+        }
 	}
 
     destroyPresetPixelPipelines();
@@ -333,6 +339,7 @@ void VkRenderer::shutdown() {
 	destroyGraphicsPipeline();
 	destroyFramebuffers();
     destroyBlurProbeResources();
+    destroyPresentProbeResources();
     destroyBlurComputeResources();
     destroyBlurTargets();
     destroyFeedbackTargets();
@@ -1211,7 +1218,10 @@ bool VkRenderer::updateWaveBuffer(const FrameInfo& /*frame*/) {
 bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     if (context_.device() == VK_NULL_HANDLE || width == 0 || height == 0) return false;
     vkDeviceWaitIdle(context_.device());
-    for (auto& frame : frames_) collectBlurProbe(frame);
+    for (auto& frame : frames_) {
+        collectBlurProbe(frame);
+        collectPresentProbe(frame);
+    }
 
     destroyPresetPixelPipelines();
     destroyCompositePipeline();
@@ -1220,6 +1230,7 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     destroyGraphicsPipeline();
     destroyFramebuffers();
     destroyBlurProbeResources();
+    destroyPresentProbeResources();
     destroyBlurComputeResources();
     destroyBlurTargets();
     destroyFeedbackTargets();
@@ -1232,6 +1243,7 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     if (blurComputePipeline_ == VK_NULL_HANDLE && blurAvailable_)
         if (!createBlurComputeResources()) return false;
     createBlurProbeResources();
+    createPresentProbeResources();
     if (!createGraphicsPipeline() || !createWavePipeline() ||
         !createShapePipeline() || !createCompositePipeline()) return false;
     if (!gpuMeshSpirvPath_.empty() &&
@@ -1445,9 +1457,174 @@ void VkRenderer::destroyFeedbackTargets() {
     }
 }
 
-// Stage 10: opt-in GPU readback of a packed blur image. This copies an
-// actual Vulkan image to host-visible memory, not a software approximation.
-// It is deliberately OFF by default and captures only one requested frame.
+// Stage 17: optional capture of the FINAL composite presentation image.
+// This is separate from the packed blur probe and never modifies feedback.
+void VkRenderer::configurePresentProbe() {
+    presentProbeEnabled_ = false;
+    presentProbeRecorded_ = false;
+    const char* selection = std::getenv("MILKDROPVK_PRESENT_CAPTURE");
+    if (!selection || !*selection) return;
+    if (std::string_view(selection) != "1") {
+        std::cerr << "[present-probe] MILKDROPVK_PRESENT_CAPTURE must equal 1\n";
+        return;
+    }
+    presentProbeAtFrame_ = 60;
+    if (const char* number = std::getenv("MILKDROPVK_PRESENT_CAPTURE_FRAME")) {
+        const std::string_view value(number);
+        std::uint64_t parsed = 0;
+        const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), parsed);
+        if (ec != std::errc{} || end != value.data() + value.size() ||
+            parsed == 0 || parsed > 1000000) {
+            std::cerr << "[present-probe] invalid MILKDROPVK_PRESENT_CAPTURE_FRAME; use 1..1000000\n";
+            return;
+        }
+        presentProbeAtFrame_ = parsed;
+    }
+    if (const char* path = std::getenv("MILKDROPVK_PRESENT_CAPTURE_PATH"); path && *path)
+        presentProbeOutputPath_ = path;
+    else
+        presentProbeOutputPath_ = "reports/fidelity/present.ppm";
+    presentProbeEnabled_ = true;
+    std::cerr << "[present-probe] armed frame=" << presentProbeAtFrame_
+              << " path=" << presentProbeOutputPath_ << "\n";
+}
+
+namespace {
+bool supportedPresentFormat(VkFormat format) {
+    return format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB ||
+           format == VK_FORMAT_R8G8B8A8_UNORM || format == VK_FORMAT_R8G8B8A8_SRGB;
+}
+} // namespace
+
+void VkRenderer::createPresentProbeResources() {
+    if (!presentProbeEnabled_ || presentProbeRecorded_) return;
+    if (!swapchain_.supportsTransferSource() || !supportedPresentFormat(swapchain_.imageFormat())) {
+        std::cerr << "[present-probe] swapchain lacks transfer-source or 8-bit RGBA/BGRA format; disabled\n";
+        presentProbeEnabled_ = false;
+        return;
+    }
+    const VkExtent2D extent = swapchain_.extent();
+    const VkDeviceSize size = VkDeviceSize(extent.width) * extent.height * 4u;
+    if (size == 0) { presentProbeEnabled_ = false; return; }
+    for (auto& frame : frames_) {
+        if (!createBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                          frame.presentProbeBuffer, frame.presentProbeMemory) ||
+            vkMapMemory(context_.device(), frame.presentProbeMemory, 0, size, 0,
+                        &frame.presentProbeMapped) != VK_SUCCESS) {
+            std::cerr << "[present-probe] staging allocation failed; disabled\n";
+            presentProbeEnabled_ = false;
+            destroyPresentProbeResources();
+            return;
+        }
+    }
+}
+
+void VkRenderer::destroyPresentProbeResources() {
+    if (context_.device() == VK_NULL_HANDLE) return;
+    for (auto& frame : frames_) {
+        if (frame.presentProbeMapped)
+            vkUnmapMemory(context_.device(), frame.presentProbeMemory);
+        if (frame.presentProbeBuffer != VK_NULL_HANDLE)
+            vkDestroyBuffer(context_.device(), frame.presentProbeBuffer, nullptr);
+        if (frame.presentProbeMemory != VK_NULL_HANDLE)
+            vkFreeMemory(context_.device(), frame.presentProbeMemory, nullptr);
+        frame.presentProbeMapped = nullptr;
+        frame.presentProbeBuffer = VK_NULL_HANDLE;
+        frame.presentProbeMemory = VK_NULL_HANDLE;
+        frame.presentProbePending = false;
+    }
+}
+
+void VkRenderer::recordPresentProbe(VkCommandBuffer cmd) {
+    auto& frame = frames_[currentFrameSlot_];
+    if (!presentProbeEnabled_ || presentProbeRecorded_ || !frame.presentProbeMapped ||
+        framesSubmitted_ + 1 != presentProbeAtFrame_) return;
+    const VkImage image = swapchain_.images()[acquiredImageIndex_];
+    const VkExtent2D extent = swapchain_.extent();
+    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.layerCount = 1;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+    VkBufferImageCopy region{};
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.layerCount = 1;
+    region.imageExtent = {extent.width, extent.height, 1};
+    vkCmdCopyImageToBuffer(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           frame.presentProbeBuffer, 1, &region);
+    VkBufferMemoryBarrier toHost{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    toHost.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toHost.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toHost.buffer = frame.presentProbeBuffer;
+    toHost.size = VkDeviceSize(extent.width) * extent.height * 4u;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                         0, 0, nullptr, 1, &toHost, 0, nullptr);
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    barrier.dstAccessMask = 0;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+    frame.presentProbeWidth = extent.width;
+    frame.presentProbeHeight = extent.height;
+    frame.presentProbeFrame = framesSubmitted_ + 1;
+    frame.presentProbePending = true;
+    presentProbeRecorded_ = true;
+}
+
+void VkRenderer::collectPresentProbe(FrameResources& frame) {
+    if (!frame.presentProbePending) return;
+    frame.presentProbePending = false;
+    const auto w = frame.presentProbeWidth, h = frame.presentProbeHeight;
+    const auto* source = static_cast<const std::uint8_t*>(frame.presentProbeMapped);
+    const auto size = static_cast<std::size_t>(w) * h * 4u;
+    const auto format = swapchain_.imageFormat();
+    const auto order = (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB)
+        ? present_gpu_probe::PixelOrder::Bgra : present_gpu_probe::PixelOrder::Rgba;
+    std::vector<std::uint8_t> rgba;
+    if (!present_gpu_probe::extractRgba(source, size, w, h, order, rgba)) {
+        std::cerr << "[present-probe] invalid GPU readback\n";
+        return;
+    }
+    const auto stats = blur_gpu_probe::summarize(rgba.data(), rgba.size(), w, h);
+    if (!stats.valid) return;
+    const std::filesystem::path path(presentProbeOutputPath_);
+    std::error_code ec;
+    if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path(), ec);
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    if (!stream) {
+        std::cerr << "[present-probe] cannot write " << path << "\n";
+        return;
+    }
+    stream << "P6\n" << w << ' ' << h << "\n255\n";
+    for (std::size_t i = 0; i < stats.pixels; ++i)
+        stream.write(reinterpret_cast<const char*>(rgba.data() + i*4u), 3);
+    stream.close();
+    if (!stream) {
+        std::cerr << "[present-probe] incomplete PPM write " << path << "\n";
+        return;
+    }
+    std::cerr << "[present-probe] captured frame=" << frame.presentProbeFrame
+              << " size=" << w << "x" << h
+              << " RGB_mean_8bit=" << stats.mean[0] << ',' << stats.mean[1] << ',' << stats.mean[2]
+              << " nonblack=" << stats.nonBlack << '/' << stats.pixels
+              << " FNV64=0x" << std::hex << stats.fnv1a64 << std::dec
+              << " path=" << path.string() << "\n";
+}
+
+// Stage 10: opt-in GPU readback of a packed blur image, disabled by default.
+// Capture one requested frame after the compute pass.
 void VkRenderer::configureBlurProbe() {
     blurProbeEnabled_ = false;
     blurProbeRecorded_ = false;
@@ -2510,6 +2687,7 @@ bool VkRenderer::acquireImage() {
 
     collectGpuTiming(frame);
     collectBlurProbe(frame); // fence is signaled: mapped readback is now complete
+    collectPresentProbe(frame);
 
 	VkResult result = vkAcquireNextImageKHR(
 			context_.device(),
@@ -2734,6 +2912,7 @@ bool VkRenderer::recordAndSubmitDraw() {
     if (timestamps)
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                             frame.gpuTimestampPool, kGpuQueryCompositeEnd);
+    recordPresentProbe(cmd); // After composite, before signaling renderFinished.
 
     if (vkEndCommandBuffer(cmd) != VK_SUCCESS) return false;
     const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -2750,6 +2929,10 @@ bool VkRenderer::recordAndSubmitDraw() {
         if (frame.blurProbePending) {
             frame.blurProbePending = false;
             blurProbeRecorded_ = false;
+        }
+        if (frame.presentProbePending) {
+            frame.presentProbePending = false;
+            presentProbeRecorded_ = false;
         }
         return false;
     }

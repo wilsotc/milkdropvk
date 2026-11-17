@@ -146,6 +146,14 @@ private:
         std::uint32_t blurProbeWidth = 0;
         std::uint32_t blurProbeHeight = 0;
         std::uint64_t blurProbeFrame = 0;
+        // Optional final-swapchain-color readback, per-frame-slot for safety.
+        VkBuffer presentProbeBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory presentProbeMemory = VK_NULL_HANDLE;
+        void* presentProbeMapped = nullptr;
+        bool presentProbePending = false;
+        std::uint32_t presentProbeWidth = 0;
+        std::uint32_t presentProbeHeight = 0;
+        std::uint64_t presentProbeFrame = 0;
 
         VkBuffer waveBuffer = VK_NULL_HANDLE;
         VkDeviceMemory waveBufferMemory = VK_NULL_HANDLE;
@@ -218,6 +226,11 @@ private:
     void destroyBlurProbeResources();
     void collectBlurProbe(FrameResources& frame);
     void recordBlurProbe(VkCommandBuffer cmd, std::uint32_t stageIndex);
+    void configurePresentProbe();
+    void createPresentProbeResources();
+    void destroyPresentProbeResources();
+    void collectPresentProbe(FrameResources& frame);
+    void recordPresentProbe(VkCommandBuffer cmd);
     bool createBlurComputeResources();
     void destroyBlurComputeResources();
     void updateBlurComputeDescriptors(std::uint32_t readIndex, std::uint32_t writeIndex);
@@ -310,6 +323,10 @@ private:
     std::uint64_t blurProbeAtFrame_ = 60;
     std::uint64_t framesSubmitted_ = 0;
     std::string blurProbeOutputPath_;
+    bool presentProbeEnabled_ = false;
+    bool presentProbeRecorded_ = false;
+    std::uint64_t presentProbeAtFrame_ = 60;
+    std::string presentProbeOutputPath_;
     VkSampler feedbackSampler_ = VK_NULL_HANDLE;
     VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;
     VkFormat feedbackFormat_ = VK_FORMAT_R8G8B8A8_UNORM;

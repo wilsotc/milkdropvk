@@ -15,6 +15,7 @@ public:
 
     VkSwapchainKHR swapchain() const { return swapchain_; }
     VkFormat imageFormat() const { return imageFormat_; }
+    bool supportsTransferSource() const { return transferSourceSupported_; }
     VkExtent2D extent() const { return extent_; }
 
     const std::vector<VkImage>& images() const { return images_; }
@@ -29,6 +30,7 @@ private:
 
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkFormat imageFormat_ = VK_FORMAT_B8G8R8A8_UNORM;
+    bool transferSourceSupported_ = false;
     VkExtent2D extent_{};
     std::vector<VkImage> images_;
     std::vector<VkImageView> imageViews_;

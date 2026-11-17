@@ -642,3 +642,49 @@ the user must establish equality from the paired fixtures. These are semantic
 channel invariants, **not** screenshot similarity or external reference MAE.
 CPU fixture acceptance alone does not validate the GPU result. Actual Vulkan
 readback is performed on a workstation running the diagnostic replay mode.
+
+## Stage 17 — deterministic final composite GPU readback
+
+Stage 16 proved writable `ret` channels in the warp-feedback path. The existing
+blur capture cannot directly validate presentation-only composite shaders,
+because composite writes to the swapchain after feedback and is deliberately
+excluded from subsequent recursive frames. Stage 17 adds an **opt-in** GPU
+readback of the final swapchain color after composite rendering and before
+presentation. This is distinct from `MILKDROPVK_BLUR_CAPTURE`.
+
+Enable with `MILKDROPVK_PRESENT_CAPTURE=1`, optionally setting
+`MILKDROPVK_PRESENT_CAPTURE_FRAME=60` and
+`MILKDROPVK_PRESENT_CAPTURE_PATH=reports/fidelity/comp-low.ppm`. The captured
+P6 file contains normalized **RGB display bytes**, with explicit BGRA-to-RGB
+conversion when the Vulkan swapchain uses its common B8G8R8A8 format. The
+capture is fence-synchronized, has one staging buffer per in-flight frame
+slot, records one selected submitted frame, and is disabled by default.
+
+If the surface does not allow swapchain `TRANSFER_SRC` usage or provides an
+unsupported pixel format, the capture **disables itself** without breaking
+presentation. Supported formats are R8G8B8A8 or B8G8R8A8 (UNORM/SRGB).
+This is a raw swapchain image before the desktop compositor, not a screenshot;
+its bytes reflect Vulkan output encoding and are not color-calibrated values.
+
+Use the Stage 15 fixtures to exercise presentation-only color components:
+
+```sh
+for mode in red rgb; do
+  for variant in low-a low-b high; do
+    preset_variant=${variant%%-*}
+    MILKDROPVK_DIAGNOSTIC_REPLAY=1 \
+    MILKDROPVK_PRESENT_CAPTURE=1 \
+    MILKDROPVK_PRESENT_CAPTURE_FRAME=60 \
+    MILKDROPVK_PRESENT_CAPTURE_PATH="reports/fidelity/present17-${mode}-${variant}.ppm" \
+    ./build/milkdropvk \
+      --preset "tests/fixtures/milkdrop/pixel_shaders/comp_component_${mode}_${preset_variant}.milk" \
+      --fps 120
+  done
+ done
+```
+
+Check low-a vs low-b with `blur_gpu_compare.py --expect-identical`,
+red-low-a vs red-high with `--channel-report --expect-only-channels r`, and
+RGB-low-a vs RGB-high with `--channel-report --expect-channels-changed rgb`.
+These are functional invariants for controlled fixtures. Other composite
+expressions, GPU drivers and window sizes remain separately unverified.
