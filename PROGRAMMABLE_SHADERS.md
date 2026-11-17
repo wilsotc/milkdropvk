@@ -688,3 +688,70 @@ red-low-a vs red-high with `--channel-report --expect-only-channels r`, and
 RGB-low-a vs RGB-high with `--channel-report --expect-channels-changed rgb`.
 These are functional invariants for controlled fixtures. Other composite
 expressions, GPU drivers and window sizes remain separately unverified.
+
+## Stage 18 — GPU verification of live composite q32 and writable UV
+
+Stage 14 exposed EEL `q1..q32` registers to **both** programmable shader
+stages, and Stage 15 made local shader `uv` writable. Previous deterministic
+GPU checks established these behaviors in the recursive warp path, but the
+composite stage was checked only by CPU fixtures. Stage 17's final-swapchain
+readback now makes direct composite-stage verification possible.
+
+Stage 18 adds two strictly isolated `.milk` fixture pairs, but **does not
+modify the shader translator, GPU uniforms, or Vulkan rendering**:
+
+- `comp_q32_present_low/high.milk` varies only `per_frame_1` (`q32=0.2`
+  versus `q32=0.9`). The composite shader uses `ret.r = c.r*q32` with G and B
+  left untouched. `--expect-only-channels r` checks that the live EEL
+  register reaches the final composite, not just the warp stage.
+- `comp_uv_present_left/right.milk` varies only the composite shader's local
+  `uv.x` offset (`-0.08` versus `+0.08`), while leaving the feedback image
+  unchanged. `--expect-difference` checks that writable UV changes the
+  final presentation texture lookup.
+
+For both, run diagnostic replay, capture frame 60 at the same 1600×900
+window size, and repeat at least one identical preset. Capture names are
+arbitrary as long as each capture uses a separate file path:
+
+```sh
+for name in low-a low-b high; do
+  variant=${name%%-*}
+  MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_PRESENT_CAPTURE=1 \
+  MILKDROPVK_PRESENT_CAPTURE_FRAME=60 \
+  MILKDROPVK_PRESENT_CAPTURE_PATH="reports/fidelity/comp18-q32-$name.ppm" \
+  ./build/milkdropvk \
+    --preset "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_$variant.milk" \
+    --fps 120
+done
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/comp18-q32-low-a.ppm \
+  reports/fidelity/comp18-q32-low-b.ppm --expect-identical
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/comp18-q32-low-a.ppm \
+  reports/fidelity/comp18-q32-high.ppm \
+  --channel-report --expect-only-channels r
+```
+
+```sh
+for name in left-a left-b right; do
+  variant=${name%%-*}
+  MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_PRESENT_CAPTURE=1 \
+  MILKDROPVK_PRESENT_CAPTURE_FRAME=60 \
+  MILKDROPVK_PRESENT_CAPTURE_PATH="reports/fidelity/comp18-uv-$name.ppm" \
+  ./build/milkdropvk \
+    --preset "tests/fixtures/milkdrop/pixel_shaders/comp_uv_present_$variant.milk" \
+    --fps 120
+done
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/comp18-uv-left-a.ppm \
+  reports/fidelity/comp18-uv-left-b.ppm --expect-identical
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/comp18-uv-left-a.ppm \
+  reports/fidelity/comp18-uv-right.ppm \
+  --expect-difference --spatial-report
+```
+
+Unlike packed blur images, final presentation PPMs contain output RGB bytes;
+**do not** supply blur decoding ranges. Both tests are semantic invariants for
+these deterministic fixtures, not cross-renderer screenshot similarity scores.
+Shader compilation/runtime/pixel evidence must come from the Vulkan workstation.

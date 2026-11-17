@@ -3190,6 +3190,80 @@
       "rendering_gap": "CPU parser acceptance does not prove GPU channel isolation; compare deterministic Vulkan Blur2 readback",
       "notes": "All three output channels are scaled independently via ret.rgb",
       "pair": "shader_warp_component_rgb"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_low.milk",
+      "preset": "comp_q32_present_low.milk",
+      "feature": "Stage18 GPU final-presentation verification of live EEL q32 in programmable composite",
+      "pair": "shader_comp_q32_present",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0,
+          "shaderQ32": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual final presentation GPU bytes require deterministic Vulkan readback",
+      "notes": "Only per_frame_1 differs; composite output uses ret.r=c.r*q32, all other color channels unchanged"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_high.milk",
+      "preset": "comp_q32_present_high.milk",
+      "feature": "Stage18 GPU final-presentation verification of live EEL q32 in programmable composite",
+      "pair": "shader_comp_q32_present",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0,
+          "shaderQ32": 0.9
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual final presentation GPU bytes require deterministic Vulkan readback",
+      "notes": "Only per_frame_1 differs; composite output uses ret.r=c.r*q32, all other color channels unchanged"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_uv_present_left.milk",
+      "preset": "comp_uv_present_left.milk",
+      "feature": "Stage18 GPU final-presentation verification of writable composite UV",
+      "pair": "shader_comp_uv_present",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual final presentation GPU bytes require deterministic Vulkan readback",
+      "notes": "Only comp_2 differs; feedback image and composite shader structure otherwise identical"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_uv_present_right.milk",
+      "preset": "comp_uv_present_right.milk",
+      "feature": "Stage18 GPU final-presentation verification of writable composite UV",
+      "pair": "shader_comp_uv_present",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Actual final presentation GPU bytes require deterministic Vulkan readback",
+      "notes": "Only comp_2 differs; feedback image and composite shader structure otherwise identical"
     }
   ],
   "semantic_schema_version": 1,

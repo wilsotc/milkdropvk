@@ -131,3 +131,11 @@ one final swapchain image to `reports/fidelity/present.ppm` (default frame 60).
 `MILKDROPVK_PRESENT_CAPTURE_FRAME` and `MILKDROPVK_PRESENT_CAPTURE_PATH`
 select the submitted frame and file. The opt-in capture is separate from
 `MILKDROPVK_BLUR_CAPTURE` and requires swapchain transfer-source support.
+
+### Composite-stage q32 and UV GPU verification (Stage 18)
+
+Four isolated `.milk` fixtures exercise live EEL `q32` and writable `uv.x`
+inside the **final composite** shader, using the Stage 17 final presentation
+capture. Stage 18 adds no renderer changes. See
+[PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md) for repeatability,
+red-channel isolation, and composite-UV difference test commands.

@@ -290,6 +290,13 @@ if(BUILD_TESTING)
     target_compile_options(pixel_shader_component_assignment_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME pixel_shader_component_assignment COMMAND pixel_shader_component_assignment_test)
 
+    # Stage 18: verify composite q register and writable UV source emission
+    # before deterministic Vulkan presentation capture validates output pixels.
+    add_executable(pixel_shader_composite_inputs_test tests/pixel_shader_composite_inputs_test.cpp)
+    target_include_directories(pixel_shader_composite_inputs_test PRIVATE src)
+    target_compile_options(pixel_shader_composite_inputs_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME pixel_shader_composite_inputs COMMAND pixel_shader_composite_inputs_test)
+
     add_executable(pixel_shader_q_registers_test
         tests/pixel_shader_q_registers_test.cpp
         src/milkdrop/preset_script.cpp
