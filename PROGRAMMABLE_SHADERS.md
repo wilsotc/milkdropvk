@@ -432,3 +432,52 @@ The decoded mean shows whether apparent brightness actually changed; the
 raw packed byte mean may change in the opposite direction. Dynamic EEL blur
 ranges require per-frame effective-range values; do not use these static
 range arguments on dynamic range fixtures.
+
+## Stage 12 — spatial and directional GPU blur checks
+
+Stage 11 established identical repeated GPU captures for a fixed preset and
+confirmed that changing `b1ed` from 0 to 0.95 changes 220 / 22,400 pixels
+of a `comp:2` image. Because this pair uses the same effective Blur 2 range
+`[0.2,0.85]`, packed-byte increases and decreases have the same direction
+as decoded color changes.
+
+Stage 12 extends the GPU blur capture comparator without changing rendering:
+
+- `--spatial-report` reports the **inclusive changed-pixel bounding box**
+  and changed-pixel counts in a **3 by 3 grid** (top-to-bottom rows). It says
+  where output differs, not whether it visually matches original MilkDrop.
+- `--expect-darkening` requires at least one significantly darker pixel in
+  the selected ROI and no significantly brighter pixels anywhere. Both
+  `--decoded-*` ranges must be supplied and **identical**. Do not enable
+  this for effects expected to increase brightness or unequal ranges.
+- `--region X0,Y0,X1,Y1` constrains the darker-pixel requirement to a
+  normalized pixel-center ROI. The no-brightening assertion still covers
+  the **whole** image. The default ROI is the entire image.
+- `--direction-tolerance-8bit N` ignores channel changes of at most N
+  packed levels when testing direction (default 1). All nonzero packed
+  differences still count toward the bounding box and 3×3 distribution.
+
+With Stage 11 deterministic captures of the existing pair:
+
+```sh
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/edge-reference.ppm \
+  reports/fidelity/edge-modified.ppm \
+  --decoded-reference-range 0.2,0.85 \
+  --decoded-candidate-range 0.2,0.85 \
+  --spatial-report --expect-darkening
+
+# Optional follow-up after inspecting the 3x3 distribution:
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/edge-reference.ppm \
+  reports/fidelity/edge-modified.ppm \
+  --decoded-reference-range 0.2,0.85 \
+  --decoded-candidate-range 0.2,0.85 \
+  --spatial-report --expect-darkening --region 0,0,0.333333,1
+```
+
+If the directional test fails, use the spatial report to determine whether
+some pixels brightened before attributing it to the shader. This is a
+semantic invariant for a controlled pair, **not** image MAE or a reference
+renderer fidelity metric. No `.milk` semantics or blur kernels change, so
+162 CPU fixtures remain the expected count; one new Python CTest is added.

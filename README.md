@@ -73,3 +73,22 @@ Use `MILKDROPVK_DIAGNOSTIC_REPLAY=1` together with the Stage 10
 zero audio. Repeat the **same** preset before comparing two presets. See
 `PROGRAMMABLE_SHADERS.md` for commands and the distinction between raw packed
 RGB bytes and decoded blur brightness.
+
+### Spatial GPU blur comparison (Stage 12)
+
+With deterministic Stage 11 Blur 2 captures for the same-range
+`comp_blur_edge_propagation_reference/modified` pair, run:
+
+```sh
+python3 scripts/blur_gpu_compare.py \
+    reports/fidelity/edge-reference.ppm \
+    reports/fidelity/edge-modified.ppm \
+    --decoded-reference-range 0.2,0.85 \
+    --decoded-candidate-range 0.2,0.85 \
+    --spatial-report --expect-darkening
+```
+
+This reports changed-image bounds and 3x3 change counts, and checks that
+at least one pixel darkens without significant brightening elsewhere. It
+requires equal effective packed ranges. See `PROGRAMMABLE_SHADERS.md` for
+ROI selection and the distinction from reference-renderer fidelity.

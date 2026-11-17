@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Stage 10 GPU blur-image captures, not external pixel-fidelity references.
+"""Compare deterministic GPU blur captures, not external pixel-fidelity references.
 
 Reads the raw *encoded* RGB from Vulkan's blur pyramid. Useful for paired
 single-variable `.milk` fixtures at the same submitted frame index. This tool
@@ -89,6 +89,105 @@ def compare_decoded(a: Path, b: Path, reference_range: tuple[float,float],
             'mean_abs_delta': sum_delta / (pixel_count*3)}
 
 
+
+def spatial_compare(a: Path, b: Path, *,
+                    region: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0),
+                    tolerance_8bit: int = 1) -> dict[str, object]:
+    """Describe *where* the GPU images differ, and which way equal-range bytes move.
+
+    3x3 bins and bounding boxes use packed-value changes (>0), not a visual
+    fidelity metric. Signed results ignore changes of at most `tolerance_8bit`
+    per channel to avoid overclaiming sub-LSB numerical noise. Sign is valid
+    for decoded brightness only when both images share the same packed range.
+
+    The normalized region uses pixel-center coordinates; boundaries are
+    inclusive on the low side and exclusive on the high side, except 1.0.
+    """
+    if not all(math.isfinite(v) for v in region) or not (
+        0.0 <= region[0] < region[2] <= 1.0 and
+        0.0 <= region[1] < region[3] <= 1.0
+    ):
+        raise ValueError('region must be X0,Y0,X1,Y1 within [0,1], X0<X1 and Y0<Y1')
+    if not isinstance(tolerance_8bit, int) or not 0 <= tolerance_8bit <= 255:
+        raise ValueError('direction tolerance must be an integer within [0,255]')
+    width, height, ref = read_ppm(a)
+    candidate_width, candidate_height, candidate = read_ppm(b)
+    if (width, height) != (candidate_width, candidate_height):
+        raise ValueError(f'incompatible blur dimensions: {width}x{height} vs '
+                         f'{candidate_width}x{candidate_height}')
+    bins = [0] * 9
+    bbox = [width, height, -1, -1]
+    changed = 0
+    in_region_changed = 0
+    in_region_darker = 0
+    darker_channels = 0
+    brighter_channels = 0
+    unchanged_channels = 0
+    darker_pixels = 0
+    brighter_pixels = 0
+    sum_positive = 0
+    sum_negative = 0
+    for y in range(height):
+        for x in range(width):
+            index = (y * width + x) * 3
+            deltas = [ref[index + c] - candidate[index + c] for c in range(3)]
+            in_region = (region[0] <= (x + 0.5) / width < region[2] and
+                         region[1] <= (y + 0.5) / height < region[3])
+            is_darker = any(d > tolerance_8bit for d in deltas)
+            is_brighter = any(d < -tolerance_8bit for d in deltas)
+            darker_pixels += is_darker
+            brighter_pixels += is_brighter
+            in_region_darker += in_region and is_darker
+            for delta in deltas:
+                if delta > tolerance_8bit:
+                    darker_channels += 1
+                    sum_positive += delta
+                elif delta < -tolerance_8bit:
+                    brighter_channels += 1
+                    sum_negative -= delta
+                else:
+                    unchanged_channels += 1
+            if any(deltas):
+                changed += 1
+                in_region_changed += in_region
+                bbox[0] = min(bbox[0], x)
+                bbox[1] = min(bbox[1], y)
+                bbox[2] = max(bbox[2], x)
+                bbox[3] = max(bbox[3], y)
+                bins[min(2, 3 * y // height) * 3 + min(2, 3 * x // width)] += 1
+    return {
+        'width': width, 'height': height,
+        'changed_pixels': changed,
+        'bbox': tuple(bbox) if changed else None,  # inclusive pixel coordinates
+        'change_bins_3x3': tuple(bins),
+        'region_changed_pixels': in_region_changed,
+        'region_darker_pixels': in_region_darker,
+        'darker_pixels': darker_pixels,
+        'brighter_pixels': brighter_pixels,
+        'darker_channels': darker_channels,
+        'brighter_channels': brighter_channels,
+        'unchanged_channels': unchanged_channels,
+        'total_darkening_8bit': sum_positive,
+        'total_brightening_8bit': sum_negative,
+    }
+
+
+def parse_region(value: str) -> tuple[float, float, float, float]:
+    pieces = value.split(',')
+    if len(pieces) != 4:
+        raise ValueError('region must be X0,Y0,X1,Y1 in normalized coordinates')
+    try:
+        result = tuple(map(float, pieces))
+    except ValueError as e:
+        raise ValueError('region must contain four numbers') from e
+    if not all(math.isfinite(v) for v in result) or not (
+        0 <= result[0] < result[2] <= 1 and
+        0 <= result[1] < result[3] <= 1
+    ):
+        raise ValueError('region must satisfy 0<=X0<X1<=1 and 0<=Y0<Y1<=1')
+    return result
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('reference', type=Path)
@@ -100,11 +199,27 @@ def main() -> int:
                     help='effective (nested) blur range for reference PPM')
     ap.add_argument('--decoded-candidate-range', metavar='MIN,MAX',
                     help='effective (nested) blur range for candidate PPM')
+    ap.add_argument('--spatial-report', action='store_true',
+                    help='report changed-pixel bounding box and 3x3 change distribution')
+    ap.add_argument('--expect-darkening', action='store_true',
+                    help='require a decrease in the selected ROI, with no significant RGB increase anywhere')
+    ap.add_argument('--region', metavar='X0,Y0,X1,Y1', default='0,0,1,1',
+                    help='normalized pixel-center ROI for --expect-darkening; default full image')
+    ap.add_argument('--direction-tolerance-8bit', type=int, default=1,
+                    help='ignore per-channel changes of this many packed LSBs for direction checks (default 1)')
     args = ap.parse_args()
-    if args.expect_identical and args.expect_difference:
-        ap.error('expectations are mutually exclusive')
+    if args.expect_identical and (args.expect_difference or args.expect_darkening):
+        ap.error('--expect-identical cannot be combined with expected differences or darkening')
     if bool(args.decoded_reference_range) != bool(args.decoded_candidate_range):
         ap.error('provide both decoded ranges, or neither')
+    if args.expect_darkening and not args.decoded_reference_range:
+        ap.error('--expect-darkening requires both decoded ranges to verify that they are identical')
+    if args.direction_tolerance_8bit < 0 or args.direction_tolerance_8bit > 255:
+        ap.error('--direction-tolerance-8bit must be in [0,255]')
+    try:
+        region = parse_region(args.region)
+    except ValueError as e:
+        ap.error(str(e))
     if not (0 < args.min_changed_fraction <= 1):
         ap.error('--min-changed-fraction must be within (0,1]')
     try:
@@ -126,6 +241,36 @@ def main() -> int:
         print(f"[blur-gpu] DECODED ref_mean={fmt(decoded['reference_mean'])} "
               f"candidate_mean={fmt(decoded['candidate_mean'])} "
               f"mean_abs_delta={decoded['mean_abs_delta']:.5f} (0..1 color units)")
+    if args.spatial_report or args.expect_darkening:
+        try:
+            spatial = spatial_compare(args.reference, args.candidate,
+                                      region=region,
+                                      tolerance_8bit=args.direction_tolerance_8bit)
+        except (ValueError, OSError) as e:
+            ap.error(str(e))
+        bbox = spatial['bbox']
+        direction_context = ('decoded-brightness direction (identical ranges)'
+                             if args.decoded_reference_range and reference_range == candidate_range
+                             else 'PACKED byte direction only')
+        print(f"[blur-gpu] SPATIAL bbox_inclusive={bbox if bbox else 'none'} "
+              f"changed_in_roi={spatial['region_changed_pixels']} "
+              f"darker_pixels={spatial['darker_pixels']} "
+              f"brighter_pixels={spatial['brighter_pixels']} "
+              f"(tolerance={args.direction_tolerance_8bit} packed LSB; {direction_context})")
+        bins = spatial['change_bins_3x3']
+        print('[blur-gpu] CHANGE 3x3 rows(top-to-bottom): '
+              + ' / '.join(','.join(str(v) for v in bins[i:i+3])
+                           for i in (0, 3, 6)))
+        if args.expect_darkening:
+            # Equal min/max values make packed byte order identical to
+            # decoded brightness order. Refuse to test monotonicity across
+            # distinct encodings even though the images are comparable.
+            if reference_range != candidate_range:
+                ap.error('--expect-darkening requires identical effective decoded ranges')
+            if not spatial['region_darker_pixels'] or spatial['brighter_pixels']:
+                print('[blur-gpu] FAILED: expected at least one darker pixel '
+                      'inside ROI and no significantly brighter pixels anywhere')
+                return 1
     if args.expect_identical and r['changed_pixels'] != 0:
         print('[blur-gpu] FAILED: expected matching GPU pixels')
         return 1
