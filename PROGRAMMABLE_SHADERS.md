@@ -367,3 +367,68 @@ with controlled static geometry, and interpret small differences cautiously.
 The readback does not itself verify correct shader decoding, GPU pipeline
 barriers with a validation layer, or the original MilkDrop filter kernel.
 Only one frame/level/stage is captured per process to bound overhead.
+
+## Stage 11 — deterministic GPU-capture replay
+
+Stage 10 correctly captured real Vulkan blur textures, but repeated captures of
+`comp_blur_packed_range_reference.milk` at submitted frame 60 produced different
+FNV checksums. The submitted frame number is **not** sufficient to stabilize
+wall-clock shader inputs or the independently timed PipeWire audio stream.
+Stage 11 adds an opt-in replay mode to make same-preset comparisons meaningful:
+
+- Set `MILKDROPVK_DIAGNOSTIC_REPLAY=1`. The application skips PipeWire capture
+  and passes zero-filled `SoundInfo` to the preset every frame.
+- `FrameInfo` now uses `timeSeconds = frameIndex / fps`,
+  `deltaSeconds = 1 / fps`, and `fps = fps` in that mode, regardless of actual
+  rendering or window scheduling. Use the same `--fps` value in all paired runs;
+  an uncapped render uses a 60 Hz virtual clock.
+- Normal rendering is unchanged when the environment variable is unset. This
+  mode is **not** an audio-reactivity test and does not reproduce random seeds
+  from external renderers. It is designed to isolate the shader/preset variable.
+
+Run the reference twice with separate output paths, then the modified preset:
+
+```bash
+cd ~/Downloads/milkdrop/milkdropvk-starter
+for name in ref-a ref-b; do
+  MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_BLUR_CAPTURE=comp:2 \
+  MILKDROPVK_BLUR_CAPTURE_FRAME=60 \
+  MILKDROPVK_BLUR_CAPTURE_PATH=reports/fidelity/$name.ppm \
+  ./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_reference.milk --fps 120
+done
+python3 scripts/blur_gpu_compare.py reports/fidelity/ref-a.ppm reports/fidelity/ref-b.ppm --expect-identical
+MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_BLUR_CAPTURE=comp:2 \
+MILKDROPVK_BLUR_CAPTURE_FRAME=60 MILKDROPVK_BLUR_CAPTURE_PATH=reports/fidelity/mod.ppm \
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_modified.milk --fps 120
+python3 scripts/blur_gpu_compare.py reports/fidelity/ref-a.ppm reports/fidelity/mod.ppm --expect-difference
+```
+
+**Readback values are packed, not linear color.** When blur ranges differ,
+normalized RGBA8 byte values cannot be compared as direct color brightness.
+For example, the reference fixture requests `b1=[0,0.9]`, `b2=[0.2,0.85]`;
+the modified fixture requests `b1=[0,0.35]` and the nested level-2 range
+becomes `[0,0.35]`. An increase in the mean encoded byte need **not** imply
+a brighter decoded blur image. A byte-wise `--expect-difference` is only a
+necessary functional check, not a validation of the decoding formula.
+
+If same-preset replay still differs, keep both PPMs and investigate GPU state
+or uninitialized image data rather than assuming the changed preset caused it.
+
+The Stage 11 comparison script also accepts `--decoded-reference-range MIN,MAX`
+and `--decoded-candidate-range MIN,MAX` to report **decoded** mean colors and
+mean absolute differences alongside the original packed byte comparison. Use
+the **effective nested range for the captured blur level**, not just the
+raw `b2n/b2x` values when the parent range clips the child. For the paired
+`comp_blur_packed_range` fixtures, the following values apply:
+
+```bash
+python3 scripts/blur_gpu_compare.py reports/fidelity/ref-a.ppm \
+  reports/fidelity/mod.ppm --expect-difference \
+  --decoded-reference-range 0.2,0.85 \
+  --decoded-candidate-range 0,0.35
+```
+
+The decoded mean shows whether apparent brightness actually changed; the
+raw packed byte mean may change in the opposite direction. Dynamic EEL blur
+ranges require per-frame effective-range values; do not use these static
+range arguments on dynamic range fixtures.

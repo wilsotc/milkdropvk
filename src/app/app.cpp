@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "app/capture_clock.h"
 
 #include "milkdrop/runtime.h"
 #include "platform/sdl_platform.h"
@@ -54,6 +55,10 @@ bool App::initialize() {
 	std::cerr << "[app] platform initialized, window=" << platform_.window() << '\n';
 
     performanceEnabled_ = performanceReportingEnabled();
+    const char* replay = std::getenv("MILKDROPVK_DIAGNOSTIC_REPLAY");
+    deterministicReplay_ = replay && std::strcmp(replay, "1") == 0;
+    if (deterministicReplay_)
+        std::cerr << "[capture] deterministic replay enabled (fixed time, silent audio)\n";
     renderer_.setGpuTimingEnabled(performanceEnabled_);
     std::cerr << "[app] initializing renderer\n";
     if (!renderer_.initialize(platform_.window(),
@@ -79,7 +84,7 @@ bool App::initialize() {
 
 	// Audio is optional: a missing PipeWire server must never prevent the
     // already initialized SDL window and Vulkan renderer from running.
-    if (!audioCapture_.initialize()) {
+    if (!deterministicReplay_ && !audioCapture_.initialize()) {
         std::cerr << "[app] PipeWire monitor unavailable; rendering silent audio\n";
     }
 
@@ -161,23 +166,29 @@ void App::run() {
 		previousTime = now;
 
 		FrameInfo frame{};
+        const auto captureTime = milkdrop_capture::frameTime(
+            deterministicReplay_, frameIndex, fpsLimit, now, delta);
 		frame.frameIndex = frameIndex++;
-		frame.timeSeconds = now;
-		frame.deltaSeconds = delta;
-		frame.fps = (delta > 0.0) ? static_cast<float>(1.0 / delta) : 0.0f;
+		frame.timeSeconds = captureTime.seconds;
+		frame.deltaSeconds = captureTime.delta;
+		frame.fps = captureTime.fps;
 		frame.width = width;
 		frame.height = height;
 
         // Continuous feedback controls; independent of 1/2/3 visualization modes.
         const Uint8* keys = SDL_GetKeyboardState(nullptr);
-        const float dt = static_cast<float>(std::clamp(delta, 0.0, 0.05));
+        const float dt = static_cast<float>(std::clamp(frame.deltaSeconds, 0.0, 0.05));
         const float zoomDelta = (int(keys[SDL_SCANCODE_E] != 0) - int(keys[SDL_SCANCODE_Q] != 0)) * 0.015f * dt;
         const float rotationDelta = (int(keys[SDL_SCANCODE_D] != 0) - int(keys[SDL_SCANCODE_A] != 0)) * 0.025f * dt;
         const float decayDelta = (int(keys[SDL_SCANCODE_X] != 0) - int(keys[SDL_SCANCODE_Z] != 0)) * 0.08f * dt;
         renderer_.adjustFeedback(zoomDelta, rotationDelta, decayDelta);
 
-        audioCapture_.update();
-        host_.update(audioCapture_.soundInfo(), frame);
+        if (deterministicReplay_) {
+            host_.update(SoundInfo{}, frame);
+        } else {
+            audioCapture_.update();
+            host_.update(audioCapture_.soundInfo(), frame);
+        }
 
 		renderer_.beginFrame(frame);
 		host_.render();

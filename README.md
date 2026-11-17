@@ -65,3 +65,11 @@ An opt-in, fence-synchronized Vulkan readback captures one packed blur level as
 PPM for paired `.milk` comparisons. See `PROGRAMMABLE_SHADERS.md` and
 `scripts/blur_gpu_compare.py`; set `MILKDROPVK_BLUR_CAPTURE=comp:2`. Disabled
 by default and independent of window screenshots or reference renderers.
+
+### Reproducible GPU blur probes
+
+Use `MILKDROPVK_DIAGNOSTIC_REPLAY=1` together with the Stage 10
+`MILKDROPVK_BLUR_CAPTURE` options to supply a fixed-step frame clock and
+zero audio. Repeat the **same** preset before comparing two presets. See
+`PROGRAMMABLE_SHADERS.md` for commands and the distinction between raw packed
+RGB bytes and decoded blur brightness.
