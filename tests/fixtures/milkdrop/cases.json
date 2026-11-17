@@ -2976,6 +2976,148 @@
       "rendering_status": "not_verified",
       "rendering_gap": "GPU q register uniform upload and visual output require Vulkan workstation verification",
       "notes": "Isolates live q-register shader input; all other shader and geometry fields held constant"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_component_red_low.milk",
+      "preset": "comp_component_red_low.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Only ret.r scale differs; green/blue untouched",
+      "pair": "shader_component_red"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_component_red_high.milk",
+      "preset": "comp_component_red_high.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Only ret.r scale differs; green/blue untouched",
+      "pair": "shader_component_red"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_component_rgb_low.milk",
+      "preset": "comp_component_rgb_low.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Three-channel writable output mask",
+      "pair": "shader_component_rgb"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_component_rgb_high.milk",
+      "preset": "comp_component_rgb_high.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Three-channel writable output mask",
+      "pair": "shader_component_rgb"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_uv_shift_left.milk",
+      "preset": "warp_uv_shift_left.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Only UV local x shift differs; unchanged composite Blur2 enables deterministic GPU readback",
+      "pair": "shader_uv_write"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_uv_shift_right.milk",
+      "preset": "warp_uv_shift_right.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Only UV local x shift differs; unchanged composite Blur2 enables deterministic GPU readback",
+      "pair": "shader_uv_write"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_duplicate_swizzle_unsupported.milk",
+      "preset": "comp_duplicate_swizzle_unsupported.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "Duplicate component assignment must reject entire stage and choose classic fallback"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_readonly_uv_orig_unsupported.milk",
+      "preset": "warp_readonly_uv_orig_unsupported.milk",
+      "feature": "Bounded MilkDrop 2 shader-body writable UV and vector-component lvalues",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": false,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
+      "notes": "uv_orig remains read-only; warp stage falls back"
     }
   ],
   "semantic_schema_version": 1,

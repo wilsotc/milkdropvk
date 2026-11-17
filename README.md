@@ -105,3 +105,11 @@ the repeatability, same-range edge-darkening and pre/post filter comparisons.
 read-only, live preset EEL scalar inputs to both warp and composite shaders.
 See [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md) for isolation fixtures
 and GPU capture verification; no general HLSL support is implied.
+
+
+**Stage 15 programmable shader lvalues:** shader bodies may modify the
+local `uv` coordinate and output/local vector components (`ret.r`, `ret.rgb`,
+`uv.x`, `color.rg`). Destination swizzles are validated for width and
+uniqueness; read-only inputs, including EEL q registers and `uv_orig`, remain
+protected. See [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md) for fixtures
+and deterministic GPU readback comparison.

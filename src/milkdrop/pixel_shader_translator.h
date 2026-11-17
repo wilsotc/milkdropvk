@@ -63,6 +63,57 @@ inline bool validName(const std::string& s) {
     return std::all_of(s.begin() + 1, s.end(), [](unsigned char c) { return identifierRest(c); });
 }
 
+// Shader-body UVs, return color and declared locals are writable. Other
+// built-ins (including EEL q registers and uv_orig) remain immutable inputs.
+// Validate a component target rather than passing arbitrary HLSL member
+// assignment to GLSL, where a failed compilation would hide a common preset.
+inline unsigned shaderVectorWidth(std::string_view type) {
+    if (type == "float" || type == "half" || type == "bool") return 1;
+    if (type == "float2" || type == "half2") return 2;
+    if (type == "float3" || type == "half3") return 3;
+    if (type == "float4" || type == "half4") return 4;
+    return 0;
+}
+
+inline bool writableShaderTarget(std::string_view name, std::string_view member,
+                                 const std::map<std::string, unsigned>& locals,
+                                 std::string& target, std::string& error) {
+    unsigned width = 0;
+    if (name == "ret") width = 3;
+    else if (name == "uv") width = 2;
+    else if (auto it = locals.find(std::string(name)); it != locals.end())
+        width = it->second;
+    else {
+        error = "shader target is read-only or undeclared: " + std::string(name);
+        return false;
+    }
+    if (!member.empty()) {
+        if (width == 1 || member.size() > width) {
+            error = "invalid component target width: " + std::string(name) + "." + std::string(member);
+            return false;
+        }
+        // GLSL disallows mixing xyzw and rgba masks or duplicating a
+        // component in an assignment (e.g. ret.rg and ret.rr differ).
+        const auto xyzw = std::string_view("xyzw");
+        const auto rgba = std::string_view("rgba");
+        const bool coordinates = xyzw.find(member.front()) != std::string_view::npos;
+        const auto alphabet = coordinates ? xyzw : rgba;
+        unsigned used = 0;
+        for (const char ch : member) {
+            const auto index = alphabet.find(ch);
+            if (index == std::string_view::npos || index >= width ||
+                (used & (1u << index)) != 0u) {
+                error = "unsupported writable component mask: " + std::string(name) + "." + std::string(member);
+                return false;
+            }
+            used |= 1u << index;
+        }
+    }
+    target = std::string(name);
+    if (!member.empty()) target += "." + std::string(member);
+    return true;
+}
+
 // Token-wise conversion/validation ensures unsupported constructs cannot leak
 // through into user-generated GLSL. Every identifier must be a known input,
 // function, swizzle or previously declared local. Only a small math subset is
@@ -229,9 +280,10 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         t.error = "expected shader_body { statements; }"; return t;
     }
     std::set<std::string> locals;
+    std::map<std::string, unsigned> localWidths;
     std::string glslStatements;
     static const std::regex declaration(R"(^\s*(float|float2|float3|float4|half|half2|half3|half4|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*(.+))?$)");
-    static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(=|\+=|-=|\*=|/=)\s*(.+)$)");
+    static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*(.+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
         while (cursor < source.size() && std::isspace(static_cast<unsigned char>(source[cursor])))
@@ -258,6 +310,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 t.error = "local shadows a shader builtin: " + name; return false;
             }
             locals.insert(name);
+            localWidths[name] = shaderVectorWidth(match[1].str());
             result += indent + scalarType(match[1]) + " " + name;
             if (match[3].matched) {
                 if (!translateExpression(match[3].str(), locals, converted, t.error)) return false;
@@ -265,12 +318,11 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             }
             result += ";\n";
         } else if (std::regex_match(statement, match, assignment)) {
-            const std::string name = match[1];
-            if (name != "ret" && !locals.contains(name)) {
-                t.error = "only ret and declared local variables are writable"; return false;
-            }
-            if (!translateExpression(match[3].str(), locals, converted, t.error)) return false;
-            result += indent + name + " " + match[2].str() + " " + converted + ";\n";
+            std::string target;
+            if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
+                                      target, t.error)) return false;
+            if (!translateExpression(match[4].str(), locals, converted, t.error)) return false;
+            result += indent + target + " " + match[3].str() + " " + converted + ";\n";
         } else {
             t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
         }
@@ -313,9 +365,11 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 }
                 ++cursor;
                 const auto saved = locals;
+                const auto savedWidths = localWidths;
                 std::string thenBlock;
                 if (!parseBlock(thenBlock, depth + 1)) return false;
                 locals = saved;
+                localWidths = savedWidths;
                 const std::string indent(depth * 4, ' ');
                 output += indent + "if (" + condition + ") {\n" + thenBlock + indent + "}\n";
                 skipWhitespace();
@@ -329,6 +383,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                     std::string elseBlock;
                     if (!parseBlock(elseBlock, depth + 1)) return false;
                     locals = saved;
+                    localWidths = savedWidths;
                     output += indent + "else {\n" + elseBlock + indent + "}\n";
                 }
             } else {

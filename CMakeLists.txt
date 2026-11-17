@@ -283,6 +283,13 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME pixel_shader_translation COMMAND pixel_shader_translation_test)
 
+    # Read/write semantics for bounded HLSL UV and vector-component lvalues.
+    add_executable(pixel_shader_component_assignment_test
+        tests/pixel_shader_component_assignment_test.cpp)
+    target_include_directories(pixel_shader_component_assignment_test PRIVATE src)
+    target_compile_options(pixel_shader_component_assignment_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME pixel_shader_component_assignment COMMAND pixel_shader_component_assignment_test)
+
     add_executable(pixel_shader_q_registers_test
         tests/pixel_shader_q_registers_test.cpp
         src/milkdrop/preset_script.cpp

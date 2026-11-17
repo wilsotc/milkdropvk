@@ -55,6 +55,27 @@ int main() {
     assert(screen.glsl.find("vec2 uv = vUV;") != std::string::npos);
     assert(screen.glsl.find("+ vUVOffset") == std::string::npos);
     assert(screen.glsl.find("vec3(1, .4, 1)") != std::string::npos);
+    // Stage 15: writable UV and vector lvalues, without broadening global
+    // EEL q-register or uv_orig mutation semantics.
+    const auto channelOutput = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float3 c=tex2D(sampler_main,uv).xyz; ret=c; "
+        "ret.r = c.r*0.2; ret.gb *= float2(0.9,0.7); }");
+    const auto localOutput = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float3 c=tex2D(sampler_main,uv).xyz; "
+        "c.rg *= float2(0.9,0.3); ret.rgb = c.rgb; }");
+    const auto mutableUv = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { uv.x += 0.08; uv.y = uv_orig.y; "
+        "ret=tex2D(sampler_main,uv).xyz; }");
+    assert(channelOutput.supported && localOutput.supported && mutableUv.supported);
+    assert(channelOutput.glsl.find("ret.r = c.r*0.2;") != std::string::npos);
+    assert(channelOutput.glsl.find("ret.gb *= vec2(0.9,0.7);") != std::string::npos);
+    assert(localOutput.glsl.find("ret.rgb = c.rgb;") != std::string::npos);
+    assert(mutableUv.glsl.find("uv.x += 0.08;") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(channelOutput.glsl, "channel_output");
+    verifySpirv(localOutput.glsl, "local_swizzle");
+    verifySpirv(mutableUv.glsl, "mutable_uv");
+#endif
     const auto qComp = milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret = tex2D(sampler_main,uv).xyz * float3(q1,q16,q32); }");
     const auto qWarp = milkdrop_shader::translate(Stage::Warp,
@@ -127,8 +148,10 @@ int main() {
         "float3 helper(float2 x) { return 0; } shader_body { ret=0; }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { for(int i=0;i<10;i++) ret+=1; }").supported);
-    assert(!milkdrop_shader::translate(Stage::Composite,
+    assert(milkdrop_shader::translate(Stage::Composite,
         "shader_body { uv=uv+0.1; ret=tex2D(sampler_main,uv).xyz; }").supported);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "shader_body { uv_orig=uv+0.1; ret=tex2D(sampler_main,uv).xyz; }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret=texture2D(other,uv).rgb; }").supported);
     const auto pointWrap = milkdrop_shader::translate(Stage::Warp,

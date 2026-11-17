@@ -14,7 +14,9 @@ existing fixed-function pipeline is retained for that stage.
 The supported subset includes:
 
 - Local `float`/`float2`/`float3`/`float4` (and `half` aliases) declarations.
-- Statements assigning to `ret` or declared locals (`=`, `+=`, `-=`, `*=`, `/=`).
+- Statements assigning to `ret`, `uv`, or declared locals (`=`, `+=`, `-=`, `*=`, `/=`).
+  Stage 15 additionally supports distinct, type-checked writable component masks
+  such as `ret.r`, `ret.rgb`, `uv.x`, or `color.rg`.
 - Float/vector arithmetic, swizzles, and common basic math functions;
   `lerp` → GLSL `mix`, `frac` → `fract`, `saturate` → clamp.
 - `tex2D(sampler_main, uv)`, `tex2D(sampler_fw_main, uv)` (bilinear repeat),
@@ -547,3 +549,51 @@ writing different PPM paths. Confirm two repeated captures of the same
 preset with `--expect-identical`, then compare low/high with
 `--expect-difference`. Keep the final GPU status as NOT_VERIFIED until
 these calls run successfully on Vulkan hardware.
+
+## Stage 15 — writable UVs and vector-component destinations
+
+The bounded HLSL translator now accepts writes to `uv` (the mutable local
+texture coordinate), `ret` (the float3 output), and in-scope declared locals,
+including GLSL-compatible component targets: `ret.r = ...`,
+`ret.rgb *= float3(...)`, `uv.x += ...`, and `color.rg = float2(...)`.
+The right-hand side still uses the existing validated expression subset.
+
+Destination masks must select existing components in the declared vector;
+components may appear in any order but **may not repeat** or mix `xyzw`
+with `rgba` in one mask. For example, `ret.rr`, `uv.z`, `ret.a`,
+`ret.xg`, and scalar-local `.r` writes are rejected before GLSL compilation.
+The complete shader stage falls back to the classic path, with a warning,
+instead of silently ignoring the write. `uv_orig`, audio/time uniforms,
+`q1..q32` and all other built-ins are read-only. The renderer and UBO are
+unchanged; `uv` writes are local to the current shader invocation, never
+persistent modifications to the preset's EEL or the other shader stage.
+
+The fixture pairs `comp_component_red_low/high`,
+`comp_component_rgb_low/high`, and `warp_uv_shift_left/right` each differ in
+exactly one `.milk` shader line. Two negative fixtures exercise invalid
+swizzles and attempts to modify `uv_orig`. The warp pair also uses the same
+`GetBlur2(uv)` composite shader, so the existing deterministic `comp:2`
+readback will expose the changed recursive warp input:
+
+```sh
+for name in left-a left-b right; do
+    variant=left
+    [ "$name" = right ] && variant=right
+    MILKDROPVK_DIAGNOSTIC_REPLAY=1 \
+    MILKDROPVK_BLUR_CAPTURE=comp:2 \
+    MILKDROPVK_BLUR_CAPTURE_FRAME=60 \
+    MILKDROPVK_BLUR_CAPTURE_PATH="reports/fidelity/uv15-${name}.ppm" \
+    ./build/milkdropvk \
+      --preset "tests/fixtures/milkdrop/pixel_shaders/warp_uv_shift_${variant}.milk" \
+      --fps 120
+done
+python3 scripts/blur_gpu_compare.py reports/fidelity/uv15-left-a.ppm \
+    reports/fidelity/uv15-left-b.ppm --expect-identical
+python3 scripts/blur_gpu_compare.py reports/fidelity/uv15-left-a.ppm \
+    reports/fidelity/uv15-right.ppm --expect-difference --spatial-report
+```
+
+The CPU fixture harness checks production translator acceptance/fallback;
+full Vulkan generated-GLSL compilation and actual GPU differences still
+require workstation execution. These assertions verify semantic behavior,
+not pixel-for-pixel reproduction of original MilkDrop 2.
