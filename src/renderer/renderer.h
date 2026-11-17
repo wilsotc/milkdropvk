@@ -4,6 +4,7 @@
 #include "renderer/preset_pixel_shaders.h"
 
 #include <SDL.h>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -48,4 +49,5 @@ public:
     virtual void setShaderBeatLevels(const SoundInfo& sound) = 0;
     virtual void setPresetFeedback(const PresetFeedback& params) = 0;
     virtual void setPresetPixelShaders(const PresetPixelShaders& shaders) = 0;
+    virtual void setPresetShaderQRegisters(const std::array<float, 32>& values) = 0;
 };

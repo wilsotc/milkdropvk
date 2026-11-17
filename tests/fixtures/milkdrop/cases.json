@@ -2869,6 +2869,113 @@
       "rendering_gap": "Actual Vulkan GPU packed values and output not automatically verified",
       "notes": "Isolates edge_propagation: modified in warp stage",
       "pair": "shader_blur_stage9_warp_edge_propagation"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q1_low.milk",
+      "preset": "comp_q1_low.milk",
+      "feature": "Live EEL q1..q32 registers as programmable pixel-shader inputs",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0,
+          "shaderQ1": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU q register uniform upload and visual output require Vulkan workstation verification",
+      "notes": "Isolates live q-register shader input; all other shader and geometry fields held constant",
+      "pair": "shader_q1_comp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q1_high.milk",
+      "preset": "comp_q1_high.milk",
+      "feature": "Live EEL q1..q32 registers as programmable pixel-shader inputs",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0,
+          "shaderQ1": 0.9
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU q register uniform upload and visual output require Vulkan workstation verification",
+      "notes": "Isolates live q-register shader input; all other shader and geometry fields held constant",
+      "pair": "shader_q1_comp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_q32_low.milk",
+      "preset": "warp_q32_low.milk",
+      "feature": "Live EEL q1..q32 registers as programmable pixel-shader inputs",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2,
+          "shaderQ32": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU q register uniform upload and visual output require Vulkan workstation verification",
+      "notes": "Isolates live q-register shader input; all other shader and geometry fields held constant",
+      "pair": "shader_q32_warp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_q32_high.milk",
+      "preset": "warp_q32_high.milk",
+      "feature": "Live EEL q1..q32 registers as programmable pixel-shader inputs",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2,
+          "shaderQ32": 0.9
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU q register uniform upload and visual output require Vulkan workstation verification",
+      "notes": "Isolates live q-register shader input; all other shader and geometry fields held constant",
+      "pair": "shader_q32_warp_toggle"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q1_dynamic.milk",
+      "preset": "comp_q1_dynamic.milk",
+      "feature": "Live EEL q1..q32 registers as programmable pixel-shader inputs",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        },
+        "frames": [
+          {
+            "time": 0.0,
+            "probe": {
+              "shaderQ1": 0.2
+            }
+          },
+          {
+            "time": 2.0,
+            "probe": {
+              "shaderQ1": 0.8
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU q register uniform upload and visual output require Vulkan workstation verification",
+      "notes": "Isolates live q-register shader input; all other shader and geometry fields held constant"
     }
   ],
   "semantic_schema_version": 1,

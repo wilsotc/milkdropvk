@@ -510,3 +510,40 @@ then check `--expect-darkening --spatial-report` on the new same-range pair.
 Finally, compare the old and new references with `--expect-difference`: the
 only intended rendering change between stages is the downsample kernel.
 These are relative feature invariants, not pixel matching against projectM.
+
+## Stage 14 — per-frame EEL q1..q32 in programmable pixel shaders
+
+Shader bodies can read **q1 through q32** as scalar floats in warp and
+composite. These values come directly from the preset's live, persistent EEL
+registers **after `per_frame` execution**, before the Vulkan draw. Each frame
+updates one packed std140 `vec4 shaderQ[8]` array appended to the shared UBO;
+there is no need to recompile shaders when a q value changes. The GPU sees
+exactly the same preset-level q register state as classic per-pixel equations,
+not a separate shader-side accumulator. Values absent from the preset are
+zero, non-finite EEL values are sanitized to zero, and finite doubles too
+large for GLSL floats are bounded to the finite float range. The values are
+**read-only** in the bounded shader subset; assigning to `q1`, redeclaring it
+as a local, referencing `q0` or `q33` must trigger stage-local fallback.
+
+Fixture pairs `comp_q1_low/high` and `warp_q32_low/high` differ **only** in
+one `per_frame_1` EEL assignment; the dynamic `comp_q1_dynamic` fixture
+checks the snapshot at multiple times. This is functional input propagation,
+not proof of every preset's correct HLSL behavior. Full Vulkan compilation,
+GPU appearance, and renderer layout checks require a workstation build.
+
+```sh
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_q1_low.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_q1_high.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_q32_low.milk --fps 120
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_q32_high.milk --fps 120
+```
+
+For a deterministic *GPU* propagation check, the `warp_q32_low/high` pair
+also displays `GetBlur2(uv)` in composite, so the existing `comp:2` blur
+readback observes the feedback changes caused by `q32` in the programmable
+warp stage. Run each with `MILKDROPVK_DIAGNOSTIC_REPLAY=1`,
+`MILKDROPVK_BLUR_CAPTURE=comp:2`, and `MILKDROPVK_BLUR_CAPTURE_FRAME=60`,
+writing different PPM paths. Confirm two repeated captures of the same
+preset with `--expect-identical`, then compare low/high with
+`--expect-difference`. Keep the final GPU status as NOT_VERIFIED until
+these calls run successfully on Vulkan hardware.

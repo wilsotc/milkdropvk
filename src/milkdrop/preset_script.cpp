@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <limits>
 #include <sstream>
 
 namespace {
@@ -652,6 +653,18 @@ std::vector<CustomWaveDraw> PresetScript::customWaveGeometry(const SoundInfo& so
         if (!draw.vertices.empty()) draws.push_back(std::move(draw));
     }
     return draws;
+}
+
+std::array<float, 32> PresetScript::shaderQRegisters() const {
+    std::array<float, 32> values{};
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        const auto it = variables_.find("q" + std::to_string(i + 1));
+        if (it == variables_.end() || !std::isfinite(it->second)) continue;
+        // A double from EEL may exceed the finite float range accepted by GLSL.
+        const double limit = static_cast<double>(std::numeric_limits<float>::max());
+        values[i] = static_cast<float>(std::clamp(it->second, -limit, limit));
+    }
+    return values;
 }
 
 double PresetScript::variable(const std::string& name) const {

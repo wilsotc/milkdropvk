@@ -44,6 +44,8 @@ public:
     const std::vector<std::string>& warnings() const { return warnings_; }
     const PresetPixelShaders& pixelShaders() const { return pixelShaders_; }
     double variable(const std::string& name) const;
+    // q1..q32 are shared per-frame EEL registers; GPU shaders read a sanitized snapshot.
+    std::array<float, 32> shaderQRegisters() const;
     // Four independent shape slots, each supporting 1..1024 instances.
     std::vector<ShapeVertex> customShapeGeometry(const FrameInfo& frame) const;
     std::vector<CustomWaveDraw> customWaveGeometry(const SoundInfo& sound) const;

@@ -169,6 +169,8 @@ int main(int argc, char** argv) {
                       [](const ShapeVertex& v){ return v.additive > .5f; })
                   << ",\"borderVertexCount\":" << borderGeometry.size()
                   << ",\"motionVertexCount\":" << motionGeometry.size()
+                  << ",\"shaderQ1\":" << script.shaderQRegisters()[0]
+                  << ",\"shaderQ32\":" << script.shaderQRegisters()[31]
                   << ",\"customShaderWarp\":" << (!script.pixelShaders().warpFullscreen.empty() ? "true" : "false")
                   << ",\"customShaderComp\":" << (!script.pixelShaders().composite.empty() ? "true" : "false")
                   << ",\"customShaderBlurWarp\":" << script.pixelShaders().blurWarp

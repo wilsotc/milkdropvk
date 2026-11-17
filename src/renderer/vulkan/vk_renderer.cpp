@@ -485,6 +485,10 @@ void VkRenderer::setPresetFeedback(const PresetFeedback& params) {
     presetFeedbackActive_ = true;
 }
 
+void VkRenderer::setPresetShaderQRegisters(const std::array<float, 32>& values) {
+    shaderQRegisters_ = values;
+}
+
 void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
     // Called every frame, but expensive work happens ONLY when the preset
     // changes. On failure each stage retains the fixed-function fallback.
@@ -969,6 +973,8 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
         ubo.shaderAudio[b] = shaderAudio_[b];
         ubo.shaderAudioAtt[b] = shaderAudioAtt_[b];
     }
+    for (std::size_t i = 0; i < shaderQRegisters_.size(); ++i)
+        ubo.shaderQ[i / 4][i % 4] = shaderQRegisters_[i];
     if (presetFeedbackActive_) {
         const auto ranges = milkdrop_shader::blur::nestedRanges(
             {presetFeedback_.blur1Min, presetFeedback_.blur1Max},

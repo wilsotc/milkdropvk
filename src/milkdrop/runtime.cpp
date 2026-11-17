@@ -55,6 +55,7 @@ void MilkdropRuntime::render(IRenderer& renderer) {
     if (preset_.loaded()) {
         renderer.setPresetFeedback(preset_.feedback());
         renderer.setPresetPixelShaders(preset_.pixelShaders());
+        renderer.setPresetShaderQRegisters(preset_.shaderQRegisters());
         if (meshEnabled_ && preset_.hasPerPixel()) {
             // GPU vertex shader is the normal fast path: no per-node CPU
             // variable maps or triangle vertex uploads each frame.

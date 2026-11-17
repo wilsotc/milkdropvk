@@ -100,3 +100,8 @@ separable five-tap binomial low-pass approximation, with a matching CPU
 reference and `pixel_shader_blur_filter` CTest. Stage 12 deterministic PPM
 captures are useful as pre-change controls. See `PROGRAMMABLE_SHADERS.md` for
 the repeatability, same-range edge-darkening and pre/post filter comparisons.
+
+**Stage 14 programmable shader q registers:** `q1`–`q32` are available as
+read-only, live preset EEL scalar inputs to both warp and composite shaders.
+See [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md) for isolation fixtures
+and GPU capture verification; no general HLSL support is implied.

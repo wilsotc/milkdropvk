@@ -37,6 +37,7 @@ public:
     void setShaderBeatLevels(const SoundInfo& sound) override;
     void setPresetFeedback(const PresetFeedback& params) override;
     void setPresetPixelShaders(const PresetPixelShaders& shaders) override;
+    void setPresetShaderQRegisters(const std::array<float, 32>& values) override;
 
     // Demo controls: Q/E zoom, A/D rotation, Z/X persistence.
     void adjustFeedback(float zoomDelta, float rotationDelta, float decayDelta);
@@ -86,8 +87,9 @@ private:
         float shaderAudioAtt[4] = {}; // attenuated versions
         float blurRanges12[4] = {0.f, 1.f, 0.f, 1.f}; // levels 1 and 2 min/max
         float blurRanges3Edge[4] = {0.f, 1.f, 0.25f, 0.f}; // level 3 and edge
+        float shaderQ[8][4] = {}; // q1..q32, packed as eight std140 vec4
     };
-    static_assert(sizeof(GlobalUniforms) == 208);
+    static_assert(sizeof(GlobalUniforms) == 336);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);
@@ -101,6 +103,7 @@ private:
     static_assert(offsetof(GlobalUniforms, shaderAudioAtt) == 160);
     static_assert(offsetof(GlobalUniforms, blurRanges12) == 176);
     static_assert(offsetof(GlobalUniforms, blurRanges3Edge) == 192);
+    static_assert(offsetof(GlobalUniforms, shaderQ) == 208);
 
     struct GpuWaveVertex {
         float pos[2];
@@ -356,6 +359,7 @@ private:
     float audioTreble_ = 0.0f;
     float shaderAudio_[4] = {};
     float shaderAudioAtt_[4] = {};
+    std::array<float, 32> shaderQRegisters_{};
     float feedbackZoom_ = 1.004f;
     float feedbackRotation_ = 0.002f;
     float feedbackDecay_ = 0.975f;

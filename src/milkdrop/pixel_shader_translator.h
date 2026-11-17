@@ -88,6 +88,18 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "step", "smoothstep", "dot", "length", "normalize", "distance",
         "reflect", "sign", "fmod", "mod", "tex2D", "tex3D", "float", "float2",
         "float3", "float4", "half", "half2", "half3", "half4", "bool"};
+    // Preset q registers are read-only inputs. q0 and q33 are intentionally
+    // unsupported, and shader locals cannot shadow any valid q register.
+    const auto validQ = [](std::string_view name) {
+        if (name.size() < 2 || name.size() > 3 || name.front() != 'q') return false;
+        int number = 0;
+        for (std::size_t i = 1; i < name.size(); ++i) {
+            if (!std::isdigit(static_cast<unsigned char>(name[i]))) return false;
+            number = number * 10 + (name[i] - '0');
+        }
+        return number >= 1 && number <= 32 &&
+               name == ("q" + std::to_string(number));
+    };
     result.clear();
     bool swizzleNext = false;
     int parentheses = 0;
@@ -105,7 +117,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                         return std::string_view("xyzwrgba").find(x) != std::string_view::npos;
                     })) { error = "unsupported member access: " + name; return false; }
                 swizzleNext = false;
-            } else if (!allowed.contains(name) && !locals.contains(name)) {
+            } else if (!allowed.contains(name) && !locals.contains(name) && !validQ(name)) {
                 error = "unsupported shader identifier: " + name;
                 return false;
             }
@@ -535,6 +547,38 @@ void main() {
     float blur2_min = ubo.blurRanges12.z, blur2_max = ubo.blurRanges12.w;
     float blur3_min = ubo.blurRanges3Edge.x, blur3_max = ubo.blurRanges3Edge.y;
     float blur1_edge_darken = ubo.blurRanges3Edge.z;
+    float q1 = ubo.shaderQ[0].x;
+    float q2 = ubo.shaderQ[0].y;
+    float q3 = ubo.shaderQ[0].z;
+    float q4 = ubo.shaderQ[0].w;
+    float q5 = ubo.shaderQ[1].x;
+    float q6 = ubo.shaderQ[1].y;
+    float q7 = ubo.shaderQ[1].z;
+    float q8 = ubo.shaderQ[1].w;
+    float q9 = ubo.shaderQ[2].x;
+    float q10 = ubo.shaderQ[2].y;
+    float q11 = ubo.shaderQ[2].z;
+    float q12 = ubo.shaderQ[2].w;
+    float q13 = ubo.shaderQ[3].x;
+    float q14 = ubo.shaderQ[3].y;
+    float q15 = ubo.shaderQ[3].z;
+    float q16 = ubo.shaderQ[3].w;
+    float q17 = ubo.shaderQ[4].x;
+    float q18 = ubo.shaderQ[4].y;
+    float q19 = ubo.shaderQ[4].z;
+    float q20 = ubo.shaderQ[4].w;
+    float q21 = ubo.shaderQ[5].x;
+    float q22 = ubo.shaderQ[5].y;
+    float q23 = ubo.shaderQ[5].z;
+    float q24 = ubo.shaderQ[5].w;
+    float q25 = ubo.shaderQ[6].x;
+    float q26 = ubo.shaderQ[6].y;
+    float q27 = ubo.shaderQ[6].z;
+    float q28 = ubo.shaderQ[6].w;
+    float q29 = ubo.shaderQ[7].x;
+    float q30 = ubo.shaderQ[7].y;
+    float q31 = ubo.shaderQ[7].z;
+    float q32 = ubo.shaderQ[7].w;
     vec2 md_main_dimensions = vec2(textureSize(previousFrame, 0));
     vec4 texsize = vec4(md_main_dimensions, 1.0 / md_main_dimensions);
     vec4 texsize_noise_lq = vec4(256.0,256.0,1.0/256.0,1.0/256.0);

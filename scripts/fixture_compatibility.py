@@ -44,6 +44,8 @@ PAIR_FIELDS = {
     'shader_blur_stage9_comp_packed_range': 'b1x',
     'shader_blur_stage9_comp_edge_propagation': 'b1ed',
     'shader_blur_stage9_warp_edge_propagation': 'b1ed',
+    'shader_q1_comp_toggle': 'per_frame_1',
+    'shader_q32_warp_toggle': 'per_frame_1',
     'wave_mode_0_to_7': 'nWaveMode',
     'wave_dots': 'bWaveDots',
     'wave_additive': 'bAdditiveWaves',
