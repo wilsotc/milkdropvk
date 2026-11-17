@@ -58,3 +58,10 @@ actual frame throughput.
 
 
 Programmable MilkDrop 2 shader_body subset: see [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md).
+
+### GPU blur verification (Stage 10)
+
+An opt-in, fence-synchronized Vulkan readback captures one packed blur level as
+PPM for paired `.milk` comparisons. See `PROGRAMMABLE_SHADERS.md` and
+`scripts/blur_gpu_compare.py`; set `MILKDROPVK_BLUR_CAPTURE=comp:2`. Disabled
+by default and independent of window screenshots or reference renderers.

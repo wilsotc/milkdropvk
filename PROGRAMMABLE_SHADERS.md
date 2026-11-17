@@ -316,3 +316,54 @@ Diagnostic fixtures:
 ./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_blur_edge_propagation_reference.milk --fps 120
 ./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_blur_edge_propagation_modified.milk --fps 120
 ```
+
+## Stage 10 — GPU blur-image readback and differential checks
+
+**No change to MilkDrop shader semantics in this stage.** It adds a bounded
+opt-in diagnostic for the actual Vulkan RGBA8 blur image produced by Stage 9.
+Previously all 162 CPU fixtures reported `NOT_VERIFIED` for GPU output. Shader
+activation logs and C++ range-math assertions cannot prove that GPU writes
+contain the intended pixels. The diagnostic captures a single source image
+**after the compute pyramid**, via `vkCmdCopyImageToBuffer` and a host-coherent
+staging buffer owned by the in-flight frame slot. It reads the buffer **only
+once that slot's fence has completed**. Swapchain pixels, desktop compositing,
+X11 screenshots, audio differences, and phase of another renderer do not enter
+the captured data.
+
+Select a stage and level with `MILKDROPVK_BLUR_CAPTURE=comp:2` (or `warp:1`,
+`comp:3`, etc.). Optionally set `MILKDROPVK_BLUR_CAPTURE_FRAME=60` (a positive
+**submitted frame index**, default 60), and
+`MILKDROPVK_BLUR_CAPTURE_PATH=reports/fidelity/reference.ppm`. `P6` files are
+RGB extracts of the **packed** blur image (the decoded image may differ). This
+is not a screenshot of the application window. The probe is disabled entirely
+when `MILKDROPVK_BLUR_CAPTURE` is unset.
+
+For a paired range test, run both presets at the same resolution and selected
+frame index (close the window only *after* you see `[blur-probe] captured`):
+
+```bash
+MILKDROPVK_BLUR_CAPTURE=comp:2 MILKDROPVK_BLUR_CAPTURE_FRAME=60 \
+MILKDROPVK_BLUR_CAPTURE_PATH=reports/fidelity/range-ref.ppm \
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_reference.milk --fps 120
+
+MILKDROPVK_BLUR_CAPTURE=comp:2 MILKDROPVK_BLUR_CAPTURE_FRAME=60 \
+MILKDROPVK_BLUR_CAPTURE_PATH=reports/fidelity/range-mod.ppm \
+./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_blur_packed_range_modified.milk --fps 120
+
+python3 scripts/blur_gpu_compare.py reports/fidelity/range-ref.ppm \
+    reports/fidelity/range-mod.ppm --expect-difference
+```
+
+`blur_gpu_compare.py` checks matching dimensions, percentage of changed pixels,
+mean RGB absolute difference in byte units, and maximum channel difference.
+It rejects malformed/short PPM files and mismatched sizes. It deliberately
+does **not** assert pixel-perfect agreement with MilkDrop/projectM or use
+image MAE as a standalone compatibility score. Identical images are appropriate
+for some unchanged-property fixtures; pass `--expect-identical` in those cases.
+
+Important limitations: the rendered shape and audio/feedback state can evolve
+with elapsed frames, so always capture at the same frame index, use fixtures
+with controlled static geometry, and interpret small differences cautiously.
+The readback does not itself verify correct shader decoding, GPU pipeline
+barriers with a validation layer, or the original MilkDrop filter kernel.
+Only one frame/level/stage is captured per process to bound overhead.

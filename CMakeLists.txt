@@ -305,6 +305,16 @@ if(BUILD_TESTING)
     target_compile_definitions(pixel_shader_blur_pack_test PRIVATE MD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME pixel_shader_blur_pack COMMAND pixel_shader_blur_pack_test)
 
+    add_executable(blur_gpu_probe_test tests/blur_gpu_probe_test.cpp)
+    target_include_directories(blur_gpu_probe_test PRIVATE src)
+    target_compile_options(blur_gpu_probe_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME blur_gpu_probe COMMAND blur_gpu_probe_test)
+
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME blur_gpu_compare_harness
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/blur_gpu_compare_test.py")
+    endif()
+
     add_executable(pixel_shader_sampler_math_test tests/pixel_shader_sampler_math_test.cpp)
     target_include_directories(pixel_shader_sampler_math_test PRIVATE src)
     target_compile_options(pixel_shader_sampler_math_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

@@ -1,4 +1,5 @@
 #include "renderer/vulkan/vk_renderer.h"
+#include "renderer/vulkan/blur_gpu_probe.h"
 #include "renderer/wave_raster_passes.h"
 #include "milkdrop/classic_composite_math.h"
 #include "milkdrop/shader_beat_uniforms.h"
@@ -11,6 +12,10 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <charconv>
+#include <cstdlib>
+#include <cstdint>
+#include <iomanip>
 #include <fstream>
 #include <filesystem>
 #include <sys/wait.h>
@@ -51,6 +56,7 @@ namespace {
 } // namespace
 
 bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32_t height) {
+    configureBlurProbe();
 	window_ = window;
 	width_ = width;
 	height_ = height;
@@ -147,6 +153,8 @@ bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32
         shutdown();
         return false;
     }
+
+    createBlurProbeResources();
 
     if (!createGraphicsPipeline()) {
 		shutdown();
@@ -314,6 +322,7 @@ bool VkRenderer::updateShapeBuffer() {
 void VkRenderer::shutdown() {
 	if (context_.device() != VK_NULL_HANDLE) {
 		vkDeviceWaitIdle(context_.device());
+        for (auto& frame : frames_) collectBlurProbe(frame);
 	}
 
     destroyPresetPixelPipelines();
@@ -323,6 +332,7 @@ void VkRenderer::shutdown() {
 	destroyWavePipeline();
 	destroyGraphicsPipeline();
 	destroyFramebuffers();
+    destroyBlurProbeResources();
     destroyBlurComputeResources();
     destroyBlurTargets();
     destroyFeedbackTargets();
@@ -1195,6 +1205,7 @@ bool VkRenderer::updateWaveBuffer(const FrameInfo& /*frame*/) {
 bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     if (context_.device() == VK_NULL_HANDLE || width == 0 || height == 0) return false;
     vkDeviceWaitIdle(context_.device());
+    for (auto& frame : frames_) collectBlurProbe(frame);
 
     destroyPresetPixelPipelines();
     destroyCompositePipeline();
@@ -1202,6 +1213,7 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     destroyWavePipeline();
     destroyGraphicsPipeline();
     destroyFramebuffers();
+    destroyBlurProbeResources();
     destroyBlurComputeResources();
     destroyBlurTargets();
     destroyFeedbackTargets();
@@ -1213,6 +1225,7 @@ bool VkRenderer::recreateSwapchain(std::uint32_t width, std::uint32_t height) {
     if (!createFramebuffers() || !createFeedbackTargets() || !createBlurTargets()) return false;
     if (blurComputePipeline_ == VK_NULL_HANDLE && blurAvailable_)
         if (!createBlurComputeResources()) return false;
+    createBlurProbeResources();
     if (!createGraphicsPipeline() || !createWavePipeline() ||
         !createShapePipeline() || !createCompositePipeline()) return false;
     if (!gpuMeshSpirvPath_.empty() &&
@@ -1426,6 +1439,166 @@ void VkRenderer::destroyFeedbackTargets() {
     }
 }
 
+// Stage 10: opt-in GPU readback of a packed blur image. This copies an
+// actual Vulkan image to host-visible memory, not a software approximation.
+// It is deliberately OFF by default and captures only one requested frame.
+void VkRenderer::configureBlurProbe() {
+    blurProbeEnabled_ = false;
+    blurProbeRecorded_ = false;
+    framesSubmitted_ = 0;
+    const char* selection = std::getenv("MILKDROPVK_BLUR_CAPTURE");
+    if (!selection || !*selection) return;
+    const auto parsed = blur_gpu_probe::parse(selection);
+    if (!parsed.valid) {
+        std::cerr << "[blur-probe] invalid MILKDROPVK_BLUR_CAPTURE; use warp:1..3 or comp:1..3\n";
+        return;
+    }
+    blurProbeStage_ = parsed.stage;
+    blurProbeLevel_ = parsed.level;
+    blurProbeAtFrame_ = 60;
+    if (const char* number = std::getenv("MILKDROPVK_BLUR_CAPTURE_FRAME")) {
+        const std::string_view value(number);
+        std::uint64_t candidate = 0;
+        const auto [end, error] = std::from_chars(value.data(), value.data()+value.size(), candidate);
+        if (error != std::errc{} || end != value.data()+value.size() ||
+            candidate == 0 || candidate > 1000000) {
+            std::cerr << "[blur-probe] invalid MILKDROPVK_BLUR_CAPTURE_FRAME; use 1..1000000\n";
+            return;
+        }
+        blurProbeAtFrame_ = candidate;
+    }
+    if (const char* path = std::getenv("MILKDROPVK_BLUR_CAPTURE_PATH"); path && *path)
+        blurProbeOutputPath_ = path;
+    else
+        blurProbeOutputPath_ = "reports/fidelity/blur-" +
+            std::string(blurProbeStage_ == 0 ? "warp" : "comp") + "-L" +
+            std::to_string(blurProbeLevel_+1) + ".ppm";
+    blurProbeEnabled_ = true;
+    std::cerr << "[blur-probe] armed " << selection << " frame=" << blurProbeAtFrame_
+              << " path=" << blurProbeOutputPath_ << "\n";
+}
+
+void VkRenderer::createBlurProbeResources() {
+    if (!blurProbeEnabled_ || blurProbeRecorded_ || !blurAvailable_ ||
+        blurComputePipeline_ == VK_NULL_HANDLE) return;
+    const auto& maxTarget = blurTargets_[0][0];
+    const VkDeviceSize size = static_cast<VkDeviceSize>(maxTarget.extent.width) *
+                              maxTarget.extent.height * 4u;
+    if (size == 0) return;
+    for (auto& frame : frames_) {
+        if (!createBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                          frame.blurProbeBuffer, frame.blurProbeMemory) ||
+            vkMapMemory(context_.device(), frame.blurProbeMemory, 0, size, 0,
+                        &frame.blurProbeMapped) != VK_SUCCESS) {
+            std::cerr << "[blur-probe] CPU staging buffer unavailable; capture disabled\n";
+            blurProbeEnabled_ = false;
+            destroyBlurProbeResources();
+            return;
+        }
+    }
+}
+
+void VkRenderer::destroyBlurProbeResources() {
+    if (context_.device() == VK_NULL_HANDLE) return;
+    for (auto& frame : frames_) {
+        if (frame.blurProbeMapped)
+            vkUnmapMemory(context_.device(), frame.blurProbeMemory);
+        if (frame.blurProbeBuffer != VK_NULL_HANDLE)
+            vkDestroyBuffer(context_.device(), frame.blurProbeBuffer, nullptr);
+        if (frame.blurProbeMemory != VK_NULL_HANDLE)
+            vkFreeMemory(context_.device(), frame.blurProbeMemory, nullptr);
+        frame.blurProbeMapped = nullptr;
+        frame.blurProbeBuffer = VK_NULL_HANDLE;
+        frame.blurProbeMemory = VK_NULL_HANDLE;
+        frame.blurProbePending = false;
+    }
+}
+
+void VkRenderer::recordBlurProbe(VkCommandBuffer cmd, std::uint32_t stageIndex) {
+    auto& frame = frames_[currentFrameSlot_];
+    if (!blurProbeEnabled_ || blurProbeRecorded_ || !frame.blurProbeMapped ||
+        stageIndex != blurProbeStage_ || framesSubmitted_+1 != blurProbeAtFrame_) return;
+    const auto& target = blurTargets_[currentFrameSlot_][blurProbeLevel_];
+    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = target.image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.layerCount = 1;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+    VkBufferImageCopy region{};
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.layerCount = 1;
+    region.imageExtent = {target.extent.width,target.extent.height,1};
+    vkCmdCopyImageToBuffer(cmd, target.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           frame.blurProbeBuffer, 1, &region);
+    // Make transfer writes available to the host after this slot's fence.
+    VkBufferMemoryBarrier toHost{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    toHost.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toHost.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toHost.buffer = frame.blurProbeBuffer;
+    toHost.size = static_cast<VkDeviceSize>(target.extent.width) * target.extent.height * 4u;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                         0, 0, nullptr, 1, &toHost, 0, nullptr);
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &barrier);
+    frame.blurProbeWidth = target.extent.width;
+    frame.blurProbeHeight = target.extent.height;
+    frame.blurProbeFrame = framesSubmitted_+1;
+    frame.blurProbePending = true;
+    blurProbeRecorded_ = true;
+}
+
+void VkRenderer::collectBlurProbe(FrameResources& frame) {
+    if (!frame.blurProbePending) return;
+    frame.blurProbePending = false;
+    const auto w = frame.blurProbeWidth, h = frame.blurProbeHeight;
+    const auto size = static_cast<std::size_t>(w) * h * 4u;
+    const auto* data = static_cast<const std::uint8_t*>(frame.blurProbeMapped);
+    const auto stats = blur_gpu_probe::summarize(data, size, w, h);
+    if (!stats.valid) {
+        std::cerr << "[blur-probe] invalid GPU readback\n";
+        return;
+    }
+    const std::filesystem::path path(blurProbeOutputPath_);
+    std::error_code ec;
+    if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path(), ec);
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    if (!stream) {
+        std::cerr << "[blur-probe] cannot write " << path << "\n";
+        return;
+    }
+    stream << "P6\n" << w << ' ' << h << "\n255\n";
+    for (std::size_t i = 0; i < stats.pixels; ++i)
+        stream.write(reinterpret_cast<const char*>(data + i*4u), 3);
+    stream.close();
+    if (!stream) {
+        std::cerr << "[blur-probe] incomplete PPM write: " << path << "\n";
+        return;
+    }
+    std::cerr << "[blur-probe] captured " << (blurProbeStage_ == 0 ? "warp" : "comp")
+              << ":" << (blurProbeLevel_+1) << " frame=" << frame.blurProbeFrame
+              << " size=" << w << "x" << h
+              << " RGB_mean_8bit=" << stats.mean[0] << "," << stats.mean[1] << "," << stats.mean[2]
+              << " nonblack=" << stats.nonBlack << "/" << stats.pixels
+              << " FNV64=0x" << std::hex << stats.fnv1a64 << std::dec
+              << " path=" << path.string() << "\n";
+}
+
 // Stage 9: quarter/eighth/sixteenth RGBA8 range-packed blur images.
 // Compute shaders apply edge darkening BEFORE encoding level 1, so the effect
 // carries into levels 2 and 3. The images contain normalized/packed values,
@@ -1464,7 +1637,8 @@ bool VkRenderer::createBlurTargets() {
             imageInfo.arrayLayers = 1;
             imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
             imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-            imageInfo.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+            imageInfo.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                              VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
             imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
             if (vkCreateImage(context_.device(), &imageInfo, nullptr, &target.image) != VK_SUCCESS)
                 return unavailable();
@@ -1712,6 +1886,7 @@ void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     }
     blurPyramidInitialized_[currentFrameSlot_] = true;
+    recordBlurProbe(cmd, stageIndex);
 }
 
 bool VkRenderer::initializeFeedbackImages() {
@@ -2328,6 +2503,7 @@ bool VkRenderer::acquireImage() {
 	}
 
     collectGpuTiming(frame);
+    collectBlurProbe(frame); // fence is signaled: mapped readback is now complete
 
 	VkResult result = vkAcquireNextImageKHR(
 			context_.device(),
@@ -2563,9 +2739,16 @@ bool VkRenderer::recordAndSubmitDraw() {
     submit.pCommandBuffers = &cmd;
     submit.signalSemaphoreCount = 1;
     submit.pSignalSemaphores = &frame.renderFinished;
-    if (vkQueueSubmit(context_.graphicsQueue(), 1, &submit, frame.inFlight) != VK_SUCCESS)
+    if (vkQueueSubmit(context_.graphicsQueue(), 1, &submit, frame.inFlight) != VK_SUCCESS) {
+        // The command buffer (including any staged readback) did not execute.
+        if (frame.blurProbePending) {
+            frame.blurProbePending = false;
+            blurProbeRecorded_ = false;
+        }
         return false;
+    }
     frame.gpuTimestampsPending = timestamps;
+    ++framesSubmitted_;
     feedbackReadIndex_ = writeIndex;
     return true;
 }

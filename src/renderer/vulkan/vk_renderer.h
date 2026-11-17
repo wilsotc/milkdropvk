@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 class VkRenderer final : public IRenderer {
@@ -134,6 +135,14 @@ private:
         std::array<std::array<VkDescriptorSet, 3>, 2> blurComputeSets{};
         float blurRanges[3][2] = {{0.f,1.f},{0.f,1.f},{0.f,1.f}};
         float blurEdgeDarken = 0.25f;
+        // Optional transfer-to-CPU of exactly one blur image at a known frame.
+        VkBuffer blurProbeBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory blurProbeMemory = VK_NULL_HANDLE;
+        void* blurProbeMapped = nullptr;
+        bool blurProbePending = false;
+        std::uint32_t blurProbeWidth = 0;
+        std::uint32_t blurProbeHeight = 0;
+        std::uint64_t blurProbeFrame = 0;
 
         VkBuffer waveBuffer = VK_NULL_HANDLE;
         VkDeviceMemory waveBufferMemory = VK_NULL_HANDLE;
@@ -201,6 +210,11 @@ private:
     bool initializeFeedbackImages();
     bool createBlurTargets();
     void destroyBlurTargets();
+    void configureBlurProbe();
+    void createBlurProbeResources();
+    void destroyBlurProbeResources();
+    void collectBlurProbe(FrameResources& frame);
+    void recordBlurProbe(VkCommandBuffer cmd, std::uint32_t stageIndex);
     bool createBlurComputeResources();
     void destroyBlurComputeResources();
     void updateBlurComputeDescriptors(std::uint32_t readIndex, std::uint32_t writeIndex);
@@ -269,8 +283,8 @@ private:
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkRenderPass feedbackRenderPass_ = VK_NULL_HANDLE;
     std::array<FeedbackTarget, 2> feedbackTargets_{};
-    // Downsampling chain: 1/2, 1/4, and 1/8 of feedback resolution.
-    // Reused between warp and composite in queue order, never concurrently.
+    // Packed blur chain: 1/4, 1/8, and 1/16 feedback resolution.
+    // Frame-slot isolation prevents cross-frame read/write hazards.
     struct BlurTarget {
         VkImage image = VK_NULL_HANDLE;
         VkDeviceMemory memory = VK_NULL_HANDLE;
@@ -286,6 +300,13 @@ private:
     VkPipelineLayout blurComputePipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline blurComputePipeline_ = VK_NULL_HANDLE;
     bool blurAvailable_ = false;
+    bool blurProbeEnabled_ = false;
+    bool blurProbeRecorded_ = false;
+    unsigned blurProbeStage_ = 1;
+    unsigned blurProbeLevel_ = 1;
+    std::uint64_t blurProbeAtFrame_ = 60;
+    std::uint64_t framesSubmitted_ = 0;
+    std::string blurProbeOutputPath_;
     VkSampler feedbackSampler_ = VK_NULL_HANDLE;
     VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;
     VkFormat feedbackFormat_ = VK_FORMAT_R8G8B8A8_UNORM;
