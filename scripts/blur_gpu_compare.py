@@ -172,6 +172,42 @@ def spatial_compare(a: Path, b: Path, *,
     }
 
 
+def parse_channels(value: str) -> tuple[int, ...]:
+    """Parse a nonempty unique subset of r, g, b; accept `rgb` or `r,g,b`."""
+    letters = value.lower().replace(',', '').replace(' ', '')
+    if not letters or any(c not in 'rgb' for c in letters) or len(set(letters)) != len(letters):
+        raise ValueError('channels must be a nonempty, non-repeating subset of r,g,b')
+    return tuple('rgb'.index(channel) for channel in letters)
+
+
+def channel_compare(a: Path, b: Path, *, tolerance_8bit: int = 1) -> dict[str, object]:
+    """Count per-channel GPU packed-byte changes larger than a fixed tolerance.
+
+    This checks channel isolation only when both captures have identical blur
+    packing ranges and use the same input conditions. It is not a perceptual
+    comparison, a color-space conversion or an assertion about reference pixels.
+    """
+    if not isinstance(tolerance_8bit, int) or not 0 <= tolerance_8bit <= 255:
+        raise ValueError('channel tolerance must be within [0,255]')
+    width, height, aa = read_ppm(a)
+    bw, bh, bb = read_ppm(b)
+    if (width, height) != (bw, bh):
+        raise ValueError(f'incompatible blur dimensions: {width}x{height} vs {bw}x{bh}')
+    counts = [0, 0, 0]
+    abs_sum = [0, 0, 0]
+    max_delta = [0, 0, 0]
+    for i in range(0, len(aa), 3):
+        for c in range(3):
+            diff = abs(aa[i+c] - bb[i+c])
+            counts[c] += int(diff > tolerance_8bit)
+            abs_sum[c] += diff
+            max_delta[c] = max(max_delta[c], diff)
+    return {'changed_pixels_by_channel': tuple(counts),
+            'mean_abs_delta_8bit_by_channel': tuple(v/(width*height) for v in abs_sum),
+            'max_delta_8bit_by_channel': tuple(max_delta),
+            'tolerance_8bit': tolerance_8bit}
+
+
 def parse_region(value: str) -> tuple[float, float, float, float]:
     pieces = value.split(',')
     if len(pieces) != 4:
@@ -207,7 +243,26 @@ def main() -> int:
                     help='normalized pixel-center ROI for --expect-darkening; default full image')
     ap.add_argument('--direction-tolerance-8bit', type=int, default=1,
                     help='ignore per-channel changes of this many packed LSBs for direction checks (default 1)')
+    ap.add_argument('--channel-report', action='store_true',
+                    help='show per-channel packed RGB change counts, mean and maximum deltas')
+    ap.add_argument('--expect-only-channels', metavar='RGB_SUBSET',
+                    help='require each named channel to change, and all others to stay within tolerance')
+    ap.add_argument('--expect-channels-changed', metavar='RGB_SUBSET',
+                    help='require each named channel to change (other channels unrestricted)')
+    ap.add_argument('--channel-tolerance-8bit', type=int, default=1,
+                    help='ignore packed-byte changes <= this many LSB for channel checks (default 1)')
     args = ap.parse_args()
+    channel_expectations = [v for v in (args.expect_only_channels, args.expect_channels_changed) if v]
+    if len(channel_expectations) > 1:
+        ap.error('select only one channel assertion')
+    if args.expect_identical and channel_expectations:
+        ap.error('--expect-identical conflicts with channel-change assertions')
+    if not 0 <= args.channel_tolerance_8bit <= 255:
+        ap.error('--channel-tolerance-8bit must be in [0,255]')
+    try:
+        requested_channels = parse_channels(channel_expectations[0]) if channel_expectations else ()
+    except ValueError as e:
+        ap.error(str(e))
     if args.expect_identical and (args.expect_difference or args.expect_darkening):
         ap.error('--expect-identical cannot be combined with expected differences or darkening')
     if bool(args.decoded_reference_range) != bool(args.decoded_candidate_range):
@@ -241,6 +296,35 @@ def main() -> int:
         print(f"[blur-gpu] DECODED ref_mean={fmt(decoded['reference_mean'])} "
               f"candidate_mean={fmt(decoded['candidate_mean'])} "
               f"mean_abs_delta={decoded['mean_abs_delta']:.5f} (0..1 color units)")
+    if args.channel_report or channel_expectations:
+        # A raw packed-channel invariant makes sense only for identically
+        # encoded images; reject known different ranges if supplied.
+        if args.decoded_reference_range and reference_range != candidate_range:
+            ap.error('channel comparisons require identical packed blur ranges')
+        try:
+            channel = channel_compare(args.reference, args.candidate,
+                                      tolerance_8bit=args.channel_tolerance_8bit)
+        except (ValueError, OSError) as e:
+            ap.error(str(e))
+        fmt_rgb = lambda data: ','.join(str(v) for v in data)
+        print('[blur-gpu] CHANNELS changed_pixels_r,g,b='
+              + fmt_rgb(channel['changed_pixels_by_channel'])
+              + ' mean_abs_delta_r,g,b='
+              + ','.join(f'{v:.4f}' for v in channel['mean_abs_delta_8bit_by_channel'])
+              + ' max_delta_r,g,b='
+              + fmt_rgb(channel['max_delta_8bit_by_channel'])
+              + f" (tolerance={args.channel_tolerance_8bit} packed LSB)")
+        if channel_expectations:
+            counts = channel['changed_pixels_by_channel']
+            missing = [c for c in requested_channels if counts[c] == 0]
+            unexpected = [c for c in range(3) if c not in requested_channels and counts[c] > 0] \
+                if args.expect_only_channels else []
+            if missing or unexpected:
+                labels = 'rgb'
+                print('[blur-gpu] FAILED: channel-isolation invariant; '
+                      + f"missing={','.join(labels[c] for c in missing) or 'none'} "
+                      + f"unexpected={','.join(labels[c] for c in unexpected) or 'none'}")
+                return 1
     if args.spatial_report or args.expect_darkening:
         try:
             spatial = spatial_compare(args.reference, args.candidate,

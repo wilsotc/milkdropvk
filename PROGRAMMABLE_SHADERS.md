@@ -597,3 +597,48 @@ The CPU fixture harness checks production translator acceptance/fallback;
 full Vulkan generated-GLSL compilation and actual GPU differences still
 require workstation execution. These assertions verify semantic behavior,
 not pixel-for-pixel reproduction of original MilkDrop 2.
+
+## Stage 16 — deterministic GPU channel isolation for writable `ret` swizzles
+
+Stage 15's writable `ret.r` / `ret.rgb` translation is now paired with a GPU
+verification path. Stage 16 does **not** alter the Vulkan shaders or renderer:
+it adds four warp fixtures and a channel-aware extension to the packed Blur 2
+readback analyzer. Unlike Stage 15's composite-only fixtures (whose final
+presentation is not captured by the blur probe), the new warp fixtures write
+individual color channels into recursive feedback, then capture the same
+composite Blur 2 image at a deterministic submitted frame.
+
+The two new pairs each differ in exactly one `warp_3` expression:
+
+- `warp_component_red_low` versus `_high`: change only `ret.r *= 0.18` to
+  `ret.r *= 0.95`; G and B must remain unchanged apart from up to one
+  packed 8-bit quantization level.
+- `warp_component_rgb_low` versus `_high`: change only the coefficients of
+  `ret.rgb *= float3(...)`; all three channels should change.
+
+The source feedback and all blur range parameters are held identical within
+each pair. The underlying input has red, green, and blue shape content.
+Same-preset captures should first be verified identical with `--expect-identical`.
+For cross-preset comparisons use:
+
+```
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/ret16-red-low.ppm \
+  reports/fidelity/ret16-red-high.ppm \
+  --channel-report --expect-only-channels r
+
+python3 scripts/blur_gpu_compare.py \
+  reports/fidelity/ret16-rgb-low.ppm \
+  reports/fidelity/ret16-rgb-high.ppm \
+  --channel-report --expect-channels-changed rgb
+```
+
+`--channel-tolerance-8bit N` controls the maximum tolerated change for
+otherwise-isolated channels (default 1 LSB). The analyzer reports changed
+pixel counts, mean absolute byte delta and maximum byte delta independently
+for R/G/B. Channel assertions require identical effective blur packing ranges;
+they reject *explicitly supplied* unequal decoded ranges. Without ranges,
+the user must establish equality from the paired fixtures. These are semantic
+channel invariants, **not** screenshot similarity or external reference MAE.
+CPU fixture acceptance alone does not validate the GPU result. Actual Vulkan
+readback is performed on a workstation running the diagnostic replay mode.

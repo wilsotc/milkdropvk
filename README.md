@@ -113,3 +113,13 @@ local `uv` coordinate and output/local vector components (`ret.r`, `ret.rgb`,
 uniqueness; read-only inputs, including EEL q registers and `uv_orig`, remain
 protected. See [PROGRAMMABLE_SHADERS.md](PROGRAMMABLE_SHADERS.md) for fixtures
 and deterministic GPU readback comparison.
+
+### Stage 16: channel-specific shader verification
+
+The paired warp fixtures `warp_component_red_{low,high}.milk` and
+`warp_component_rgb_{low,high}.milk` exercise `ret.r` and `ret.rgb` output
+assignments through recursive feedback. With Stage 11 deterministic replay
+and Stage 10 Blur 2 capture, `scripts/blur_gpu_compare.py` now supports
+`--channel-report`, `--expect-only-channels r`, and
+`--expect-channels-changed rgb`. See `PROGRAMMABLE_SHADERS.md` for the
+interpretation and equal-range requirement. Normal Vulkan rendering is unchanged.

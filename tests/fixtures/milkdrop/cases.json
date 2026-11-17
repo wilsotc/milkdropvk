@@ -3118,6 +3118,78 @@
       "rendering_status": "not_verified",
       "rendering_gap": "CPU translator support does not prove GPU pixel output; Vulkan shader compilation and fixed-frame capture required",
       "notes": "uv_orig remains read-only; warp stage falls back"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_component_red_low.milk",
+      "preset": "warp_component_red_low.milk",
+      "feature": "GPU-verifiable writable shader output channel semantics",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser acceptance does not prove GPU channel isolation; compare deterministic Vulkan Blur2 readback",
+      "notes": "Only the red output component changes; G/B should be untouched after fixed-range Blur2",
+      "pair": "shader_warp_component_red"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_component_red_high.milk",
+      "preset": "warp_component_red_high.milk",
+      "feature": "GPU-verifiable writable shader output channel semantics",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser acceptance does not prove GPU channel isolation; compare deterministic Vulkan Blur2 readback",
+      "notes": "Only the red output component changes; G/B should be untouched after fixed-range Blur2",
+      "pair": "shader_warp_component_red"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_component_rgb_low.milk",
+      "preset": "warp_component_rgb_low.milk",
+      "feature": "GPU-verifiable writable shader output channel semantics",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser acceptance does not prove GPU channel isolation; compare deterministic Vulkan Blur2 readback",
+      "notes": "All three output channels are scaled independently via ret.rgb",
+      "pair": "shader_warp_component_rgb"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_component_rgb_high.milk",
+      "preset": "warp_component_rgb_high.milk",
+      "feature": "GPU-verifiable writable shader output channel semantics",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "CPU parser acceptance does not prove GPU channel isolation; compare deterministic Vulkan Blur2 readback",
+      "notes": "All three output channels are scaled independently via ret.rgb",
+      "pair": "shader_warp_component_rgb"
     }
   ],
   "semantic_schema_version": 1,

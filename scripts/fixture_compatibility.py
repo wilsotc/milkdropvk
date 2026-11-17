@@ -49,6 +49,8 @@ PAIR_FIELDS = {
     'shader_component_red': 'comp_3',
     'shader_component_rgb': 'comp_3',
     'shader_uv_write': 'warp_2',
+    'shader_warp_component_red': 'warp_3',
+    'shader_warp_component_rgb': 'warp_3',
     'wave_mode_0_to_7': 'nWaveMode',
     'wave_dots': 'bWaveDots',
     'wave_additive': 'bAdditiveWaves',

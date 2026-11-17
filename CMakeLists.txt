@@ -343,6 +343,8 @@ if(BUILD_TESTING)
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/blur_gpu_compare_test.py")
         add_test(NAME blur_gpu_spatial_harness
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/blur_gpu_spatial_test.py")
+        add_test(NAME blur_gpu_channels_harness
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/blur_gpu_channels_test.py")
     endif()
 
     add_executable(pixel_shader_sampler_math_test tests/pixel_shader_sampler_math_test.cpp)
