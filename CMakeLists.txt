@@ -318,6 +318,17 @@ if(BUILD_TESTING)
     target_compile_options(pixel_shader_q_temporal_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME pixel_shader_q_temporal COMMAND pixel_shader_q_temporal_test)
 
+    # Stage 20: adjacent submitted-frame EEL q32 / fixed-clock boundary.
+    add_executable(pixel_shader_q_adjacent_frame_test
+        tests/pixel_shader_q_adjacent_frame_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_expression.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_warp_mesh.cpp)
+    target_include_directories(pixel_shader_q_adjacent_frame_test PRIVATE src)
+    target_compile_options(pixel_shader_q_adjacent_frame_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME pixel_shader_q_adjacent_frame COMMAND pixel_shader_q_adjacent_frame_test)
+
     add_executable(pixel_shader_control_flow_test tests/pixel_shader_control_flow_test.cpp)
     target_include_directories(pixel_shader_control_flow_test PRIVATE src)
     target_compile_options(pixel_shader_control_flow_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

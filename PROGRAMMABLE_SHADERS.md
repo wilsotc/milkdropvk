@@ -802,3 +802,48 @@ python3 scripts/blur_gpu_compare.py reports/fidelity/q19-temporal-60.ppm \
 This controls the feedback image and confirms the frame-dependent register
 behavior in the final composite. It does not prove arbitrary EEL timing,
 frame blending, or reference-renderer pixel fidelity.
+
+
+## Stage 20 — adjacent-frame temporal q32 transition
+
+Stage 19 established two widely separated temporal snapshots. This diagnostic
+fixture tests the **single-frame boundary** and can reveal a one-frame delay in
+EEL-to-shader uniform delivery. It is otherwise identical to the existing
+`comp_q32_present_low/high` fixtures. Only its `per_frame_1` differs:
+
+```eel
+per_frame_1=q32=0.2+0.7*above(time,0.304);
+```
+
+At 120 virtual FPS, the capture frame number is one greater than the app's
+zero-based `frameIndex`. Thus submitted frame 37 has time `36/120 = 0.300`
+seconds (low q32), and frame 38 has time `37/120 ~= 0.30833` seconds (high
+q32). Both are **strictly outside** the 0.304-second threshold; this avoids
+an ambiguous floating-point equality at `time==threshold`. A CPU test checks
+all frames 1..40 against the real fixed-step clock and EEL script state.
+
+To verify GPU output on the Vulkan workstation, compare the new temporal
+fixture against the existing static presets **at each matching frame**. The
+feedback image evolves every frame; never compare frame 37 directly with 38.
+
+```sh
+for frame in 37 38; do
+  if [ "$frame" -eq 37 ]; then static=low; else static=high; fi
+  for variant in adjacent "$static"; do
+    MILKDROPVK_DIAGNOSTIC_REPLAY=1 MILKDROPVK_PRESENT_CAPTURE=1 \
+    MILKDROPVK_PRESENT_CAPTURE_FRAME="$frame" \
+    MILKDROPVK_PRESENT_CAPTURE_PATH="reports/fidelity/q20-${variant}-${frame}.ppm" \
+    ./build/milkdropvk \
+      --preset "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_${variant}.milk" \
+      --fps 120
+  done
+done
+python3 scripts/blur_gpu_compare.py reports/fidelity/q20-adjacent-37.ppm \
+  reports/fidelity/q20-low-37.ppm --expect-identical
+python3 scripts/blur_gpu_compare.py reports/fidelity/q20-adjacent-38.ppm \
+  reports/fidelity/q20-high-38.ppm --expect-identical
+```
+
+Both equalities must hold. Only the red channel is sensitive to q32 in these
+fixtures. No renderer, translation, or `.milk` feature semantics are modified.
+This verifies the isolated timing invariant, not reference-renderer fidelity.

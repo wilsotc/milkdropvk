@@ -3295,6 +3295,37 @@
       "rendering_status": "not_verified",
       "rendering_gap": "Temporal GPU register upload must be checked against static low/high final-presentation captures at matching submitted frames",
       "notes": "Only per_frame_1 differs from static low/high fixtures; q32 switches at time>0.3 seconds and composite reads ret.r=c.r*q32"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_q32_present_adjacent.milk",
+      "preset": "comp_q32_present_adjacent.milk",
+      "feature": "Stage20 adjacent-frame EEL q32 transition visible in final composite",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        },
+        "frames": [
+          {
+            "time": 0.3,
+            "probe": {
+              "shaderQ32": 0.2
+            }
+          },
+          {
+            "time": 0.30833333333333335,
+            "probe": {
+              "shaderQ32": 0.9
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "Adjacent submitted-frame GPU capture equality must be verified on Vulkan at frames 37/38 against static low/high",
+      "notes": "Only per_frame_1 differs from static fixtures; fixed 120fps clock yields frame37 time=36/120=0.3 < 0.304, frame38 time=37/120 > 0.304; composite writes only ret.r=c.r*q32"
     }
   ],
   "semantic_schema_version": 1,
