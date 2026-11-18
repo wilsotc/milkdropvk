@@ -113,6 +113,16 @@ int main() {
 #endif
 
 #ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript helperPreset;
+        std::string helperError;
+        const auto path=std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_helper_preprocessor.milk";
+        assert(helperPreset.loadFile(path.string(),helperError));
+        assert(!helperPreset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(helperPreset.pixelShaders().composite,"helper_preprocessor_fixture");
+#endif
+    }
     for (const auto* fixture : {"comp_external_texture.milk", "comp_random_texture.milk"}) {
         PresetScript diskPreset;
         std::string diskError;
@@ -278,8 +288,20 @@ int main() {
 #endif
     assert(!milkdrop_shader::translate(Stage::Warp,
         "shader_body { ret=tex3D(sampler_main,float3(uv,0.5)).xyz; }").supported);
+    const auto helper = milkdrop_shader::translate(Stage::Composite,
+        "float3 helper(float2 x) { return 0; } shader_body { ret=helper(uv); }");
+    assert(helper.supported);
+    const auto helperWarp = milkdrop_shader::translate(Stage::Warp,
+        "sampler sampler_pc_grid; float4 texsize_grid; "
+        "float3 sampleGrid(float2 uv) { return tex2D(sampler_pc_grid,uv*texsize_grid.zw).xyz+GetBlur2(uv); } "
+        "shader_body { ret=sampleGrid(uv)*q1; }", true);
+    assert(helperWarp.supported && helperWarp.maxBlurLevel==2 && helperWarp.textures.size()==1);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(helper.glsl, "helper_scalar_return");
+    verifySpirv(helperWarp.glsl, "helper_warp_texture_and_blur");
+#endif
     assert(!milkdrop_shader::translate(Stage::Composite,
-        "float3 helper(float2 x) { return 0; } shader_body { ret=0; }").supported);
+        "float3 helper(float2 x) { return helper(x); } shader_body { ret=helper(uv); }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { for(int i=0;i<10;i++) ret+=1; }").supported);
     assert(milkdrop_shader::translate(Stage::Composite,

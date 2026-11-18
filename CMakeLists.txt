@@ -308,6 +308,11 @@ if(BUILD_TESTING)
     target_compile_definitions(pixel_shader_translation_test PRIVATE MD_DDS_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/milkdrop/pixel_shaders/comp_dds_texture.milk")
     add_test(NAME pixel_shader_translation COMMAND pixel_shader_translation_test)
 
+    add_executable(shader_language_test tests/shader_language_test.cpp)
+    target_include_directories(shader_language_test PRIVATE src)
+    target_compile_options(shader_language_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME shader_language COMMAND shader_language_test)
+
     add_executable(external_texture_test tests/external_texture_test.cpp)
     target_include_directories(external_texture_test PRIVATE src)
     target_compile_options(external_texture_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

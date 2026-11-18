@@ -1,0 +1,28 @@
+[preset00]
+fDecay=0.95
+fWaveAlpha=0
+per_frame_init_1=q1=0.25;
+comp_1=`#define SELECT 2
+comp_2=`#define DOUBLE(x) ((x)+(x))
+comp_3=`#define OFFSET 0.125
+comp_4=`#if defined(SELECT) && SELECT == 1
+comp_5=`unsupported_branch!
+comp_6=`#elif SELECT == 2
+comp_7=`float twice(float x) { return DOUBLE(x); }
+comp_8=`#else
+comp_9=`unsupported_branch!
+comp_10=`#endif
+comp_11=`float3 colorize(float2 uv) {
+comp_12=` float a=twice(q1)+OFFSET;
+comp_13=` if (a>0.5) { a-=0.125; } else { a=0.0; }
+comp_14=` return float3(a,uv.x,uv.y);
+comp_15=`}
+comp_16=`#undef OFFSET
+comp_17=`#define OFFSET 0.25
+comp_18=`shader_body {
+comp_19=` float3 c=colorize(float2(OFFSET,0.75));
+comp_20=` float d=DOUBLE(
+comp_21=` 0.125);
+comp_22=` float err=length(c-float3(0.5,0.25,0.75))+abs(d-0.25);
+comp_23=` ret=err<0.001 ? float3(0,1,0) : float3(1,0,0);
+comp_24=`}
