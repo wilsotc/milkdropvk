@@ -822,3 +822,9 @@ presentation paths are unchanged.
 
 See [SHADER_AGGREGATE_INITIALIZERS.md](SHADER_AGGREGATE_INITIALIZERS.md) for
 flat matrix initializers, fixed read-only arrays and direct packed blur sampling.
+
+## Integer vectors and collection-wide SPIR-V audit
+
+See [SHADER_INTEGER_VECTORS_AND_SPIRV_AUDIT.md](SHADER_INTEGER_VECTORS_AND_SPIRV_AUDIT.md)
+for integer vector storage, standalone expression statements and the offline
+collection compiler audit, which checks both variants of each warp shader.

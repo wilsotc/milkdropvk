@@ -118,7 +118,8 @@ std::string PresetAudit::status() const {
     return "parsed_no_detected_limitations";
 }
 
-PresetAudit inspectPresetText(std::string_view path, std::string_view contents) {
+PresetAudit inspectPresetText(std::string_view path, std::string_view contents, PresetPixelShaders* shaders) {
+    if (shaders) *shaders = {};
     PresetAudit result;
     result.path = std::string(path);
     const auto dot = result.path.rfind('.');
@@ -201,11 +202,13 @@ PresetAudit inspectPresetText(std::string_view path, std::string_view contents) 
         result.warpTranslated = !parser.pixelShaders().warpFullscreen.empty();
         result.compositeTranslated = !parser.pixelShaders().composite.empty();
         result.warnings = parser.warnings();
+        if (shaders) *shaders = parser.pixelShaders();
     }
     return result;
 }
 
-PresetAudit inspectPresetFile(const std::string& path) {
+PresetAudit inspectPresetFile(const std::string& path, PresetPixelShaders* shaders) {
+    if (shaders) *shaders = {};
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     if (!input) {
         auto result = inspectPresetText(path, "");
@@ -228,7 +231,7 @@ PresetAudit inspectPresetFile(const std::string& path) {
         result.parseError = "Unable to read file";
         return result;
     }
-    return inspectPresetText(path, contents);
+    return inspectPresetText(path, contents, shaders);
 }
 
 PresetAuditSummary summarizePresets(const std::vector<PresetAudit>& entries) {

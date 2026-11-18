@@ -1,0 +1,20 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+warp_1=`shader_body {
+warp_2=` uv=float2(5.75,-3.75)/texsize.xy;
+warp_3=` int2 k=(texsize.xy*uv)%2;
+warp_4=` ret=(k.x==1 && k.y==-1)?float3(0.25,0.5,0.75):float3(1,0,0);
+warp_5=`}
+comp_1=`int2 getPair(int2 p) { return p%3; }
+comp_2=`float touch(float x) { q1=x; return x; }
+comp_3=`shader_body {
+comp_4=` float3 c=GetPixel(float2(0.5,0.5));
+comp_5=` float3 v=float3(0.25,0.5,0.75); 1-v*(1-v);
+comp_6=` int2 a=getPair(int2(7,10)); a.y=4.75;
+comp_7=` int3 b=int3(2,3,4); int4 d=int4(b,5);
+comp_8=` touch(0.125);
+comp_9=` float e=length(c-float3(0.25,0.5,0.75))+length(v-float3(0.25,0.5,0.75));
+comp_10=` e+=abs(float(a.x)-1)+abs(float(a.y)-4)+abs(float(d.w)-5)+abs(q1-0.125);
+comp_11=` ret=e<0.015?float3(0,1,0):float3(1,0,0);
+comp_12=`}

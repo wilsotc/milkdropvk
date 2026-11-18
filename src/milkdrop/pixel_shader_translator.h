@@ -74,7 +74,8 @@ inline std::string scalarType(const std::string& type) {
         type[4] <= '4' && type[5] == 'x' && type[6] >= '2' && type[6] <= '4')
         return matrixType(type[4] - '0', type[6] - '0');
     if (type == "float" || type == "half" || type == "float1" || type == "half1") return "float";
-    if (type == "bool" || type == "int") return type;
+    if (type == "bool" || type == "int" || type == "int1") return type == "int1" ? "int" : type;
+    if (type == "int2" || type == "int3" || type == "int4") return "ivec" + type.substr(3);
     if (type == "float2" || type == "half2") return "vec2";
     if (type == "float3" || type == "half3") return "vec3";
     if (type == "float4" || type == "half4") return "vec4";
@@ -109,6 +110,8 @@ inline unsigned shaderVectorWidth(std::string_view type) {
         if (suffix.size()==1 && suffix[0]>='1' && suffix[0]<='4') return suffix[0]-'0';
         return 0;
     }
+    if (type == "int" || type == "int1") return 1;
+    if (type == "int2" || type == "int3" || type == "int4") return type[3]-'0';
     if (type == "float" || type == "half" || type == "float1" || type == "half1") return 1;
     if (type == "float2" || type == "half2") return 2;
     if (type == "float3" || type == "half3") return 3;
@@ -454,7 +457,7 @@ float md_pow(float a, float b) { return pow(a,b); }
 // Split only commas at declarator depth zero; constructor/function arguments
 // and literal indices stay part of their initializer expression.
 inline std::vector<std::string> numericDeclarators(const std::string& text) {
-    static const std::regex prefix(R"(^\s*((?:const\s+)?(?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|(?:const\s+)?(?:bool|int))\s+([\s\S]+)$)");
+    static const std::regex prefix(R"(^\s*((?:const\s+)?(?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|(?:const\s+)?(?:bool|int[1-4]?))\s+([\s\S]+)$)");
     std::smatch match;
     if (!std::regex_match(text,match,prefix)) return {};
     const auto type=match[1].str(), items=match[2].str();
@@ -579,7 +582,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         const auto brace = prelude.find('{', start);
         std::smatch match;
         if (brace != std::string::npos && (semi == std::string::npos || brace < semi)) {
-            static const std::regex signature(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
+            static const std::regex signature(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int[1-4]?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
             const auto head = trim(prelude.substr(start,brace-start));
             static const std::regex arrayDecl(R"(^(?:static\s+)?const\s+((?:float|half)[1-4]?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[([0-9]{1,3})\]\s*=$)");
             if (std::regex_match(head,match,arrayDecl)) {
@@ -744,7 +747,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
     // lines into one body, and valid HLSL expressions often span several lines.
     // Match their full RHS while the semicolon-aware parser still bounds it.
-    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int[1-4]?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
@@ -757,8 +760,11 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
              !identifierRest(static_cast<unsigned char>(source[cursor + word.size()])));
     };
     const auto coerceLocal = [&](const std::string& name, unsigned width, const std::string& value) {
-        if (auto it=localTypes.find(name); it!=localTypes.end() && (it->second=="int" || it->second=="bool"))
-            return it->second+"("+value+")";
+        if (auto it=localTypes.find(name); it!=localTypes.end()) {
+            if (it->second=="int" || it->second=="bool") return it->second+"("+value+")";
+            if (it->second.starts_with("ivec"))
+                return (width==1 ? "int" : "ivec"+std::to_string(width))+"("+value+")";
+        }
         return coerceShaderValue(width,value);
     };
     const auto isInt = [&](const std::string& name) {
@@ -787,6 +793,36 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         return hasInteger;
     };
+    // Integer-vector destinations do not change the type of a floating RHS.
+    // In particular, (texsize.xy*uv)%2 is a floating remainder followed by
+    // truncation on assignment. Use native integer arithmetic only for a
+    // syntactically integer-only expression; leave mixed expressions on the
+    // floating path. This is not a general expression type checker.
+    const auto vectorIntegerExpression = [&](const std::string& expression) {
+        static const std::regex token(R"([A-Za-z_][A-Za-z_0-9]*|[0-9]+|[^\s])");
+        bool member=false;
+        for(auto it=std::sregex_iterator(expression.begin(),expression.end(),token); it!=std::sregex_iterator{}; ++it) {
+            const auto v=it->str();
+            if(member) {
+                if(v.size()>4 || v.find_first_not_of("xyzwrgba")!=std::string::npos) return false;
+                member=false; continue;
+            }
+            if(identifierStart(v[0])) {
+                const auto local=localTypes.find(v);
+                const auto ctor=scalarType(v);
+                if(ctor=="int" || ctor.starts_with("ivec") || v=="true" || v=="false") continue;
+                if(local==localTypes.end() || (local->second!="int" && !local->second.starts_with("ivec"))) return false;
+            } else if(v==".") {
+                // Distinguish swizzles from decimal points, including .5.
+                member=true;
+            } else if(!std::isdigit(static_cast<unsigned char>(v[0])) &&
+                     std::string_view("()+-*/%<>=!&|?:,[]").find(v)==std::string_view::npos) return false;
+        }
+        return !member;
+    };
+    const auto integerMode = [&](const std::string& type,const std::string& expression) {
+        return type=="int" || (type.starts_with("ivec") && vectorIntegerExpression(expression));
+    };
     static const std::set<std::string> controlKeywords{"if","else","for","while","do","break","continue","return","switch","case","default","discard","const","int","bool","void"};
     static const std::regex increment(R"(^(?:([A-Za-z_][A-Za-z0-9_]*)\s*(\+\+|--)|(\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*))$)");
     std::function<bool(const std::string&,std::string&,unsigned)> emitStatement;
@@ -813,7 +849,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             result += indent + emittedName(name) + op + ";\n";
         } else if (!returnType.empty() && statement.starts_with("return") &&
             statement.size()>6 && !identifierRest(static_cast<unsigned char>(statement[6]))) {
-            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true,returnType=="int",aliases)) return false;
+            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true,integerMode(returnType,trim(statement.substr(6))),aliases)) return false;
             if (converted.empty()) { t.error="helper return requires a value"; return false; }
             result += indent + "return " + returnType + "(" + converted + ");\n";
             hasReturn=true;
@@ -841,7 +877,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             // Translate before installing the new binding: an inner initializer
             // can refer to the outer variable of the same name.
             if (match[4].matched && !translateExpression(match[4].str(), locals, converted, t.error, external,
-                                                         !returnType.empty(), type=="int", aliases)) return false;
+                                                         !returnType.empty(), integerMode(type,match[4].str()), aliases)) return false;
             if (builtin || locals.contains(name) || name=="output" || name=="input" || name=="sample") aliases[name]="md_local_"+std::to_string(++aliasSerial);
             else aliases.erase(name);
             if (isConst) constants.insert(name); else constants.erase(name);
@@ -861,14 +897,27 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             }
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
                                       target, t.error)) return false;
-            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(match[1].str()),aliases)) return false;
+            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), locals.contains(match[1].str()) && integerMode(localTypes.at(match[1].str()),match[4].str()),aliases)) return false;
             const auto name = match[1].str();
             const unsigned width = match[2].matched ? unsigned(match[2].length()) :
                 (locals.contains(name) ? localWidths.at(name) : mutableInputWidth(name));
             result += indent + emittedName(name) + (match[2].matched ? "."+match[2].str() : "") + " " + match[3].str() + " " +
                 coerceLocal(name,width,converted) + ";\n";
         } else {
-            t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
+            // HLSL permits expression statements; the value is discarded,
+            // not implicitly assigned to ret. Preserve helper-call effects.
+            // Validate syntax with the bounded expression parser as well as
+            // identifier checks, rather than accepting arbitrary token lists.
+            if (!scalarType(trim(statement)).empty() || controlKeywords.contains(trim(statement))) {
+                t.error="incomplete shader statement: "+statement; return false;
+            }
+            std::string syntax;
+            if (!translateExpression(statement,locals,converted,t.error,external,!returnType.empty(),false,aliases)) return false;
+            syntax=converted;
+            if (!lowerFloatRemainder(syntax,t.error)) {
+                t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
+            }
+            result += indent + converted + ";\n";
         }
         return true;
     };
@@ -1076,7 +1125,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; aliases=globalAliases; scopeNames.clear();
         std::string args, params=trim(h.params);
-        static const std::regex parameter(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
+        static const std::regex parameter(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int[1-4]?)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
         while (!params.empty()) {
             const auto comma=params.find(',');
             const auto p=trim(params.substr(0,comma)); std::smatch match;

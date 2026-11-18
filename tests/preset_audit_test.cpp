@@ -1,4 +1,5 @@
 #include "milkdrop/preset_audit.h"
+#include "renderer/preset_pixel_shaders.h"
 
 #include <iostream>
 #include <vector>
@@ -101,11 +102,15 @@ comp_1=ret = tex2D(sampler_main,uv).rgb;
     REQUIRE(!separatedShader.features.warpShaderCode);
     REQUIRE(separatedShader.features.compositeShaderCode);
 
+    PresetPixelShaders emitted;
     const auto translated = inspectPresetText("translated.milk", R"([preset00]
 warp_1=`shader_body { ret=0.5; }
 comp_1=`shader_body { ret=GetPixel(uv); }
-)");
+)", &emitted);
     REQUIRE(translated.parsed && translated.warpTranslated && translated.compositeTranslated);
+    REQUIRE(!emitted.warpFullscreen.empty() && !emitted.warpMesh.empty() && !emitted.composite.empty());
+    REQUIRE(inspectPresetText("broken.milk", "[preset00]\nrot=-\n", &emitted).parsed == false);
+    REQUIRE(emitted.warpFullscreen.empty() && emitted.warpMesh.empty() && emitted.composite.empty());
     REQUIRE(!partial.warpTranslated && !partial.compositeTranslated);
     const auto stageCounts = milkdropvk::summarizePresets({translated,partial});
     REQUIRE(stageCounts.warpTranslated == 1 && stageCounts.compositeTranslated == 1);

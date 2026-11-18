@@ -1,4 +1,5 @@
 #include "milkdrop/preset_audit.h"
+#include "renderer/preset_pixel_shaders.h"
 
 #include <algorithm>
 #include <cctype>
@@ -126,22 +127,22 @@ void writeCsv(std::ostream& out, const std::vector<PresetAudit>& data) {
     }
 }
 void usage(const char* name) {
-    std::cout << "Usage: " << name << " [--json report.json] [--csv report.csv] [--fail-on-parse] PRESET_OR_DIR ...\n"
+    std::cout << "Usage: " << name << " [--json report.json] [--csv report.csv] [--dump-shaders EMPTY_DIR] [--fail-on-parse] PRESET_OR_DIR ...\n"
               << "Recursively audits .milk and .milk2 files with MilkDropVK's actual preset parser.\n"
               << "A parsed preset may still lack custom waves/shapes/shaders and will not be marked visually compatible.\n";
 }
 }
 
 int main(int argc, char** argv) {
-    std::string jsonPath, csvPath;
+    std::string jsonPath, csvPath, dumpPath;
     bool failOnParse = false;
     std::vector<fs::path> paths;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--help" || arg == "-h") { usage(argv[0]); return 0; }
-        if (arg == "--json" || arg == "--csv") {
+        if (arg == "--json" || arg == "--csv" || arg == "--dump-shaders") {
             if (++i >= argc) { std::cerr << "Missing output filename after " << arg << '\n'; return 2; }
-            (arg == "--json" ? jsonPath : csvPath) = argv[i];
+            (arg == "--json" ? jsonPath : arg == "--csv" ? csvPath : dumpPath) = argv[i];
         } else if (arg == "--fail-on-parse") failOnParse = true;
         else if (arg.starts_with("--")) { std::cerr << "Unknown option: " << arg << '\n'; return 2; }
         else paths.emplace_back(arg);
@@ -170,7 +171,29 @@ int main(int argc, char** argv) {
     files.erase(std::unique(files.begin(), files.end()), files.end());
     std::vector<PresetAudit> audited;
     audited.reserve(files.size());
-    for (const auto& path : files) audited.push_back(milkdropvk::inspectPresetFile(path.string()));
+    if (!dumpPath.empty()) {
+        std::error_code err;
+        fs::create_directories(dumpPath,err);
+        if (err || !fs::is_directory(dumpPath,err) || !fs::is_empty(dumpPath,err) || err) {
+            std::cerr << "Shader dump must be a new or empty directory: " << dumpPath << '\n'; return 2;
+        }
+    }
+    for (const auto& path : files) {
+        PresetPixelShaders shaders;
+        const auto index=audited.size();
+        audited.push_back(milkdropvk::inspectPresetFile(path.string(),dumpPath.empty()?nullptr:&shaders));
+        if (dumpPath.empty()) continue;
+        const auto dump = [&](const char* stage, const std::string& source) {
+            if (source.empty()) return true;
+            const auto file=fs::path(dumpPath)/(std::to_string(index)+"_"+stage+".frag");
+            std::ofstream out(file,std::ios::binary);
+            return bool(out && (out<<source));
+        };
+        if (!dump("warp_fullscreen",shaders.warpFullscreen) || !dump("warp_mesh",shaders.warpMesh) ||
+            !dump("composite",shaders.composite)) {
+            std::cerr << "Cannot write shader dump for " << path << '\n'; return 2;
+        }
+    }
 
     const auto counts = milkdropvk::summarizePresets(audited);
     std::cout << "[preset-audit] total=" << counts.total

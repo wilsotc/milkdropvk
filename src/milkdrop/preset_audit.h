@@ -5,6 +5,8 @@
 #include <string_view>
 #include <vector>
 
+struct PresetPixelShaders;
+
 namespace milkdropvk {
 
 // Counts are per custom-element slot (e.g. wavecode_0_*, shapecode_1_*).
@@ -73,8 +75,8 @@ struct PresetAuditSummary {
     std::size_t shapeSlotsEnabled = 0;
 };
 
-PresetAudit inspectPresetText(std::string_view path, std::string_view contents);
-PresetAudit inspectPresetFile(const std::string& path);
+PresetAudit inspectPresetText(std::string_view path, std::string_view contents, PresetPixelShaders* shaders = nullptr);
+PresetAudit inspectPresetFile(const std::string& path, PresetPixelShaders* shaders = nullptr);
 PresetAuditSummary summarizePresets(const std::vector<PresetAudit>& entries);
 
 } // namespace milkdropvk

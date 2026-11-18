@@ -42,6 +42,47 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto integerVectors=milkdrop_shader::translate(Stage::Composite,R"(
+        int2 getPair(int2 p) { return p%3; }
+        float touch(float x) { q1=x; return x; }
+        shader_body {
+            int2 k=(texsize.xy*uv)%2;
+            int2 a=float2(5.75,-3.75)%2;
+            int2 b=getPair(int2(7,10));
+            b.y=4.75;
+            int3 c=int3(2,3,4); int4 d=int4(c,5);
+            ret=float3(0.25,0.5,0.75);
+            1-ret*(1-ret);
+            touch(0.125);
+            ret+=float3(a.x+b.x,b.y+d.w,q1)*0.01;
+        })");
+    assert(integerVectors.supported);
+    assert(integerVectors.glsl.find("ivec2 k = ivec2(md_fmod(")!=std::string::npos);
+    assert(integerVectors.glsl.find("ivec2 getPair(ivec2 p)")!=std::string::npos);
+    assert(integerVectors.glsl.find("return ivec2(p%3);")!=std::string::npos);
+    assert(integerVectors.glsl.find("b.y = int(4.75);")!=std::string::npos);
+    assert(integerVectors.glsl.find("1.0-ret*(1.0-ret);")!=std::string::npos);
+    assert(integerVectors.glsl.find("touch(0.125);")!=std::string::npos);
+    for(const auto* bad : {"shader_body { int2 a; a.z=1; ret=0; }",
+        "shader_body { const int2 a=0; a.x=1; ret=0; }",
+        "shader_body { ret=0; 1-ret*; }", "shader_body { ret=0; 1 2; }"})
+        assert(!milkdrop_shader::translate(Stage::Composite,bad).supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(integerVectors.glsl,"integer_vectors_expression_statements");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset; std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_integer_vectors.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() && !shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"integer_vectors_warp");
+        verifySpirv(shaders.warpMesh,"integer_vectors_mesh");
+        verifySpirv(shaders.composite,"integer_vectors_comp");
+#endif
+    }
+#endif
     const auto legacy = milkdrop_shader::translate(Stage::Composite,
         "float3 getColor(float2 p) { const float k=1; return GetMain(p)*k; } "
         "shader_body { const float scale=0.5; const float3 c=tex2d(sampler_main,uv); "

@@ -2090,6 +2090,23 @@
     },
     {
       "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_integer_vectors.milk",
+      "preset": "comp_integer_vectors.milk",
+      "feature": "Integer vector declarations and discarded HLSL expressions",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU numerical green fixture",
+      "notes": "Checks floating remainder before integer conversion, integer vector operations, writable components, and expression statement behavior."
+    },
+    {
+      "group": "pixel_shaders",
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_aggregate_initializers.milk",
       "preset": "comp_aggregate_initializers.milk",
       "feature": "HLSL matrix brace initializers, fixed const arrays and direct packed blur reads",
