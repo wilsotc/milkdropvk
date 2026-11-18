@@ -70,6 +70,7 @@ int main(int argc, char** argv) {
             const std::size_t index = w.dots ? 1u : 2u;
             if (index < w.vertices.size()) secondCustomPoint = &w.vertices[index];
         }
+        const auto centerGeometry = classic_overlay::centerDarkening(f, frame);
         const auto borderGeometry = classic_overlay::borders(f);
         const auto motionGeometry = classic_overlay::motionVectors(f, frame, silence);
         const auto mesh = script.buildWarpMesh(frame, silence, 8, 6);
@@ -116,6 +117,7 @@ int main(int argc, char** argv) {
                   << ",\"rot\":" << f.rot
                   << ",\"decay\":" << f.decay
                   << ",\"gamma\":" << f.gamma
+                  << ",\"darkenCenter\":" << (f.darkenCenter ? "true" : "false")
                   << ",\"classicHueAmount\":" << f.classicHueAmount
                   << ",\"blur1Min\":" << f.blur1Min << ",\"blur1Max\":" << f.blur1Max
                   << ",\"blur2Min\":" << f.blur2Min << ",\"blur2Max\":" << f.blur2Max
@@ -168,6 +170,7 @@ int main(int argc, char** argv) {
                       [](const ShapeVertex& v){ return v.textured > .5f; })
                   << ",\"customShapeAdditiveVertices\":" << std::count_if(shapeGeometry.begin(), shapeGeometry.end(),
                       [](const ShapeVertex& v){ return v.additive > .5f; })
+                  << ",\"centerDarkeningVertexCount\":" << centerGeometry.size()
                   << ",\"borderVertexCount\":" << borderGeometry.size()
                   << ",\"motionVertexCount\":" << motionGeometry.size()
                   << ",\"shaderQ1\":" << script.shaderQRegisters()[0]

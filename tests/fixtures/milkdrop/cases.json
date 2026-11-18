@@ -3636,6 +3636,81 @@
         }
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/center_darken_off.milk",
+      "preset": "center_darken_off.milk",
+      "feature": "Center darkening feedback augmentation",
+      "semantic_expectations": {
+        "feedback": {
+          "darkenCenter": false
+        },
+        "probe": {
+          "centerDarkeningVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/center_darken_on.milk",
+      "preset": "center_darken_on.milk",
+      "feature": "Center darkening feedback augmentation",
+      "semantic_expectations": {
+        "feedback": {
+          "darkenCenter": true
+        },
+        "probe": {
+          "centerDarkeningVertexCount": 12
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/center_darken_authored.milk",
+      "preset": "center_darken_authored.milk",
+      "feature": "Center darkening feedback augmentation",
+      "semantic_expectations": {
+        "feedback": {
+          "darkenCenter": true
+        },
+        "probe": {
+          "centerDarkeningVertexCount": 12,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/center_darken_persist.milk",
+      "preset": "center_darken_persist.milk",
+      "feature": "Center darkening feedback augmentation",
+      "semantic_expectations": {
+        "frames": [
+          {
+            "time": 0,
+            "feedback": {
+              "darkenCenter": true
+            },
+            "probe": {
+              "centerDarkeningVertexCount": 12
+            }
+          },
+          {
+            "time": 0.2,
+            "feedback": {
+              "darkenCenter": false
+            },
+            "probe": {
+              "centerDarkeningVertexCount": 0
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

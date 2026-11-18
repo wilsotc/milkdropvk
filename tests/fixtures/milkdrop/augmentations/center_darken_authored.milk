@@ -1,0 +1,23 @@
+[preset00]
+fGammaAdj=1
+fDecay=0
+fShader=0
+zoom=1
+rot=0
+warp=0
+fWaveAlpha=0
+shapecode_0_enabled=1
+shapecode_0_sides=4
+shapecode_0_x=0.5
+shapecode_0_y=0.5
+shapecode_0_rad=3
+shapecode_0_r=0.65
+shapecode_0_g=0.65
+shapecode_0_b=0.65
+shapecode_0_a=1
+shapecode_0_r2=0.65
+shapecode_0_g2=0.65
+shapecode_0_b2=0.65
+shapecode_0_a2=1
+bDarkenCenter=1
+comp_1=`shader_body { ret=GetPixel(uv); }

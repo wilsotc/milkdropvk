@@ -48,6 +48,21 @@ inline std::vector<ShapeVertex> borders(const PresetFeedback& p) {
     return out;
 }
 
+// MilkDrop 2 DrawSprites: a black diamond with linear alpha falloff.
+// The packed 8-bit vertex alpha truncates 3/32 * 255 to 23.
+inline std::vector<ShapeVertex> centerDarkening(const PresetFeedback& p,
+                                                 const FrameInfo& frame) {
+    if (!p.darkenCenter || frame.width == 0 || frame.height == 0) return {};
+    constexpr double halfY = 0.025; // 0.05 in clip coordinates
+    const double halfX = halfY * std::min(1.0, double(frame.height) / frame.width);
+    const auto c = vertex(0.5, 0.5, 0, 0, 0, 23.0f / 255.0f);
+    const auto l = vertex(0.5-halfX, 0.5, 0, 0, 0, 0);
+    const auto t = vertex(0.5, 0.5-halfY, 0, 0, 0, 0);
+    const auto r = vertex(0.5+halfX, 0.5, 0, 0, 0, 0);
+    const auto b = vertex(0.5, 0.5+halfY, 0, 0, 0, 0);
+    return {c,l,t, c,t,r, c,r,b, c,b,l};
+}
+
 inline void stroke(std::vector<ShapeVertex>& out, WarpUvPoint from,
                    WarpUvPoint to, const FrameInfo& frame,
                    float r, float g, float b, float a) {
@@ -111,7 +126,9 @@ inline std::vector<ShapeVertex> motionVectors(
 }
 inline std::vector<ShapeVertex> generate(const PresetFeedback& p,
                                           const FrameInfo& frame, const SoundInfo& sound) {
-    auto out = borders(p);
+    auto out = centerDarkening(p, frame);
+    auto border = borders(p);
+    out.insert(out.end(), border.begin(), border.end());
     auto motion = motionVectors(p, frame, sound);
     out.insert(out.end(), motion.begin(), motion.end());
     return out;

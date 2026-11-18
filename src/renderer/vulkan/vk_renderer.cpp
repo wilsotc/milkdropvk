@@ -3171,6 +3171,7 @@ bool VkRenderer::recordAndSubmitDraw() {
         }
     }
     drawShapeLayer(ShapeLayer::Native, frame.shapeDescriptorSet);
+    drawShapeLayer(ShapeLayer::CenterDarkening, frame.shapeDescriptorSet);
     drawShapeLayer(ShapeLayer::Borders, frame.shapeDescriptorSet);
     vkCmdEndRenderPass(cmd);
     if (timestamps)

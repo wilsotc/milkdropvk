@@ -19,6 +19,26 @@ int main() {
     PresetFeedback p{};
     assert(classic_overlay::borders(p).empty());
     assert(classic_overlay::motionVectors(p, frame, quiet).empty());
+    assert(classic_overlay::centerDarkening(p, frame).empty());
+    p.darkenCenter = true;
+    const auto diamond = classic_overlay::centerDarkening(p, frame);
+    assert(diamond.size() == 12);
+    for (std::size_t i = 0; i < diamond.size(); ++i) {
+        const auto& v = diamond[i];
+        assert(v.r == 0 && v.g == 0 && v.b == 0);
+        assert(v.textured == 0 && v.additive == 0);
+        assert(near(v.a, i % 3 == 0 ? 23.0/255.0 : 0));
+        assert(near(std::abs(v.x)*1600 + std::abs(v.y)*900,
+                    i % 3 == 0 ? 0 : 45));
+    }
+    FrameInfo portrait = frame;
+    portrait.width = 900; portrait.height = 1600;
+    const auto portraitDiamond = classic_overlay::centerDarkening(p, portrait);
+    assert(near(portraitDiamond[1].x, -0.05));
+    assert(near(portraitDiamond[2].y, -0.05));
+    portrait.width = 0;
+    assert(classic_overlay::centerDarkening(p, portrait).empty());
+    p.darkenCenter = false;
     p.outerBorderSize = 0.1f; p.outerBorderA = 0.5f;
     p.outerBorderR = 1.0f;
     auto border = classic_overlay::borders(p);
@@ -106,5 +126,17 @@ per_frame_1=ob_a=above(time,1);ib_size=0.04+0.02*above(time,1);mv_a=above(time,1
     assert(near(legacy.feedback().mvA, 0.0));
     assert(legacy.loadText("[preset00]\nmv_a=0\nbMotionVectorsOn=1\n", error));
     assert(near(legacy.feedback().mvA, 0.0));
+    PresetScript centerScript;
+    assert(centerScript.loadText("[preset00]\nbDarkenCenter=1\n", error));
+    assert(centerScript.feedback().darkenCenter);
+    assert(centerScript.loadText("[preset00]\nbDarkenCenter=1\nper_frame_1=darken_center=0.25*above(time,1);\n", error));
+    frame.timeSeconds = 0;
+    centerScript.update(frame, quiet);
+    assert(!centerScript.feedback().darkenCenter);
+    frame.timeSeconds = 2;
+    centerScript.update(frame, quiet);
+    assert(centerScript.feedback().darkenCenter);
+    assert(centerScript.loadText("[preset00]\n", error));
+    assert(!centerScript.feedback().darkenCenter);
     std::cout << "classic_overlay_geometry_test passed\n";
 }

@@ -131,6 +131,8 @@ void MilkdropRuntime::render(IRenderer& renderer) {
             break;
     }
     if (preset_.loaded()) {
+        auto center = classic_overlay::centerDarkening(preset_.feedback(), currentFrame_);
+        if (!center.empty()) renderer.drawShapes(center, ShapeLayer::CenterDarkening);
         auto borders = classic_overlay::borders(preset_.feedback());
         if (!borders.empty()) renderer.drawShapes(borders, ShapeLayer::Borders);
     }

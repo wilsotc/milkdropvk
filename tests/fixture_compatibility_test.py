@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 import fixture_compatibility as compat
 import check_augmentation_order as augmentation
+import check_center_darkening as center_darkening
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
@@ -89,6 +90,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
                   'vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, selected)',
                   'const auto plan = planWaveDraws(',
                   'drawShapeLayer(ShapeLayer::Native, frame.shapeDescriptorSet)',
+                  'drawShapeLayer(ShapeLayer::CenterDarkening, frame.shapeDescriptorSet)',
                   'drawShapeLayer(ShapeLayer::Borders, frame.shapeDescriptorSet)')
         positions = [feedback.index(token) for token in tokens]
         self.assertEqual(sorted(positions), positions)
@@ -103,6 +105,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         for token in ('renderer.drawShapes(motion, ShapeLayer::Motion)',
                       'renderer.drawShapes(customShapes, ShapeLayer::Custom)',
                       'renderer.drawCustomWaves(customWaves)',
+                      'renderer.drawShapes(center, ShapeLayer::CenterDarkening)',
                       'renderer.drawShapes(borders, ShapeLayer::Borders)'):
             self.assertIn(token, script)
         self.assertLess(script.index('preset_.customShapeGeometry('),
@@ -127,6 +130,24 @@ class FixtureCompatibilityTests(unittest.TestCase):
         green = (w, h, bytes([0, 200, 0]) * (w*h))
         self.assertTrue(all(augmentation.check_motion(black, green).values()))
         self.assertFalse(augmentation.check_motion(green, green)['decay zero removes motion vectors'])
+
+    def test_center_darkening_capture_checker(self):
+        w, h = 1600, 900
+        def capture(darken):
+            data = bytearray([166,166,166]) * (w*h)
+            if darken:
+                for y in range(h//2-23,h//2+24):
+                    for x in range(w//2-23,w//2+24):
+                        weight = max(0, 1-(abs(x+0.5-w/2)+abs(y+0.5-h/2))/22.5)
+                        v = round(166*(1-weight*23/255))
+                        pos = (y*w+x)*3
+                        data[pos:pos+3] = bytes([v]*3)
+            return w,h,bytes(data)
+        off, on = capture(False), capture(True)
+        self.assertTrue(all(center_darkening.check(off,on,on,on).values()))
+        self.assertFalse(center_darkening.check(off,off,on,on)['enabled center darkens locally'])
+        self.assertFalse(center_darkening.check(off,on,off,on)['authored composite sees dimmed feedback'])
+        self.assertFalse(center_darkening.check(off,on,on,off)['dimming persists after EEL disables it'])
 
     def test_textured_and_additive_shape_feedback_wiring(self):
         renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()

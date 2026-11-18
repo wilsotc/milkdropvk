@@ -55,6 +55,7 @@ struct PresetFeedback {
     bool waveAdditive = false;
     bool waveThick = false;
     bool texWrap = false; // MilkDrop bTexWrap: repeat feedback at texture boundaries
+    bool darkenCenter = false; // feedback augmentation, not a composite filter
     bool invert = false; // MilkDrop bInvert: invert final presented RGB, not feedback history
     bool brighten = false; // bBrighten: 1 - (1 - c)^2 (presentation only)
     bool darken = false;   // bDarken: c^2 (presentation only)
@@ -108,7 +109,7 @@ struct CustomWaveDraw {
 };
 
 // Draw groups are distinct even though they share the same vertex buffer.
-enum class ShapeLayer : std::uint8_t { Motion, Custom, Native, Borders, Count };
+enum class ShapeLayer : std::uint8_t { Motion, Custom, Native, CenterDarkening, Borders, Count };
 
 struct ShapeVertex {
     float x = 0.0f;
