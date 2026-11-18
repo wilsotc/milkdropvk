@@ -42,6 +42,52 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto matrix = milkdrop_shader::translate(Stage::Composite, R"SHADER(
+        shader_body {
+            float2x2 m=float2x2(1,2,3,4);
+            half3x2 n=half3x2(1,2,3,4,5,6);
+            float2 w=mul(float3(7,8,9),n);
+            float3 z=mul(n,float2(7,8));
+            float4x3 t=float4x3(1,0,0,0,1,0,0,0,1,2,3,4);
+            float3 p=mul(float4(1,2,3,1),t);
+            float3 r=mul(float4(uv,0,1),rot_s1);
+            float2x2 prod=mul(m,m);
+            float3 c=lerp(lum(p),p,2.0);
+            ret=pow(c,2.0)+cross(p,r)+float3(n[2][1],_qh.w,rand_preset.x);
+        }
+    )SHADER");
+    assert(matrix.supported && matrix.error.empty());
+    assert(matrix.glsl.find("mat2x2 m = mat2x2(1,2,3,4)") != std::string::npos);
+    assert(matrix.glsl.find("mat3x2 n = mat3x2(1,2,3,4,5,6)") != std::string::npos);
+    assert(matrix.glsl.find("vec2 md_mul(vec3 a, mat3x2 b) { return b*a; }") != std::string::npos);
+    assert(matrix.glsl.find("vec3 md_mul(mat3x2 a, vec2 b) { return b*a; }") != std::string::npos);
+    assert(matrix.glsl.find("mat2x4 md_mul(mat2x3 a, mat3x4 b) { return b*a; }") != std::string::npos);
+    assert(matrix.glsl.find("mat4x3 rot_rand4 = ubo.shaderRotations[23]") != std::string::npos);
+    assert(matrix.glsl.find("float time = ubo.shaderPreset.x") != std::string::npos);
+    assert(matrix.glsl.find("vec4 _qg = ubo.shaderQ[6], _qh = ubo.shaderQ[7]") != std::string::npos);
+    assert(!milkdrop_shader::translate(Stage::Warp,
+        "shader_body { rot_s1=float4x3(0); ret=float3(0,0,0); }").supported);
+    assert(!milkdrop_shader::translate(Stage::Warp,
+        "shader_body { float2x5 m; ret=float3(0,0,0); }").supported);
+    assert(!milkdrop_shader::translate(Stage::Warp,
+        "shader_body { float2x2 m; ret=float3(m[4][0],0,0); }").supported);
+    const auto matrixWarp = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { float2x2 m=float2x2(0,-1,1,0); uv=mul(uv-0.5,m)+0.5; ret=tex2D(sampler_main,uv).xyz; }", true);
+    assert(matrixWarp.supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(matrix.glsl, "hlsl_matrix_and_preset_inputs");
+    verifySpirv(matrixWarp.glsl, "hlsl_matrix_mesh_warp");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    PresetScript matrixPreset;
+    std::string matrixError;
+    assert(matrixPreset.loadFile(MD_MATRIX_FIXTURE, matrixError));
+    assert(matrixPreset.warnings().empty());
+    assert(!matrixPreset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(matrixPreset.pixelShaders().composite, "hlsl_matrix_numerical_fixture");
+#endif
+#endif
     const auto warp = milkdrop_shader::translate(Stage::Warp,
         "shader_body { float3 c = tex2D(sampler_main, uv).xyz; ret = c * 0.95; }", true);
     assert(warp.supported && warp.error.empty());
@@ -83,7 +129,7 @@ int main() {
           ret = ret*(1-ret)*10;
         })");
     assert(multilineComposite.supported);
-    assert(multilineComposite.glsl.find("ret = mix(") != std::string::npos);
+    assert(multilineComposite.glsl.find("ret = md_lerp(") != std::string::npos);
     assert(multilineComposite.glsl.find("md_tex2D(sampler_main, uv_echo)") != std::string::npos);
     // A declaration initializer can also occupy multiple lines.
     const auto multilineDeclaration = milkdrop_shader::translate(Stage::Composite,

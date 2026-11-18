@@ -40,6 +40,8 @@ private:
     std::string currentPresetPath_;
     DebugWaveMode debugMode_ = DebugWaveMode::RawWaveform;
     PresetScript preset_;
+    milkdrop_shader::PresetInputClock shaderClock_;
+    milkdrop_shader::PresetInputs shaderInputs_;
     unsigned meshCols_ = 64;
     unsigned meshRows_ = 48;
     bool meshEnabled_ = true;

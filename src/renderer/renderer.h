@@ -2,6 +2,7 @@
 
 #include "renderer/render_types.h"
 #include "renderer/preset_pixel_shaders.h"
+#include "milkdrop/shader_preset_inputs.h"
 
 #include <SDL.h>
 #include <array>
@@ -49,5 +50,6 @@ public:
     virtual void setShaderBeatLevels(const SoundInfo& sound) = 0;
     virtual void setPresetFeedback(const PresetFeedback& params) = 0;
     virtual void setPresetPixelShaders(const PresetPixelShaders& shaders) = 0;
+    virtual void setPresetShaderInputs(const milkdrop_shader::PresetInputs& inputs) = 0;
     virtual void setPresetShaderQRegisters(const std::array<float, 32>& values) = 0;
 };

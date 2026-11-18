@@ -59,9 +59,11 @@ This policy is enabled by default in `PresetScript::loadFile()` and
 `PresetScript::loadText()` and mirrored in `inspectPresetText()` / the preset
 audit. It is **not** a claim of full MilkDrop 2.25c fidelity:
 
-- HLSL is translated by an intentionally bounded subset. Original
-  matrix-based warp shaders (e.g. `ORB - Fireworks Sparkle.milk`) can still
-  fall back, even though matrix HLSL is valid 2.25c syntax.
+- HLSL is translated by an intentionally bounded subset. Matrix constructors,
+  row reads, `mul()`, and automatic rotation inputs now have an implementation;
+  original presets can still fall back because of additional unsupported HLSL.
+  See [GEISS_SHADER_COMPATIBILITY.md](GEISS_SHADER_COMPATIBILITY.md) for
+  remaining gaps and verification status.
 - EEL expression completeness, cross-frame variable behavior, audio response,
   GPU feedback, and overlay semantics require additional comparison against
   original 2.25c behavior.

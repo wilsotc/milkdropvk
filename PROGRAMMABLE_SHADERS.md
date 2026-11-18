@@ -18,7 +18,7 @@ The supported subset includes:
   Stage 15 additionally supports distinct, type-checked writable component masks
   such as `ret.r`, `ret.rgb`, `uv.x`, or `color.rg`.
 - Float/vector arithmetic, swizzles, and common basic math functions;
-  `lerp` → GLSL `mix`, `frac` → `fract`, `saturate` → clamp.
+  `lerp` → scalar/vector overloads of GLSL `mix`, `frac` → `fract`, `saturate` → clamp.
 - `tex2D(sampler_main, uv)`, `tex2D(sampler_fw_main, uv)` (bilinear repeat),
   `tex2D(sampler_fc_main, uv)` (bilinear clamp),
   `tex2D(sampler_pw_main, uv)` (nearest repeat), and
@@ -45,15 +45,16 @@ The interactive UV diagnostic override still takes precedence over composite.
 ## Explicit limitations
 
 - **Not** a general HLSL parser: helper functions outside `shader_body`,
-  loops, branching, preprocessor macros, matrices, arrays, arbitrary texture
-  samplers, blur textures, noise textures, and other resource bindings are not
-  supported. Rejected code is reported, not guessed or partially executed.
+  loops, preprocessor macros, general matrix expressions, arrays, arbitrary texture
+  samplers, and other resource bindings are not supported. Subsequent stages
+  added braced branching, blur/noise textures and bounded matrix support. Rejected code is reported, not guessed or partially executed.
 - `sampler_main` remains bilinear repeat regardless of `bTexWrap`, consistent
   with MilkDrop 2's shader default. `sampler_fc_main` clamps to half-texel
   centers. Point samplers address the texture using integral texel indices.
 - Built-in `rad` and `ang` currently use simple normalized UV geometry;
-  exact MilkDrop aspect-correct coordinate semantics and additional uniforms
-  (`q`, `rand_frame`, `texsize`, beat variables, etc.) are future stages.
+  exact MilkDrop aspect-correct coordinate semantics remain a gap. Q registers,
+  random inputs, texture sizes, beat inputs and documented rotation inputs
+  have been implemented in subsequent stages.
 - The shader translator output and CPU parser are testable without Vulkan.
   Actual `glslc` and Vulkan pipeline/device behavior must be tested on the
   developer's Manjaro workstation. Existing 107 rendering fixture statuses
@@ -863,3 +864,9 @@ truncation, or the other unsupported warp features in that preset. The warp
 shader will continue to fall back independently; rendering the preset's
 custom-wave fireworks also depends on its EEL/audio event behavior. A
 successful composite translation does not imply the entire preset is faithful.
+
+## Geiss matrix and automatic shader input support
+
+See [GEISS_SHADER_COMPATIBILITY.md](GEISS_SHADER_COMPATIBILITY.md) for the
+new matrix translation, per-preset shader clock, rotation inputs,
+regression fixtures and explicit remaining limitations.

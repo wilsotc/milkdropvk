@@ -1,0 +1,23 @@
+[preset00]
+fDecay=0
+nWaveMode=0
+fWaveAlpha=0
+per_frame_init_1=q1=0.25; q32=0.75;
+comp_1=`shader_body {
+comp_2=`float2x2 m=float2x2(1,2,3,4);
+comp_3=`float2 a=mul(float2(5,6),m);
+comp_4=`float2 b=mul(m,float2(5,6));
+comp_5=`float3x2 n=float3x2(1,2,3,4,5,6);
+comp_6=`float2 c=mul(float3(7,8,9),n);
+comp_7=`float3 d=mul(n,float2(7,8));
+comp_8=`float4x3 t=float4x3(1,0,0,0,1,0,0,0,1,2,3,4);
+comp_9=`float3 p=mul(float4(1,2,3,1),t);
+comp_10=`float2x2 prod=mul(m,m);
+comp_11=`float e=length(a-float2(23,34))+length(b-float2(17,39));
+comp_12=`e+=length(c-float2(76,100))+length(d-float3(23,53,83));
+comp_13=`e+=length(p-float3(3,5,7))+abs(prod[0][1]-10)+abs(prod[1][0]-15);
+comp_14=`e+=abs(_qa.x-0.25)+abs(_qh.w-0.75)+abs(n[2][1]-6);
+comp_15=`e+=abs(length(mul(float4(1,0,0,0),rot_s1))-1.0);
+comp_16=`e+=length(lerp(0.0,float3(0.25,0.5,0.75),2.0)-float3(0.5,1,1.5));
+comp_17=`if(e<0.001) { ret=float3(0,1,0); } else { ret=float3(1,0,0); }
+comp_18=`}

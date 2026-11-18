@@ -1,0 +1,11 @@
+[preset00]
+fDecay=0
+nWaveMode=0
+fWaveAlpha=0
+comp_1=`shader_body {
+comp_2=`float3 p=mul(float4((uv-0.5)*aspect.xy,0.0,1.0),rot_d1);
+comp_3=`float3 q=mul(float4((uv-0.5)*aspect.xy,0.0,1.0),rot_s1);
+comp_4=`float3 c=tex3D(sampler_noisevol_lq,p*2.0).rgb;
+comp_5=`float3 d=tex3D(sampler_noisevol_lq,q*2.0).rgb;
+comp_6=`if(uv.x<0.5) { ret=c; } else { ret=d; }
+comp_7=`}

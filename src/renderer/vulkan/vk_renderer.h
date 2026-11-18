@@ -37,6 +37,7 @@ public:
     void setShaderBeatLevels(const SoundInfo& sound) override;
     void setPresetFeedback(const PresetFeedback& params) override;
     void setPresetPixelShaders(const PresetPixelShaders& shaders) override;
+    void setPresetShaderInputs(const milkdrop_shader::PresetInputs& inputs) override { shaderInputs_ = inputs; }
     void setPresetShaderQRegisters(const std::array<float, 32>& values) override;
 
     // Demo controls: Q/E zoom, A/D rotation, Z/X persistence.
@@ -88,8 +89,14 @@ private:
         float blurRanges12[4] = {0.f, 1.f, 0.f, 1.f}; // levels 1 and 2 min/max
         float blurRanges3Edge[4] = {0.f, 1.f, 0.25f, 0.f}; // level 3 and edge
         float shaderQ[8][4] = {}; // q1..q32, packed as eight std140 vec4
+        float shaderPreset[4] = {}; // preset-relative time, progress, reserved
+        float shaderRandPreset[4] = {};
+        float shaderRotations[24][4][4] = {}; // 24 matrices, 4 padded columns each
     };
-    static_assert(sizeof(GlobalUniforms) == 336);
+    static_assert(sizeof(GlobalUniforms) == 1904);
+    static_assert(offsetof(GlobalUniforms, shaderPreset) == 336);
+    static_assert(offsetof(GlobalUniforms, shaderRandPreset) == 352);
+    static_assert(offsetof(GlobalUniforms, shaderRotations) == 368);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);
@@ -381,6 +388,7 @@ private:
     float shaderAudio_[4] = {};
     float shaderAudioAtt_[4] = {};
     std::array<float, 32> shaderQRegisters_{};
+    milkdrop_shader::PresetInputs shaderInputs_{};
     float feedbackZoom_ = 1.004f;
     float feedbackRotation_ = 0.002f;
     float feedbackDecay_ = 0.975f;

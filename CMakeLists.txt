@@ -297,7 +297,13 @@ if(BUILD_TESTING)
             MD_PIXEL_GLSLC="${Vulkan_GLSLC_EXECUTABLE}"
             MD_PIXEL_SHADERS="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
     endif()
+    target_compile_definitions(pixel_shader_translation_test PRIVATE MD_MATRIX_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/milkdrop/pixel_shaders/comp_matrix_semantics.milk")
     add_test(NAME pixel_shader_translation COMMAND pixel_shader_translation_test)
+
+    add_executable(shader_preset_inputs_test tests/shader_preset_inputs_test.cpp)
+    target_include_directories(shader_preset_inputs_test PRIVATE src)
+    target_compile_options(shader_preset_inputs_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME shader_preset_inputs COMMAND shader_preset_inputs_test)
 
     # Read/write semantics for bounded HLSL UV and vector-component lvalues.
     add_executable(pixel_shader_component_assignment_test

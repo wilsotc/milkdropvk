@@ -49,7 +49,20 @@ inline std::string stripComments(std::string_view input) {
 inline bool identifierStart(unsigned char c) { return std::isalpha(c) || c == '_'; }
 inline bool identifierRest(unsigned char c) { return std::isalnum(c) || c == '_'; }
 
+// Store HLSL R-by-C matrices as GLSL C-row, R-column matrices (the
+// transpose). HLSL's row-ordered constructor and m[row][column] then map
+// directly to GLSL's column-ordered constructor and indexing. mul() reverses
+// the operands to compensate for this representation.
+inline std::string matrixType(unsigned rows, unsigned cols) {
+    return "mat" + std::to_string(rows) + "x" + std::to_string(cols);
+}
 inline std::string scalarType(const std::string& type) {
+    if (type.size() == 8 && type.starts_with("float") &&
+        type[5] >= '2' && type[5] <= '4' && type[6] == 'x' && type[7] >= '2' && type[7] <= '4')
+        return matrixType(type[5] - '0', type[7] - '0');
+    if (type.size() == 7 && type.starts_with("half") && type[4] >= '2' &&
+        type[4] <= '4' && type[5] == 'x' && type[6] >= '2' && type[6] <= '4')
+        return matrixType(type[4] - '0', type[6] - '0');
     if (type == "float" || type == "half") return "float";
     if (type == "bool") return "bool";
     if (type == "float2" || type == "half2") return "vec2";
@@ -88,7 +101,7 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
         return false;
     }
     if (!member.empty()) {
-        if (width == 1 || member.size() > width) {
+        if (width <= 1 || member.size() > width) {
             error = "invalid component target width: " + std::string(name) + "." + std::string(member);
             return false;
         }
@@ -130,7 +143,16 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "sampler_noise_lq", "sampler_noise_lq_lite", "sampler_noise_mq", "sampler_noise_hq",
         "sampler_noisevol_lq", "sampler_noisevol_hq",
         "texsize_noise_lq", "texsize_noise_lq_lite", "texsize_noise_mq", "texsize_noise_hq",
-        "rand_frame", "GetBlur1", "GetBlur2", "GetBlur3",
+        "rand_frame", "rand_preset", "progress", "roam_cos", "roam_sin", "slow_roam_cos", "slow_roam_sin",
+        "_qa", "_qb", "_qc", "_qd", "_qe", "_qf", "_qg", "_qh",
+        "mul", "transpose", "cross", "lum", "rsqrt",
+        "rot_s1", "rot_s2", "rot_s3", "rot_s4",
+        "rot_d1", "rot_d2", "rot_d3", "rot_d4",
+        "rot_f1", "rot_f2", "rot_f3", "rot_f4",
+        "rot_vf1", "rot_vf2", "rot_vf3", "rot_vf4",
+        "rot_uf1", "rot_uf2", "rot_uf3", "rot_uf4",
+        "rot_rand1", "rot_rand2", "rot_rand3", "rot_rand4",
+        "GetBlur1", "GetBlur2", "GetBlur3",
         "blur1_min", "blur1_max", "blur2_min", "blur2_max",
         "blur3_min", "blur3_max", "blur1_edge_darken",
         "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "sqrt",
@@ -168,7 +190,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                         return std::string_view("xyzwrgba").find(x) != std::string_view::npos;
                     })) { error = "unsupported member access: " + name; return false; }
                 swizzleNext = false;
-            } else if (!allowed.contains(name) && !locals.contains(name) && !validQ(name)) {
+            } else if (!allowed.contains(name) && !locals.contains(name) && !validQ(name) && scalarType(name).empty()) {
                 error = "unsupported shader identifier: " + name;
                 return false;
             }
@@ -176,7 +198,11 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             else if (name == "tex3D") result += "md_tex3D";
             else if (name == "GetBlur1" || name == "GetBlur2" || name == "GetBlur3")
                 result += "md_" + name;
-            else if (name == "lerp") result += "mix";
+            else if (name == "lerp") result += "md_lerp";
+            else if (name == "mul") result += "md_mul";
+            else if (name == "lum") result += "md_lum";
+            else if (name == "pow") result += "md_pow";
+            else if (name == "rsqrt") result += "inversesqrt";
             else if (name == "frac") result += "fract";
             else if (name == "saturate") result += "md_saturate";
             else if (name == "atan2") result += "atan";
@@ -204,6 +230,17 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             if (--parentheses < 0) { error = "unbalanced parentheses"; return false; }
             result += ')'; ++i; continue;
         }
+        // Literal row/component indexing covers HLSL matrix rows without
+        // admitting arrays, dynamically typed indices, or arbitrary tokens.
+        if (c == '[') {
+            auto end = source.find(']', i + 1);
+            if (end == std::string_view::npos) { error = "unterminated shader index"; return false; }
+            const auto index = trim(source.substr(i + 1, end - i - 1));
+            if (index.size() != 1 || index[0] < '0' || index[0] > '3') {
+                error = "shader index must be a literal 0..3"; return false;
+            }
+            result += '[' + index + ']'; i = end + 1; continue;
+        }
         if (c == '.' ) { swizzleNext = true; result += '.'; ++i; continue; }
         if (std::string_view("+-*/%,?:<>=!&|").find(static_cast<char>(c)) != std::string_view::npos) {
             if ((c == '&' || c == '|') &&
@@ -227,6 +264,46 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
     // A shader can be a constant; this flag is only here to prevent unused warnings.
     (void)containsMainSample;
     return true;
+}
+
+inline std::string matrixAndIntrinsicHelpers() {
+    std::string out = R"GLSL(
+float md_mul(float a, float b) { return a*b; }
+float md_lum(vec3 c) { return dot(c, vec3(0.32, 0.49, 0.29)); }
+float md_lerp(float a, float b, float t) { return mix(a,b,t); }
+float md_pow(float a, float b) { return pow(a,b); }
+)GLSL";
+    const auto fn = [&](const std::string& result, const std::string& name,
+                        const std::string& a, const std::string& b, const std::string& expression) {
+        out += result + " " + name + "(" + a + " a, " + b + " b) { return " + expression + "; }\n";
+    };
+    for (unsigned r = 2; r <= 4; ++r) {
+        const auto v = "vec" + std::to_string(r);
+        fn("float", "md_mul", v, v, "dot(a,b)");
+        fn(v, "md_mul", "float", v, "a*b");
+        fn(v, "md_mul", v, "float", "a*b");
+        fn(v, "md_pow", v, v, "pow(a,b)");
+        fn(v, "md_pow", v, "float", "pow(a," + v + "(b))");
+        fn(v, "md_pow", "float", v, "pow(" + v + "(a),b)");
+        for (const auto& a : {std::string("float"), v})
+            for (const auto& b : {std::string("float"), v})
+                for (const auto& t : {std::string("float"), v}) {
+                    if (a == "float" && b == "float" && t == "float") continue;
+                    out += v + " md_lerp(" + a + " a, " + b + " b, " + t +
+                           " t) { return mix(" + v + "(a)," + v + "(b),t); }\n";
+                }
+        for (unsigned c = 2; c <= 4; ++c) {
+            const auto w = "vec" + std::to_string(c);
+            const auto m = matrixType(r,c);
+            fn(w, "md_mul", v, m, "b*a");
+            fn(v, "md_mul", m, w, "b*a");
+            fn(m, "md_mul", "float", m, "a*b");
+            fn(m, "md_mul", m, "float", "a*b");
+            for (unsigned k = 2; k <= 4; ++k)
+                fn(matrixType(r,k), "md_mul", m, matrixType(c,k), "b*a");
+        }
+    }
+    return out;
 }
 
 inline Translation translate(Stage stage, std::string_view raw, bool mesh = false) {
@@ -285,7 +362,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
     // lines into one body, and valid HLSL expressions often span several lines.
     // Match their full RHS while the semicolon-aware parser still bounds it.
-    static const std::regex declaration(R"(^\s*(float|float2|float3|float4|half|half2|half3|half4|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex declaration(R"(^\s*((?:float|half)(?:[234](?:x[234])?)?|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
@@ -587,7 +664,9 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
     return texture(previousFrame, coord);
 }
 #include "hdr_present.glsl"
-void main() {
+)GLSL";
+    t.glsl += matrixAndIntrinsicHelpers();
+    t.glsl += R"GLSL(void main() {
     vec2 uv_orig = vUV;
 )GLSL";
     if (stage == Stage::Warp) {
@@ -599,7 +678,13 @@ void main() {
     }
     t.glsl += R"GLSL(    float rad = length((uv_orig-vec2(0.5))*2.0);
     float ang = atan(uv_orig.y-0.5,uv_orig.x-0.5);
-    float time = ubo.time;
+    float time = ubo.shaderPreset.x;
+    float progress = ubo.shaderPreset.y;
+    vec4 rand_preset = ubo.shaderRandPreset;
+    vec4 slow_roam_cos = 0.5 + 0.5*cos(time*vec4(0.005,0.008,0.013,0.022));
+    vec4 slow_roam_sin = 0.5 + 0.5*sin(time*vec4(0.005,0.008,0.013,0.022));
+    vec4 roam_cos = 0.5 + 0.5*cos(time*vec4(0.3,1.3,5.0,20.0));
+    vec4 roam_sin = 0.5 + 0.5*sin(time*vec4(0.3,1.3,5.0,20.0));
     float fps = ubo.shaderTiming.x;
     float frame = ubo.shaderTiming.y;
     vec4 aspect = vec4(1.0, 1.0, 1.0, 1.0);
@@ -617,6 +702,10 @@ void main() {
     float blur2_min = ubo.blurRanges12.z, blur2_max = ubo.blurRanges12.w;
     float blur3_min = ubo.blurRanges3Edge.x, blur3_max = ubo.blurRanges3Edge.y;
     float blur1_edge_darken = ubo.blurRanges3Edge.z;
+    vec4 _qa = ubo.shaderQ[0], _qb = ubo.shaderQ[1];
+    vec4 _qc = ubo.shaderQ[2], _qd = ubo.shaderQ[3];
+    vec4 _qe = ubo.shaderQ[4], _qf = ubo.shaderQ[5];
+    vec4 _qg = ubo.shaderQ[6], _qh = ubo.shaderQ[7];
     float q1 = ubo.shaderQ[0].x;
     float q2 = ubo.shaderQ[0].y;
     float q3 = ubo.shaderQ[0].z;
@@ -661,6 +750,30 @@ void main() {
                            md_noise01(md_noiseHash(md_frameSeed + 23u)),
                            md_noise01(md_noiseHash(md_frameSeed + 37u)),
                            md_noise01(md_noiseHash(md_frameSeed + 53u)));
+    mat4x3 rot_s1 = ubo.shaderRotations[0];
+    mat4x3 rot_s2 = ubo.shaderRotations[1];
+    mat4x3 rot_s3 = ubo.shaderRotations[2];
+    mat4x3 rot_s4 = ubo.shaderRotations[3];
+    mat4x3 rot_d1 = ubo.shaderRotations[4];
+    mat4x3 rot_d2 = ubo.shaderRotations[5];
+    mat4x3 rot_d3 = ubo.shaderRotations[6];
+    mat4x3 rot_d4 = ubo.shaderRotations[7];
+    mat4x3 rot_f1 = ubo.shaderRotations[8];
+    mat4x3 rot_f2 = ubo.shaderRotations[9];
+    mat4x3 rot_f3 = ubo.shaderRotations[10];
+    mat4x3 rot_f4 = ubo.shaderRotations[11];
+    mat4x3 rot_vf1 = ubo.shaderRotations[12];
+    mat4x3 rot_vf2 = ubo.shaderRotations[13];
+    mat4x3 rot_vf3 = ubo.shaderRotations[14];
+    mat4x3 rot_vf4 = ubo.shaderRotations[15];
+    mat4x3 rot_uf1 = ubo.shaderRotations[16];
+    mat4x3 rot_uf2 = ubo.shaderRotations[17];
+    mat4x3 rot_uf3 = ubo.shaderRotations[18];
+    mat4x3 rot_uf4 = ubo.shaderRotations[19];
+    mat4x3 rot_rand1 = ubo.shaderRotations[20];
+    mat4x3 rot_rand2 = ubo.shaderRotations[21];
+    mat4x3 rot_rand3 = ubo.shaderRotations[22];
+    mat4x3 rot_rand4 = ubo.shaderRotations[23];
     vec3 ret = vec3(0.0);
 )GLSL";
     // No new .milk syntax: only the final composite may use the optional HDR

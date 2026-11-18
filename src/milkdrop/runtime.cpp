@@ -20,6 +20,7 @@ void MilkdropRuntime::shutdown() {
 bool MilkdropRuntime::loadPreset(const std::string& path, std::string& error) {
     if (!preset_.loadFile(path, error)) return false;
     currentPresetPath_ = path;
+    shaderClock_.reload();
     return true;
 }
 
@@ -27,6 +28,7 @@ void MilkdropRuntime::update(const FrameInfo& frame, const SoundInfo& sound) {
     currentFrame_ = frame;
     currentSound_ = sound;
     preset_.update(frame, sound);
+    if (preset_.loaded()) shaderInputs_ = shaderClock_.update(frame.timeSeconds, frame.frameIndex);
 }
 
 void MilkdropRuntime::setMeshResolution(unsigned cols, unsigned rows) {
@@ -55,6 +57,7 @@ void MilkdropRuntime::render(IRenderer& renderer) {
     if (preset_.loaded()) {
         renderer.setPresetFeedback(preset_.feedback());
         renderer.setPresetPixelShaders(preset_.pixelShaders());
+        renderer.setPresetShaderInputs(shaderInputs_);
         renderer.setPresetShaderQRegisters(preset_.shaderQRegisters());
         if (meshEnabled_ && preset_.hasPerPixel()) {
             // GPU vertex shader is the normal fast path: no per-node CPU

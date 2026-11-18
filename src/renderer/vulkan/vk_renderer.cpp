@@ -1000,6 +1000,13 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     }
     for (std::size_t i = 0; i < shaderQRegisters_.size(); ++i)
         ubo.shaderQ[i / 4][i % 4] = shaderQRegisters_[i];
+    ubo.shaderPreset[0] = shaderInputs_.time;
+    ubo.shaderPreset[1] = shaderInputs_.progress;
+    for (unsigned i=0; i<4; ++i) ubo.shaderRandPreset[i] = shaderInputs_.random[i];
+    for (unsigned m=0; m<24; ++m)
+        for (unsigned r=0; r<4; ++r)
+            for (unsigned c=0; c<4; ++c)
+                ubo.shaderRotations[m][r][c] = shaderInputs_.rotations[m][r][c];
     if (presetFeedbackActive_) {
         const auto ranges = milkdrop_shader::blur::nestedRanges(
             {presetFeedback_.blur1Min, presetFeedback_.blur1Max},
