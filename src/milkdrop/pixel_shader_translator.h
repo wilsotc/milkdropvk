@@ -624,7 +624,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto end=prelude.find('}',brace+1);
                 std::string probe, ignored;
                 if (count<1 || count>128 || end==std::string::npos || name.starts_with("md_") || name.starts_with("gl_") ||
-                    name=="main" || name=="ubo" || name=="previousFrame" || name=="outColor" || name=="vUV" || name=="vUVOffset" || name=="vGlobalUV" ||
+                    name=="main" || name=="ubo" || name=="previousFrame" || name=="outColor" || name=="vUV" || name=="vUVOffset" || name=="vGlobalUV" || name=="vPolar" ||
                     translateExpression(name,{},probe,ignored,external)) {
                     t.error="invalid constant array declaration: "+name; return t;
                 }
@@ -1151,7 +1151,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             t.error="unsupported global declaration: "+decl.substr(0,80); return t;
         }
         const auto name=match[3].str(), type=scalarType(match[2].str());
-        if (name=="main" || name=="ubo" || name=="outColor" || name=="vUV" || name=="vUVOffset" || name=="vGlobalUV" ||
+        if (name=="main" || name=="ubo" || name=="outColor" || name=="vUV" || name=="vUVOffset" || name=="vGlobalUV" || name=="vPolar" ||
             name=="aspectRatio" || name=="previousFrame" || name.starts_with("gl_")) {
             t.error="reserved global name: "+name; return t;
         }
@@ -1241,6 +1241,7 @@ layout(location=0) in vec2 vUV;
 )GLSL";
     t.glsl = header;
     if (stage == Stage::Warp && mesh) t.glsl += "layout(location=1) in vec2 vUVOffset;\nlayout(location=2) in vec2 vGlobalUV;\n";
+    if (stage == Stage::Composite || mesh) t.glsl += "layout(location=3) in vec2 vPolar;\n";
     t.glsl += R"GLSL(layout(location=0) out vec4 outColor;
 const int sampler_main=0;
 const int sampler_fw_main=1;
@@ -1391,12 +1392,10 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
     aspect.xy = aspectRatio > 1.0 ? vec2(1.0, 1.0 / aspectRatio)
                                   : vec2(aspectRatio, 1.0);
     aspect.zw = 1.0 / aspect.xy;
-    vec2 md_polar = (uv_orig*2.0-1.0)*aspect.xy;
-    float rad = length(md_polar)/length(aspect.xy);
-    float ang = md_polar.x == 0.0 ? (md_polar.y > 0.0 ? 0.5*pi : (md_polar.y < 0.0 ? 1.5*pi : 0.0))
-                                 : atan(md_polar.y,md_polar.x);
-    ang = ang < 0.0 ? ang + 2.0*pi : ang;
 )GLSL";
+    t.glsl += (stage == Stage::Composite || mesh)
+        ? "    float rad = vPolar.x;\n    float ang = vPolar.y;\n"
+        : "    vec2 md_polar = mdShaderWarpPolar(uv_orig);\n    float rad = md_polar.x;\n    float ang = md_polar.y;\n";
     if (stage == Stage::Composite) t.glsl += R"GLSL(    vec3 hue_shader = mix(mix(ubo.shaderHueCorners[1].rgb,ubo.shaderHueCorners[0].rgb,uv_orig.x),
                           mix(ubo.shaderHueCorners[3].rgb,ubo.shaderHueCorners[2].rgb,uv_orig.x),uv_orig.y);
 )GLSL";

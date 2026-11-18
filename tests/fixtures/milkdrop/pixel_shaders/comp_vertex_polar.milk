@@ -1,0 +1,8 @@
+[preset00]
+fDecay=0
+fGammaAdj=1
+fWaveAlpha=0
+fShader=0
+mv_a=0
+bDarkenCenter=0
+comp_1=`shader_body { ret=float3(rad,ang/(2*pi),0); }

@@ -16,9 +16,28 @@ import check_motion_field as motion_field
 import check_blur_schedule as blur_schedule
 import check_warp_grid as warp_grid
 import check_reference_warp as reference_warp
+import check_vertex_polar as vertex_polar
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
+    def test_vertex_polar_interpolation(self):
+        w,h=160,90
+        for warp, fn in ((True,vertex_polar.warp_grid),(False,vertex_polar.comp_grid)):
+            def capture(f):
+                return w,h,bytes(c for y in range(h) for x in range(w)
+                    for c in vertex_polar.rgb(f((x+.5)/w,(y+.5)/h,w,h)))
+            maximum,mean,old=vertex_polar.check(capture(fn),warp)
+            self.assertEqual((maximum,mean),(0,0))
+            self.assertGreaterEqual(old,3)
+            maximum,mean,old=vertex_polar.check(capture(lambda u,v,w,h: vertex_polar.analytic(u,v,w,h,warp)),warp)
+            self.assertGreater(maximum,2)
+            self.assertEqual(old,0)
+        renderer=(ROOT/'src/renderer/vulkan/vk_renderer.cpp').read_text()
+        self.assertIn('/preset_composite.vert.spv',renderer)
+        self.assertIn('30u * 22u * 6u',renderer)
+        self.assertIn('vPolar=mdShaderWarpVertexPolar', (ROOT/'src/milkdrop/preset_gpu_warp.cpp').read_text())
+        self.assertIn('vPolar = mdShaderWarpVertexPolar', (ROOT/'shaders/mesh_warp.vert').read_text())
+
     def test_full_warp_grid_interpolation(self):
         # Keep the vertex and fragment interfaces aligned with the generated shader.
         vert = (ROOT / 'shaders/mesh_warp.vert').read_text()

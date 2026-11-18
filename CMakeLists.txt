@@ -117,6 +117,7 @@ if(MILKDROPVK_BUILD_SHADERS)
 		${SHADER_DIR}/shape.frag
         ${SHADER_DIR}/feedback.frag
         ${SHADER_DIR}/mesh_warp.vert
+        ${SHADER_DIR}/preset_composite.vert
         ${SHADER_DIR}/mesh_feedback.frag
         ${SHADER_DIR}/uv_stage.frag
         ${SHADER_DIR}/mesh_uv_stage.frag

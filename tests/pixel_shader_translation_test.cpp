@@ -257,9 +257,9 @@ int main() {
     assert(polarWarp.supported);
     for (const auto& t : {polarComp,polarWarp}) {
         assert(t.glsl.find("aspectRatio > 1.0 ? vec2(1.0, 1.0 / aspectRatio)") != std::string::npos);
-        assert(t.glsl.find("(uv_orig*2.0-1.0)*aspect.xy") != std::string::npos);
-        assert(t.glsl.find("length(md_polar)/length(aspect.xy)") != std::string::npos);
-        assert(t.glsl.find("ang = ang < 0.0 ? ang + 2.0*pi : ang") != std::string::npos);
+        assert(t.glsl.find("layout(location=3) in vec2 vPolar;") != std::string::npos);
+        assert(t.glsl.find("rad = vPolar.x;") != std::string::npos);
+        assert(t.glsl.find("ang = vPolar.y;") != std::string::npos);
     }
     assert(!milkdrop_shader::translate(Stage::Warp,"shader_body { ret=hue_shader; }").supported);
     assert(milkdrop_shader::translate(Stage::Composite,"shader_body { hue_shader=0; }").supported);
@@ -268,7 +268,7 @@ int main() {
     verifySpirv(polarWarp.glsl,"warp_polar");
 #endif
 #ifdef MD_MATRIX_FIXTURE
-    for (const auto* name : {"comp_hue_polar_checks.milk", "comp_hue_polar_visual.milk"}) {
+    for (const auto* name : {"comp_hue_polar_checks.milk", "comp_hue_polar_visual.milk", "comp_vertex_polar.milk", "warp_vertex_polar.milk"}) {
         PresetScript preset;
         std::string error;
         const auto path=std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/name;
@@ -276,6 +276,7 @@ int main() {
         assert(!preset.pixelShaders().composite.empty());
 #ifdef MD_PIXEL_GLSLC
         verifySpirv(preset.pixelShaders().composite,name);
+        if (!preset.pixelShaders().warpMesh.empty()) verifySpirv(preset.pixelShaders().warpMesh,"warp_vertex_polar");
 #endif
     }
 #endif

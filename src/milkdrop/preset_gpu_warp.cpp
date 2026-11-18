@@ -18,11 +18,13 @@ GpuWarpProgram PresetScript::gpuWarpProgram(const SoundInfo& sound,
 layout(location=0) out vec2 vUV;
 layout(location=1) out vec2 vUVOffset;
 layout(location=2) out vec2 vGlobalUV;
+layout(location=3) out vec2 vPolar;
 void main() {
     vUV=mdGridDestination(gl_VertexIndex);
     gl_Position=vec4(vUV*2.0-1.0,0.0,1.0);
     vUVOffset=vec2(0.0);
     vGlobalUV=globalWarpUV(vUV);
+    vPolar=mdShaderWarpVertexPolar(vUV,gl_VertexIndex);
 }
 )GLSL";
     result.vertexSource = global ? globalSource : gpuSource_;
@@ -61,6 +63,7 @@ layout(std140,set=0,binding=2) uniform MeshInputs {
 layout(location=0) out vec2 vUV;
 layout(location=1) out vec2 vUVOffset;
 layout(location=2) out vec2 vGlobalUV;
+layout(location=3) out vec2 vPolar;
 float mdBool(bool x) { return x ? 1.0 : 0.0; }
 float mdDiv(float x,float y) { return y==0.0 ? 0.0 : x/y; }
 float mdMod(float x,float y) { return y==0.0 ? 0.0 : x-y*trunc(x/y); }
@@ -83,6 +86,7 @@ void main() {
     gl_Position=vec4(uv*2.0-1.0,0.0,1.0);
     vUV=uv;
     vGlobalUV=globalWarpUV(uv);
+    vPolar=mdShaderWarpVertexPolar(uv,gl_VertexIndex);
 )GLSL";
     const char* params[] = {"zoom","rot","dx","dy","cx","cy","sx","sy","warp","zoomexp"};
     code << "    vec2 baseline=mdPresetUV(uv,";

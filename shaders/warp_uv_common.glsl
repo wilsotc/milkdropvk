@@ -40,6 +40,24 @@ float mdWarpAngle(vec2 uv) {
     float ang=atan(p.y,p.x);
     return ang<0.0 ? ang+6.28318530718 : ang;
 }
+// Programmable warp vertices use the original signed, y-up polar values.
+// These are distinct from the normalized EEL/control transform coordinates.
+vec2 mdShaderWarpPolar(vec2 uv) {
+    vec2 p=(2.0*uv-1.0)*mdWarpAspect()*vec2(1.0,-1.0);
+    float a=p.x==0.0 ? (p.y>0.0 ? 1.57079632679 : (p.y<0.0 ? -1.57079632679 : 0.0)) : atan(p.y,p.x);
+    return vec2(length(p),a);
+}
+vec2 mdShaderWarpVertexPolar(vec2 uv,int vertexIndex) {
+    vec2 polar=mdShaderWarpPolar(uv);
+    // Unindexed triangle list: the same seam vertex can have opposite
+    // signs on the upper and lower half, without changing its UV or EEL.
+    int cols=max(2,int(ubo.meshDebug.x+0.5));
+    int rows=max(2,int(ubo.meshDebug.y+0.5));
+    int row=(vertexIndex/6)/cols;
+    if (uv.x<0.5 && abs(uv.y-0.5)<0.000001)
+        polar.y=row<rows/2 ? 3.14159265359 : -3.14159265359;
+    return polar;
+}
 vec2 mdReferenceWarp(vec2 uv,float zoom,float zoomexp,float rot,vec2 shift,vec2 center,vec2 stretch,float warp) {
     vec2 aspect=mdWarpAspect();
     vec2 xy=vec2(2.0*uv.x-1.0,1.0-2.0*uv.y);

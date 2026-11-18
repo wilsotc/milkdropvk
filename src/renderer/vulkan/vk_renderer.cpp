@@ -2694,7 +2694,9 @@ bool VkRenderer::createFullscreenPipeline(const char* fragmentName, VkRenderPass
     VkShaderModule vertModule = VK_NULL_HANDLE;
     VkShaderModule fragModule = VK_NULL_HANDLE;
     const std::string vertPath = customVertexPath ? customVertexPath :
-        shaderDir + (mesh ? "/mesh_warp.vert.spv" : "/fullscreen.vert.spv");
+        shaderDir + (mesh ? "/mesh_warp.vert.spv" :
+            (std::string(fragmentName) == "preset_composite.frag.spv"
+                ? "/preset_composite.vert.spv" : "/fullscreen.vert.spv"));
     const std::string fragPath = shaderDir + "/" + fragmentName;
     const bool loadedVert = createShaderModuleFromFile(vertPath.c_str(), vertModule);
     const bool loadedFrag = loadedVert && createShaderModuleFromFile(fragPath.c_str(), fragModule);
@@ -3274,7 +3276,9 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.warpMeshBuffer, &offset);
         vkCmdDraw(cmd, frame.warpMeshVertexCount, 1, 0, 0);
     } else {
-        vkCmdDraw(cmd, 3, 1, 0, 0);
+        // Authored composite polar inputs use the reference grid, not a fullscreen triangle.
+        vkCmdDraw(cmd, (!diagnostic && presetComposite_ != VK_NULL_HANDLE)
+            ? 30u * 22u * 6u : 3u, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
     if (timestamps)

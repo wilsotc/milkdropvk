@@ -3,16 +3,9 @@ fDecay=0
 fWaveAlpha=0
 comp_1=`shader_body {
 comp_2=` float2 expected=float2(pixelsx,pixelsy)/max(pixelsx,pixelsy);
-comp_3=` float2 pos=(uv-0.5)*2*expected;
-comp_4=` float radius=length(pos)/length(expected);
-comp_5=` float theta=0;
-comp_6=` if(abs(pos.x)>0.00001) { theta=atan2(pos.y,pos.x); }
-comp_7=` else { if(pos.y>0) { theta=pi/2; } else { if(pos.y<0) { theta=-pi/2; } } }
-comp_8=` if(theta<0) { theta+=2*pi; }
-comp_9=` float e=length(aspect.xy-expected)+length(aspect.zw*expected-float2(1,1))+abs(rad-radius);
-comp_10=` if(length(pos)>0.0001) { e+=abs(sin(ang)-sin(theta))+abs(cos(ang)-cos(theta)); }
-comp_11=` float lo=min(hue_shader.r,min(hue_shader.g,hue_shader.b));
-comp_12=` float hi=max(hue_shader.r,max(hue_shader.g,hue_shader.b));
-comp_13=` if(e<0.002 && rad>=0 && rad<=1.001 && ang>=0 && ang<=2*pi && lo>=0.665 && hi<=1.001) { ret=float3(0,1,0); }
-comp_14=` else { ret=float3(1,0,0); }
-comp_15=`}
+comp_3=` float e=length(aspect.xy-expected)+length(aspect.zw*expected-float2(1,1));
+comp_4=` float lo=min(hue_shader.r,min(hue_shader.g,hue_shader.b));
+comp_5=` float hi=max(hue_shader.r,max(hue_shader.g,hue_shader.b));
+comp_6=` if(e<0.002 && rad>=0 && rad<=1.001 && ang>=0 && ang<=2*pi+0.00001 && lo>=0.665 && hi<=1.001) { ret=float3(0,1,0); }
+comp_7=` else { ret=float3(1,0,0); }
+comp_8=`}

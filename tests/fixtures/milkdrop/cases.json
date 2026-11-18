@@ -3860,6 +3860,38 @@
         }
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/warp_vertex_polar.milk",
+      "preset": "warp_vertex_polar.milk",
+      "feature": "Stage-specific vertex polar interpolation",
+      "notes": "Compare deterministic RGB capture with check_vertex_polar.py.",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "hasPerPixel": true,
+          "hasGpuWarp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_vertex_polar.milk",
+      "preset": "comp_vertex_polar.milk",
+      "feature": "Stage-specific vertex polar interpolation",
+      "notes": "Compare deterministic RGB capture with check_vertex_polar.py.",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "hasPerPixel": false,
+          "hasGpuWarp": false
+        }
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

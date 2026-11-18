@@ -53,8 +53,8 @@ The interactive UV diagnostic override still takes precedence over composite.
 - `sampler_main` remains bilinear repeat regardless of `bTexWrap`, consistent
   with MilkDrop 2's shader default. `sampler_fc_main` clamps to half-texel
   centers. Point samplers address the texture using integral texel indices.
-- Built-in `rad` and `ang` currently use simple normalized UV geometry;
-  exact MilkDrop aspect-correct coordinate semantics remain a gap. Q registers,
+- Built-in `rad` and `ang` use stage-specific vertex interpolation (see
+  [SHADER_HUE_POLAR.md](SHADER_HUE_POLAR.md)). Q registers,
   random inputs, texture sizes, beat inputs and documented rotation inputs
   have been implemented in subsequent stages.
 - The shader translator output and CPU parser are testable without Vulkan.
