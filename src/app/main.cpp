@@ -13,17 +13,21 @@ int main(int argc, char** argv) {
         std::cerr << "[main] starting\n";
 
         std::string presetPath;
+        std::string presetDirectoryPath;
         unsigned meshCols = 64, meshRows = 48;
         unsigned auditFrames = 0;
         std::optional<unsigned> fpsLimitOverride;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             if (arg == "--help" || arg == "-h") {
-                std::cout << "Usage: milkdropvk [--preset path/to/file.milk] [--mesh 64x48] [--fps 60]\n"
+                std::cout << "Usage: milkdropvk [--preset path/to/file.milk | --preset-dir folder] [--mesh 64x48] [--fps 60]\n"
                           << "  --fps N   Frame-rate cap (0 = uncapped, 1..360 = FPS; default: 60).\n"
                           << "            Overrides MILKDROPVK_MAX_FPS when both are supplied.\n"
                           << "  --audit-frames N   Render N silent fixed-step frames, log selected pipelines, exit.\n"
-                          << "Drop .milk files onto the window or press R to reload.\n";
+                          << "  --preset-dir DIR   Start with the first .milk file in DIR.\n"
+                          << "Left / PageUp = previous preset; Right / PageDown = next.\n"
+                          << "Presets are ordered alphabetically within the selected directory, with wraparound.\n"
+                          << "Drop a .milk file to change directories; R reloads the current preset.\n";
                 return 0;
             }
             if (arg == "--fps" || arg.rfind("--fps=", 0) == 0) {
@@ -73,6 +77,12 @@ int main(int argc, char** argv) {
                     std::cerr << "Invalid --mesh dimensions: " << spec << '\n';
                     return 2;
                 }
+            } else if (arg == "--preset-dir") {
+                if (++i >= argc) {
+                    std::cerr << "--preset-dir requires a directory path\n";
+                    return 2;
+                }
+                presetDirectoryPath = argv[i];
             } else if (arg == "--preset") {
                 if (++i >= argc) {
                     std::cerr << "--preset requires a file path\n";
@@ -86,10 +96,15 @@ int main(int argc, char** argv) {
                 presetPath = arg;
             }
         }
+        if (!presetPath.empty() && !presetDirectoryPath.empty()) {
+            std::cerr << "--preset and --preset-dir cannot be used together\n";
+            return 2;
+        }
         if (auditFrames && presetPath.empty()) { std::cerr << "--audit-frames requires --preset\n"; return 2; }
         App app;
         app.setAuditFrames(auditFrames);
         app.setInitialPreset(presetPath);
+        app.setPresetDirectory(presetDirectoryPath);
         app.setMeshResolution(meshCols, meshRows);
         if (fpsLimitOverride) app.setFpsLimit(*fpsLimitOverride);
         std::cerr << "[main] created App\n";

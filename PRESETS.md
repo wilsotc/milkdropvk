@@ -15,7 +15,9 @@ ctest --test-dir build --output-on-failure
 ```
 
 Alternatively, drop a `.milk` file onto the SDL window; press **R** to
-reload the active file. The existing `1/2/3`, `Q/E`, `A/D`, `Z/X`, `F11`,
+reload the active file. Press **Left/Right** or **PageUp/PageDown** to browse
+all `.milk` files in its directory, with alphabetical wraparound; or start with
+`--preset-dir DIR`. See [PRESET_DIRECTORY_NAVIGATION.md](PRESET_DIRECTORY_NAVIGATION.md). The existing `1/2/3`, `Q/E`, `A/D`, `Z/X`, `F11`,
 and Escape controls still work. Manual warp adjustments are offsets from
 preset values. An invalid preset logs a reason and leaves the previous
 preset (or the original demo if none) active. The first preset is not loaded

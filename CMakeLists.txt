@@ -159,6 +159,11 @@ target_compile_options(preset_audit PRIVATE -Wall -Wextra -Wpedantic)
 # Standalone DSP tests need no running audio daemon or graphics device.
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(preset_directory_test tests/preset_directory_test.cpp)
+    target_include_directories(preset_directory_test PRIVATE src)
+    target_compile_options(preset_directory_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME preset_directory COMMAND preset_directory_test)
+
     add_executable(hdr_present_math_test tests/hdr_present_math_test.cpp)
     target_include_directories(hdr_present_math_test PRIVATE src)
     target_compile_options(hdr_present_math_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

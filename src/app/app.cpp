@@ -79,8 +79,23 @@ bool App::initialize() {
 
     host_.setMeshResolution(meshCols_, meshRows_);
     renderer_.setWarpGridDimensions(meshCols_, meshRows_);
-    if (!initialPreset_.empty()) {
-        if (!host_.loadPreset(initialPreset_) && auditFrames_) {
+    if (!presetDirectoryPath_.empty()) {
+        std::error_code error;
+        if (!presetDirectory_.open(presetDirectoryPath_, &error)) {
+            std::cerr << "[preset] cannot open directory " << presetDirectoryPath_
+                      << ": " << error.message() << '\n';
+            shutdown();
+            return false;
+        }
+        if (!cyclePreset(1)) {
+            std::cerr << "[preset] no loadable .milk files in " << presetDirectoryPath_ << '\n';
+            shutdown();
+            return false;
+        }
+    } else if (!initialPreset_.empty()) {
+        if (host_.loadPreset(initialPreset_)) {
+            presetDirectory_.selectLoaded(initialPreset_);
+        } else if (auditFrames_) {
             shutdown();
             return false;
         } // Nonfatal outside audit; preserve Vulkan demo on error.
@@ -140,9 +155,13 @@ void App::run() {
 				break;
 		}
         if (auto path = platform_.consumeDroppedPresetPath(); !path.empty()) {
-            host_.loadPreset(path);
+            if (host_.loadPreset(path)) presetDirectory_.selectLoaded(path);
         }
         if (platform_.consumeReloadPreset()) host_.reloadPreset();
+        const int presetStep = platform_.consumePresetStep();
+        for (int i = 0; i < std::abs(presetStep); ++i) {
+            if (!cyclePreset(presetStep > 0 ? 1 : -1)) break;
+        }
         const unsigned actions = platform_.consumeWarpDebugActions();
         if (actions & WarpToggleMesh) host_.toggleWarpMesh();
         if (actions & WarpToggleGrid) renderer_.toggleWarpGridOverlay();
@@ -264,6 +283,29 @@ void App::run() {
             }
         }
     }
+}
+
+bool App::cyclePreset(int direction) {
+    if (!presetDirectory_.active()) {
+        std::cerr << "[preset] no directory selected; start with --preset or --preset-dir, "
+                     "or drop a .milk file\n";
+        return false;
+    }
+    const auto candidates = presetDirectory_.candidates(direction);
+    if (candidates.empty()) {
+        std::cerr << "[preset] no other .milk files in " << presetDirectory_.directory() << '\n';
+        return false;
+    }
+    for (const auto& path : candidates) {
+        if (host_.loadPreset(path.string())) {
+            presetDirectory_.selectLoaded(path);
+            std::cerr << "[preset] " << (direction > 0 ? "next" : "previous")
+                      << ": " << path.filename().string() << '\n';
+            return true;
+        }
+    }
+    std::cerr << "[preset] no loadable alternative in " << presetDirectory_.directory() << '\n';
+    return false;
 }
 
 void App::shutdown() {

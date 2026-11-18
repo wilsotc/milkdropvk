@@ -61,6 +61,7 @@ void SdlPlatform::shutdown() {
 void SdlPlatform::pumpEvents(bool& running) {
     pendingDebugModeKey_ = DebugModeKey::None;
     pendingReloadPreset_ = false;
+    pendingPresetStep_ = 0;
     pendingWarpActions_ = 0;
 
     SDL_Event event;
@@ -97,6 +98,15 @@ void SdlPlatform::pumpEvents(bool& running) {
                     case SDLK_KP_2:
                         std::cerr << "[sdl] debug mode key -> SmoothedWaveform\n";
                         pendingDebugModeKey_ = DebugModeKey::SmoothedWaveform;
+                        break;
+
+                    case SDLK_LEFT:
+                    case SDLK_PAGEUP:
+                        if (pendingPresetStep_ > -32) --pendingPresetStep_;
+                        break;
+                    case SDLK_RIGHT:
+                    case SDLK_PAGEDOWN:
+                        if (pendingPresetStep_ < 32) ++pendingPresetStep_;
                         break;
 
                     case SDLK_r:
@@ -190,4 +200,8 @@ bool SdlPlatform::consumeReloadPreset() {
 
 unsigned SdlPlatform::consumeWarpDebugActions() {
     return std::exchange(pendingWarpActions_, 0u);
+}
+
+int SdlPlatform::consumePresetStep() {
+    return std::exchange(pendingPresetStep_, 0);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "milkdrop/plugin_host.h"
+#include "milkdrop/preset_directory.h"
 #include "platform/sdl_platform.h"
 #include "platform/pipewire_audio_capture.h"
 #include "renderer/vulkan/vk_renderer.h"
@@ -11,6 +12,7 @@
 class App {
 public:
     void setInitialPreset(std::string path) { initialPreset_ = std::move(path); }
+    void setPresetDirectory(std::string path) { presetDirectoryPath_ = std::move(path); }
     void setMeshResolution(unsigned cols, unsigned rows) {
         meshCols_ = cols; meshRows_ = rows;
     }
@@ -21,7 +23,10 @@ public:
     void shutdown();
 
 private:
+    bool cyclePreset(int direction);
+
     SdlPlatform platform_;
+    milkdropvk::PresetDirectory presetDirectory_;
     VkRenderer renderer_;
     PluginHost host_;
     PipeWireAudioCapture audioCapture_;
@@ -30,6 +35,7 @@ private:
     bool deterministicReplay_ = false;
     unsigned auditFrames_ = 0;
     std::string initialPreset_;
+    std::string presetDirectoryPath_;
     unsigned meshCols_ = 64;
     unsigned meshRows_ = 48;
     std::optional<unsigned> fpsLimitOverride_;

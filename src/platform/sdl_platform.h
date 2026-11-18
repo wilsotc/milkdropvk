@@ -52,6 +52,7 @@ public:
     unsigned consumeWarpDebugActions();
     std::string consumeDroppedPresetPath();
     bool consumeReloadPreset();
+    int consumePresetStep(); // -N: previous, +N: next
 
 private:
     SDL_Window* window_ = nullptr;
@@ -61,5 +62,6 @@ private:
     DebugModeKey pendingDebugModeKey_ = DebugModeKey::None;
     std::string pendingPresetPath_;
     bool pendingReloadPreset_ = false;
+    int pendingPresetStep_ = 0;
     unsigned pendingWarpActions_ = 0;
 };
