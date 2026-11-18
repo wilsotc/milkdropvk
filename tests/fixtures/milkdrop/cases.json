@@ -3820,6 +3820,46 @@
         }
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/reference_warp_global.milk",
+      "preset": "reference_warp_global.milk",
+      "feature": "Reference warp transformation",
+      "semantic_expectations": {
+        "feedback": {
+          "zoomExponent": 1.7,
+          "warpScale": 1.35,
+          "warpAnimSpeed": 0.65
+        },
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "hasPerPixel": false,
+          "hasGpuWarp": false
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/reference_warp_local.milk",
+      "preset": "reference_warp_local.milk",
+      "feature": "Reference warp transformation",
+      "semantic_expectations": {
+        "feedback": {
+          "zoomExponent": 1.7,
+          "warpScale": 1.35,
+          "warpAnimSpeed": 0.65
+        },
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "hasPerPixel": true,
+          "hasGpuWarp": true
+        }
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

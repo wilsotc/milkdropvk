@@ -41,6 +41,9 @@ struct PresetFeedback {
     float sx = 1.0f;
     float sy = 1.0f;
     float warp = 0.0f;
+    float zoomExponent = 1.0f;
+    float warpScale = 1.0f;
+    float warpAnimSpeed = 1.0f;
     float waveR = 0.9f;
     float waveG = 0.95f;
     float waveB = 1.0f;

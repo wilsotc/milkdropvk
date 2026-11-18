@@ -1,4 +1,5 @@
 #include "milkdrop/preset_script.h"
+#include "renderer/warp_uv_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,27 +18,23 @@ double value(const Vars& v, const char* name, double fallback) {
 double bounded(const Vars& v, const char* name, double lo, double hi, double fallback) {
     return std::clamp(value(v, name, fallback), lo, hi);
 }
-// Mirrors feedback.frag's uniform transform. The difference between pixel
-// and frame-level transforms is interpolated by mesh_feedback.frag.
+// Same preset transform as the fullscreen and generated mesh shaders.
 Point sampleUV(const Vars& v, double u, double w, const FrameInfo& frame,
-               double bass, double mid) {
-    const double cx = bounded(v, "cx", 0.0, 1.0, 0.5);
-    const double cy = bounded(v, "cy", 0.0, 1.0, 0.5);
-    const double px = (u - cx) / bounded(v, "sx", 0.1, 10.0, 1.0);
-    const double py = (w - cy) / bounded(v, "sy", 0.1, 10.0, 1.0);
-    const double zoom = std::max(0.1, bounded(v, "zoom", 0.1, 10.0, 1.0) + 0.012 * bass);
-    const double angle = bounded(v, "rot", -kPi, kPi, 0.0) + 0.006 * mid;
-    const double radius = std::hypot(px, py);
-    const double theta = std::atan2(py, px);
-    const double warp = bounded(v, "warp", 0.0, 10.0, 0.0);
-    const double distortion = 1.0 + 0.003 * warp *
-        std::sin(14.0 * radius - frame.timeSeconds * 0.7 + 5.0 * theta);
-    const double x = px * distortion / zoom;
-    const double y = py * distortion / zoom;
-    return {std::cos(angle) * x - std::sin(angle) * y + cx +
-                bounded(v, "dx", -0.5, 0.5, 0.0),
-            std::sin(angle) * x + std::cos(angle) * y + cy +
-                bounded(v, "dy", -0.5, 0.5, 0.0)};
+               const PresetFeedback& settings) {
+    WarpUvParameters p{};
+    p.time=frame.timeSeconds;
+    p.zoom=bounded(v,"zoom",0.1,10,1);
+    p.zoomExponent=bounded(v,"zoomexp",0.01,100,1);
+    p.rotation=bounded(v,"rot",-kPi,kPi,0);
+    p.dx=bounded(v,"dx",-0.5,0.5,0); p.dy=bounded(v,"dy",-0.5,0.5,0);
+    p.cx=bounded(v,"cx",0,1,0.5); p.cy=bounded(v,"cy",0,1,0.5);
+    p.sx=bounded(v,"sx",0.1,10,1); p.sy=bounded(v,"sy",0.1,10,1);
+    p.warp=bounded(v,"warp",-10,10,0);
+    p.warpScale=settings.warpScale; p.warpAnimSpeed=settings.warpAnimSpeed;
+    const auto a=warpAspect(frame.width,frame.height);
+    p.aspectX=a.u; p.aspectY=a.v;
+    const auto result=warpUvPreset({u,w},p);
+    return {result.u,result.v};
 }
 } // namespace
 
@@ -49,10 +46,8 @@ std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
     // Fixed maximum matches the renderer's bounded per-frame upload buffer.
     cols = std::clamp(cols, 2u, 128u);
     rows = std::clamp(rows, 2u, 96u);
-    const double audioBass = std::clamp(5.0 * 0.5 *
-        (double(sound.avg[0][0]) + sound.avg[1][0]), 0.0, 1.0);
-    const double audioMid = std::clamp(5.0 * 0.5 *
-        (double(sound.avg[0][1]) + sound.avg[1][1]), 0.0, 1.0);
+    (void)sound; // audio enters only via authored EEL variables
+    const auto aspect=warpAspect(frame.width,frame.height);
     const std::size_t width = std::size_t(cols) + 1;
     const std::size_t height = std::size_t(rows) + 1;
     std::vector<WarpMeshVertex> nodes(width * height);
@@ -67,10 +62,10 @@ std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
         for (unsigned i = 0; i <= cols; ++i) {
             const double x = double(i) / double(cols);
             Vars local = variables_;
-            local["x"] = x;
-            local["y"] = y;
-            local["rad"] = std::hypot(x - 0.5, y - 0.5);
-            local["ang"] = std::atan2(y - 0.5, x - 0.5);
+            const auto pos=warpMathPosition({x,y},aspect);
+            local["x"] = pos.u; local["y"] = pos.v;
+            local["rad"] = warpMathRadius({x,y},aspect);
+            local["ang"] = warpMathAngle({x,y},aspect);
             // CPU-only rand() fallback needs distinct deterministic values
             // per grid point, not one copied seed for every vertex. The
             // seed also varies across frames; pixel-local writes do not
@@ -80,8 +75,8 @@ std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
                 static_cast<std::uint32_t>(frame.frameIndex) * 0xc2b2ae35u;
             local["__md_rng_state"] = double(seed == 0 ? 1u : seed);
             perPixel_.execute(local);
-            const Point baseline = sampleUV(variables_, x, y, frame, audioBass, audioMid);
-            const Point modified = sampleUV(local, x, y, frame, audioBass, audioMid);
+            const Point baseline = sampleUV(variables_, x, y, frame, feedback_);
+            const Point modified = sampleUV(local, x, y, frame, feedback_);
             double du = modified.u - baseline.u;
             double dv = modified.v - baseline.v;
             if (!std::isfinite(du)) du = 0.0;

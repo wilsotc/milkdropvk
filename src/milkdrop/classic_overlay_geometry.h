@@ -136,10 +136,10 @@ inline std::vector<ShapeVertex> motionVectors(
     warp.dx = p.dx; warp.dy = p.dy;
     warp.cx = p.cx; warp.cy = p.cy;
     warp.sx = p.sx; warp.sy = p.sy; warp.warp = p.warp;
-    warp.audioBass = std::clamp(2.5 *
-        (double(sound.avg[0][0]) + sound.avg[1][0]), 0.0, 1.0);
-    warp.audioMid = std::clamp(2.5 *
-        (double(sound.avg[0][1]) + sound.avg[1][1]), 0.0, 1.0);
+    warp.zoomExponent=p.zoomExponent; warp.warpScale=p.warpScale; warp.warpAnimSpeed=p.warpAnimSpeed;
+    const auto aspect=warpAspect(frame.width,frame.height);
+    warp.aspectX=aspect.u; warp.aspectY=aspect.v;
+    (void)sound;
     const double minLength = 1.0 / frame.width;
     for (unsigned j = 0; j < rows; ++j) {
         for (unsigned i = 0; i < cols; ++i) {

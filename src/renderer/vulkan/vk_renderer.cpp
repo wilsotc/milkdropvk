@@ -1078,6 +1078,9 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
         ubo.style[0] = presetFeedback_.sx;
         ubo.style[1] = presetFeedback_.sy;
         ubo.style[2] = presetFeedback_.warp;
+        ubo.warpParams[0] = presetFeedback_.zoomExponent;
+        ubo.warpParams[1] = presetFeedback_.warpScale;
+        ubo.warpParams[2] = presetFeedback_.warpAnimSpeed;
     } else {
         ubo.feedback[0] = feedbackZoom_;
         ubo.feedback[1] = feedbackRotation_;
@@ -1152,6 +1155,11 @@ void VkRenderer::reportEffectiveUvMapping(const GlobalUniforms& ubo) const {
     params.cx = ubo.motion[2]; params.cy = ubo.motion[3];
     params.sx = ubo.style[0]; params.sy = ubo.style[1];
     params.warp = ubo.style[2];
+    params.preset = ubo.feedback[3] > 0.5f;
+    params.zoomExponent = ubo.warpParams[0]; params.warpScale = ubo.warpParams[1];
+    params.warpAnimSpeed = ubo.warpParams[2];
+    const auto aspect = warpAspect(ubo.resolution[0],ubo.resolution[1]);
+    params.aspectX = aspect.u; params.aspectY = aspect.v;
     params.audioBass = ubo.audio[0]; params.audioMid = ubo.audio[1];
     std::vector<WarpUvPoint> finalCoords(width * height);
     std::size_t outsideGlobal = 0, outsideFinal = 0;

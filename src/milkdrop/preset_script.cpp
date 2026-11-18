@@ -28,7 +28,7 @@ std::string lower(std::string s) {
 }
 std::string baseName(const std::string& key) {
     static const std::map<std::string, std::string> aliases{
-        {"fzoom", "zoom"}, {"frot", "rot"}, {"fdecay", "decay"},
+        {"fzoom", "zoom"}, {"fzoomexponent", "zoomexp"}, {"frot", "rot"}, {"fdecay", "decay"},
         {"fgammaadj", "gamma"},
         {"b1n", "blur1_min"}, {"b1x", "blur1_max"},
         {"b2n", "blur2_min"}, {"b2x", "blur2_max"},
@@ -51,7 +51,7 @@ std::string baseName(const std::string& key) {
     return key;
 }
 bool isParameter(const std::string& s) {
-    static const std::string names[] = {"zoom", "rot", "decay", "gamma",
+    static const std::string names[] = {"zoom", "zoomexp", "rot", "decay", "gamma",
         "blur1_min", "blur1_max", "blur2_min", "blur2_max",
         "blur3_min", "blur3_max", "blur1_edge_darken", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "darken_center", "invert", "brighten", "darken", "solarize",
         "ob_size", "ob_r", "ob_g", "ob_b", "ob_a",
@@ -186,7 +186,7 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     PresetScript candidate;
     auto& vars = candidate.base_;
     const PresetFeedback defaults{};
-    vars = {{"zoom", defaults.zoom}, {"rot", defaults.rot}, {"decay", defaults.decay},
+    vars = {{"zoom", defaults.zoom}, {"zoomexp", defaults.zoomExponent}, {"rot", defaults.rot}, {"decay", defaults.decay},
             {"gamma", defaults.gamma},
             {"blur1_min", defaults.blur1Min}, {"blur1_max", defaults.blur1Max},
             {"blur2_min", defaults.blur2Min}, {"blur2_max", defaults.blur2Max},
@@ -354,17 +354,18 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             // 'wave_r' and related static params are recognized below.
             if (!isParameter(key)) { ++skippedShaders; continue; }
         }
-        // fShader is a static blendable setting, not a registered per-frame
-        // EEL variable. Keep it out of the EEL namespace (a preset may use
-        // its own variable called shader or fshader).
-        if (key == "fshader") {
+        // These settings are static, not registered per-frame EEL variables.
+        // Keep their names independent of user-defined EEL variables.
+        if (key == "fshader" || key == "fwarpscale" || key == "fwarpanimspeed") {
             char* end = nullptr;
             const double numeric = std::strtod(val.c_str(), &end);
             if (end == val.c_str() || !trim(end).empty() || !std::isfinite(numeric)) {
                 error = "Invalid static value for " + key + " at line " + std::to_string(lineNumber);
                 return false;
             }
-            candidate.feedback_.classicHueAmount = bound(numeric, 0.f, 1.f, 0.f);
+            if (key == "fshader") candidate.feedback_.classicHueAmount = bound(numeric, 0.f, 1.f, 0.f);
+            else if (key == "fwarpscale") candidate.feedback_.warpScale = bound(numeric, 0.001f, 1000.f, 1.f);
+            else candidate.feedback_.warpAnimSpeed = bound(numeric, -1000.f, 1000.f, 1.f);
             continue;
         }
         const std::string normalized = baseName(key);
@@ -646,7 +647,8 @@ void PresetScript::refreshFeedback() {
     feedback_.cy = bound(get("cy"), 0.0f, 1.0f, 0.5f);
     feedback_.sx = bound(get("sx"), 0.1f, 10.0f, 1.0f);
     feedback_.sy = bound(get("sy"), 0.1f, 10.0f, 1.0f);
-    feedback_.warp = bound(get("warp"), 0.0f, 10.0f, 0.0f);
+    feedback_.warp = bound(get("warp"), -10.0f, 10.0f, 0.0f);
+    feedback_.zoomExponent = bound(get("zoomexp"), 0.01f, 100.f, 1.f);
     feedback_.waveR = bound(get("wave_r"), 0.0f, 1.0f, 1.0f);
     feedback_.waveG = bound(get("wave_g"), 0.0f, 1.0f, 1.0f);
     feedback_.waveB = bound(get("wave_b"), 0.0f, 1.0f, 1.0f);

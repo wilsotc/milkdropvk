@@ -14,4 +14,4 @@ mv_g=1
 mv_b=0
 mv_a=1
 warp_1=`shader_body { ret=tex2D(sampler_main,uv_orig).rgb; }
-per_pixel_1=dx=0.16*(2*x-1);
+per_pixel_1=dx=-0.16*(2*x-1);

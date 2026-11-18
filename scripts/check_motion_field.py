@@ -16,7 +16,7 @@ def green_fraction(image, lo, hi):
 
 
 def check(control, gpu, cpu):
-    # Anchors at 1/7 and 5/7; dx varies linearly with x, giving a
+    # Anchors at 1/7 and 5/7; negative dx varies linearly with x, giving a
     # leftward first line and a rightward second line. Identity fragment
     # warp isolates geometry from subsequent movement of the canvas.
     intervals = ((0.06,0.12), (0.735,0.77))

@@ -78,7 +78,7 @@ int main() {
     auto marker = p; marker.mvL = 0.0f;
     const auto dots = classic_overlay::motionVectors(marker, frame, quiet);
     assert(moving.size() == dots.size());
-    assert(moving[2].x > dots[2].x + 0.1f);
+    assert(moving[2].x < dots[2].x - 0.1f);
     // Independent quads cannot join adjacent vectors as LINE_STRIP would.
     assert(near(moving[0].a, 1.0));
     p.mvX = 3.5f; p.mvY = 2.5f; p.dx = 0;
@@ -103,7 +103,7 @@ int main() {
     assert(near(edge.u, 1) && near(edge.v, 1));
     PresetScript local;
     std::string localError;
-    assert(local.loadText("[preset00]\nzoom=1\nrot=0\nwarp=0\nmv_x=2.5\nmv_y=1.25\nmv_a=1\nper_pixel_1=dx=0.16*(2*x-1);\n", localError));
+    assert(local.loadText("[preset00]\nzoom=1\nrot=0\nwarp=0\nmv_x=2.5\nmv_y=1.25\nmv_a=1\nper_pixel_1=dx=-0.16*(2*x-1);\n", localError));
     local.update(frame, quiet);
     auto localMesh = local.buildWarpMesh(frame, quiet, 8, 6);
     auto localVectors = classic_overlay::motionVectors(local.feedback(), frame, quiet, localMesh, 8, 6);

@@ -44,7 +44,7 @@ int main() {
     ordered.update(frame,sound);
     const auto t = ordered.buildWarpMesh(frame,sound,4,4);
     assert(near(at(t,4,0,0).du,0));
-    assert(near(at(t,4,3,0).du,0.075));
+    assert(near(at(t,4,3,0).du,-0.075));
     assert(near(ordered.variable("q1"),0.4)); // no pixel side effects
 
     PresetScript audio;
@@ -53,7 +53,7 @@ int main() {
     audio.update(frame,sound);
     const auto nonzero = audio.buildWarpMesh(frame,sound,2,2);
     assert(nonzero.size()==24);
-    assert(near(at(nonzero,2,0,0).du,0.1 * std::sqrt(0.5)));
+    assert(near(at(nonzero,2,0,0).du,-0.1));
     assert(near(at(nonzero,2,1,1).du,0.0));
 
     // Unsupported per-pixel functions reject load; previous preset survives.
@@ -76,7 +76,7 @@ int main() {
     // even though the destination mesh remains a rectangular grid.
     PresetScript fold;
     assert(fold.loadText("[preset00]\nzoom=1\nrot=0\nwarp=0\n"
-                         "per_pixel_1=dx=0.5-2*x;\n", error));
+                         "per_pixel_1=dx=2*x-0.5;\n", error));
     fold.update(frame, sound);
     WarpMeshDiagnostics foldStats;
     fold.buildWarpMesh(frame, sound, 4, 4, &foldStats);
@@ -95,5 +95,18 @@ int main() {
     assert(limitedStats.maximumOffset <= 0.100001);
     assert(limitedStats.outsideUvNodes <= outsideStats.outsideUvNodes);
 
+    PresetScript radial;
+    assert(radial.loadText("[preset00]\nzoom=2\nrot=0\nwarp=0\nfZoomExponent=2\nfWarpScale=1.5\nfWarpAnimSpeed=0.25\nper_pixel_1=zoomexp=1;\n", error));
+    radial.update(frame,sound);
+    assert(near(radial.feedback().zoomExponent,2));
+    assert(near(radial.feedback().warpScale,1.5));
+    assert(near(radial.feedback().warpAnimSpeed,0.25));
+    auto radialMesh=radial.buildWarpMesh(frame,sound,4,4);
+    assert(near(at(radialMesh,4,0,0).du,-0.125));
+    assert(radial.hasGpuWarp());
+    assert(radial.loadText("[preset00]\n", error));
+    assert(near(radial.feedback().zoomExponent,1));
+    assert(near(radial.feedback().warpScale,1));
+    assert(near(radial.feedback().warpAnimSpeed,1));
     std::cout << "preset_warp_mesh_test passed\n";
 }

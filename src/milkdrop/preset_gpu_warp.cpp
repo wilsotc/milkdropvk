@@ -54,23 +54,10 @@ float mdIntMod(float x,float y) {
     return b == 0 ? 0.0 : float(a % b);
 }
 vec2 mdPresetUV(vec2 uv, float zoom,float rot,float dx,float dy,
-                float cx,float cy,float sx,float sy,float warp) {
-    cx=clamp(mdClean(cx),0.0,1.0);
-    cy=clamp(mdClean(cy),0.0,1.0);
-    sx=clamp(mdClean(sx),0.1,10.0);
-    sy=clamp(mdClean(sy),0.1,10.0);
-    zoom=max(0.1,clamp(mdClean(zoom),0.1,10.0)+0.012*mesh.controls.y);
-    rot=clamp(mdClean(rot),-3.1415926536,3.1415926536)+0.006*mesh.controls.z;
-    dx=clamp(mdClean(dx),-0.5,0.5);
-    dy=clamp(mdClean(dy),-0.5,0.5);
-    warp=clamp(mdClean(warp),0.0,10.0);
-    vec2 p=(uv-vec2(cx,cy))/vec2(sx,sy);
-    float rad=length(p);
-    float ang=atan(p.y,p.x);
-    float scale=1.0+0.003*warp*sin(14.0*rad-ubo.time*0.7+5.0*ang);
-    vec2 d=p*scale/zoom;
-    float c=cos(rot), s=sin(rot);
-    return vec2(c*d.x-s*d.y,s*d.x+c*d.y)+vec2(cx,cy)+vec2(dx,dy);
+                float cx,float cy,float sx,float sy,float warp,float zoomexp) {
+    return mdReferenceWarp(uv,clamp(mdClean(zoom),0.1,10.0),clamp(mdClean(zoomexp),0.01,100.0),
+        clamp(mdClean(rot),-3.1415926536,3.1415926536),clamp(vec2(mdClean(dx),mdClean(dy)),vec2(-0.5),vec2(0.5)),
+        clamp(vec2(mdClean(cx),mdClean(cy)),vec2(0),vec2(1)),clamp(vec2(mdClean(sx),mdClean(sy)),vec2(0.1),vec2(10)),clamp(mdClean(warp),-10.0,10.0));
 }
 void main() {
     int cols=max(2,int(ubo.meshDebug.x+0.5));
@@ -85,16 +72,16 @@ void main() {
     gl_Position=vec4(uv*2.0-1.0,0.0,1.0);
     vUV=uv;
 )GLSL";
-    const char* params[] = {"zoom","rot","dx","dy","cx","cy","sx","sy","warp"};
+    const char* params[] = {"zoom","rot","dx","dy","cx","cy","sx","sy","warp","zoomexp"};
     code << "    vec2 baseline=mdPresetUV(uv,";
-    for (std::size_t i=0;i<9;++i) {
+    for (std::size_t i=0;i<10;++i) {
         if (i) code << ',';
         code << "mesh.values[" << index(params[i]) << "].x";
     }
     code << ");\n";
     code << expressions;
     code << "    vec2 changed=mdPresetUV(uv,";
-    for (std::size_t i=0;i<9;++i) {
+    for (std::size_t i=0;i<10;++i) {
         if (i) code << ',';
         code << "v" << index(params[i]);
     }

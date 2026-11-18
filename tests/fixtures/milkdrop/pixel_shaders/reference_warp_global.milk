@@ -1,0 +1,21 @@
+[preset00]
+fGammaAdj=1
+fDecay=1
+fShader=0
+zoom=1.3
+fZoomExponent=1.7
+fWarpScale=1.35
+fWarpAnimSpeed=0.65
+rot=0.23
+cx=0.39
+cy=0.57
+sx=1.2
+sy=0.87
+dx=0.04
+dy=-0.03
+warp=2.4
+fWaveAlpha=0
+mv_a=0
+bDarkenCenter=0
+warp_1=`shader_body { ret=float3(uv,0); }
+comp_1=`shader_body { ret=GetPixel(uv); }

@@ -115,6 +115,9 @@ int main(int argc, char** argv) {
                   << "{\"feedback\":{"
                   << "\"zoom\":" << f.zoom
                   << ",\"rot\":" << f.rot
+                  << ",\"zoomExponent\":" << f.zoomExponent
+                  << ",\"warpScale\":" << f.warpScale
+                  << ",\"warpAnimSpeed\":" << f.warpAnimSpeed
                   << ",\"decay\":" << f.decay
                   << ",\"gamma\":" << f.gamma
                   << ",\"darkenCenter\":" << (f.darkenCenter ? "true" : "false")

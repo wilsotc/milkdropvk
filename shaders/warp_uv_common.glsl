@@ -22,9 +22,38 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 shaderRandPreset;
     mat4x3 shaderRotations[24];
     vec4 shaderHueCorners[4];
+    vec4 warpParams; // zoom exponent, warp scale, animation speed, reserved
 } ubo;
 
+vec2 mdWarpAspect() {
+    vec2 r=max(ubo.resolution,vec2(1.0));
+    return min(vec2(1.0),r/r.yx);
+}
+vec2 mdWarpPosition(vec2 uv) { return (uv-0.5)*mdWarpAspect()+0.5; }
+float mdWarpRadius(vec2 uv) {
+    vec2 a=mdWarpAspect();
+    return length((2.0*uv-1.0)*a)/length(a);
+}
+float mdWarpAngle(vec2 uv) {
+    vec2 p=mdWarpPosition(uv)-0.5;
+    if (p.x==0.0) return p.y>0.0 ? 1.57079632679 : (p.y<0.0 ? 4.71238898038 : 0.0);
+    float ang=atan(p.y,p.x);
+    return ang<0.0 ? ang+6.28318530718 : ang;
+}
+vec2 mdReferenceWarp(vec2 uv,float zoom,float zoomexp,float rot,vec2 shift,vec2 center,vec2 stretch,float warp) {
+    vec2 aspect=mdWarpAspect();
+    vec2 xy=vec2(2.0*uv.x-1.0,1.0-2.0*uv.y);
+    float z=clamp(pow(zoom,pow(zoomexp,2.0*mdWarpRadius(uv)-1.0)),0.0001,10000.0);
+    vec2 q=((mdWarpPosition(uv)-0.5)/z+0.5-center)/stretch+center;
+    float t=ubo.time*ubo.warpParams.z, k=1.0/ubo.warpParams.y;
+    vec4 f=vec4(11.68,8.77,10.54,11.49)+vec4(4,3,3,4)*cos(t*vec4(1.413,1.113,1.233,0.933)+vec4(10,7,3,5));
+    q+=0.0035*warp*vec2(sin(0.333*t+k*(xy.x*f.x-xy.y*f.w))+cos(0.753*t-k*(xy.x*f.y-xy.y*f.z)),
+                        cos(0.375*t-k*(xy.x*f.z+xy.y*f.y))+sin(0.825*t+k*(xy.x*f.x+xy.y*f.w)));
+    float c=cos(rot),s=sin(rot);
+    return (mat2(c,s,-s,c)*(q-center)+center-shift-0.5)/aspect+0.5;
+}
 vec2 globalWarpUV(vec2 uv) {
+    if (ubo.feedback.w>0.5) return mdReferenceWarp(uv,ubo.feedback.x,ubo.warpParams.x,ubo.feedback.y,ubo.motion.xy,ubo.motion.zw,ubo.style.xy,ubo.style.z);
     vec2 center = ubo.motion.zw;
     vec2 p = (uv - center) / max(ubo.style.xy, vec2(0.1));
     float zoom = max(ubo.feedback.x + 0.012 * ubo.audio.x, 0.1);

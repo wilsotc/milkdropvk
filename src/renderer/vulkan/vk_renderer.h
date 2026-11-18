@@ -99,12 +99,14 @@ private:
         float shaderRandPreset[4] = {};
         float shaderRotations[24][4][4] = {}; // 24 matrices, 4 padded columns each
         float shaderHueCorners[4][4] = {}; // TR, TL, BR, BL in UV space
+        float warpParams[4] = {1.f,1.f,1.f,0.f};
     };
-    static_assert(sizeof(GlobalUniforms) == 1968);
+    static_assert(sizeof(GlobalUniforms) == 1984);
     static_assert(offsetof(GlobalUniforms, shaderPreset) == 336);
     static_assert(offsetof(GlobalUniforms, shaderRandPreset) == 352);
     static_assert(offsetof(GlobalUniforms, shaderRotations) == 368);
     static_assert(offsetof(GlobalUniforms, shaderHueCorners) == 1904);
+    static_assert(offsetof(GlobalUniforms, warpParams) == 1968);
     static_assert(offsetof(GlobalUniforms, resolution) == 8);
     static_assert(offsetof(GlobalUniforms, audio) == 16);
     static_assert(offsetof(GlobalUniforms, feedback) == 32);

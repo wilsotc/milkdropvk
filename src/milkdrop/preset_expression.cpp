@@ -370,7 +370,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
     names.clear();
     if (empty()) { error = "no per-pixel equations"; return false; }
     std::set<std::string> all;
-    const char* params[] = {"zoom", "rot", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "time"};
+    const char* params[] = {"zoom", "rot", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "zoomexp", "time"};
     for (auto name : params) all.insert(name);
     std::function<void(const Node&)> collect = [&](const Node& node) {
         if (node.kind == Node::Kind::Variable) all.insert(node.name);
@@ -473,10 +473,10 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
     for (std::size_t i = 0; i < names.size(); ++i) {
         const auto& n = names[i];
         std::string source = "mesh.values[" + std::to_string(i) + "].x";
-        if (n == "x") source = "uv.x";
-        if (n == "y") source = "uv.y";
-        if (n == "rad") source = "length(uv - vec2(0.5))";
-        if (n == "ang") source = "atan(uv.y - 0.5, uv.x - 0.5)";
+        if (n == "x") source = "mdWarpPosition(uv).x";
+        if (n == "y") source = "mdWarpPosition(uv).y";
+        if (n == "rad") source = "mdWarpRadius(uv)";
+        if (n == "ang") source = "mdWarpAngle(uv)";
         out << "float v" << i << " = " << source << ";\n";
     }
     for (const auto& statement : statements_) {
