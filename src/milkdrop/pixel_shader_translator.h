@@ -84,7 +84,7 @@ inline bool validName(const std::string& s) {
 // Validate a component target rather than passing arbitrary HLSL member
 // assignment to GLSL, where a failed compilation would hide a common preset.
 inline unsigned shaderVectorWidth(std::string_view type) {
-    if (type == "float" || type == "half" || type == "bool") return 1;
+    if (type == "float" || type == "half") return 1;
     if (type == "float2" || type == "half2") return 2;
     if (type == "float3" || type == "half3") return 3;
     if (type == "float4" || type == "half4") return 4;
@@ -218,15 +218,24 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         }
         if (std::isdigit(c) || (c == '.' && i + 1 < source.size() &&
                                  std::isdigit(static_cast<unsigned char>(source[i + 1])))) {
-            // Numeric literals are copied unchanged. No hex or integer suffixes.
+            // The MilkDrop shader profile is floating-point (including bare
+            // decimal constants). Promote before evaluating arithmetic, not
+            // after it: float(1/5) is already too late in GLSL. Literal matrix
+            // indices are handled separately below and remain integers.
             const std::size_t begin = i;
-            while (i < source.size() && (std::isdigit(static_cast<unsigned char>(source[i])) || source[i] == '.')) ++i;
+            while (i < source.size() && std::isdigit(static_cast<unsigned char>(source[i]))) ++i;
+            if (i < source.size() && source[i] == '.') {
+                ++i;
+                while (i < source.size() && std::isdigit(static_cast<unsigned char>(source[i]))) ++i;
+            }
             if (i < source.size() && (source[i] == 'e' || source[i] == 'E')) {
                 ++i;
                 if (i < source.size() && (source[i] == '+' || source[i] == '-')) ++i;
                 while (i < source.size() && std::isdigit(static_cast<unsigned char>(source[i]))) ++i;
             }
-            result.append(source.substr(begin, i - begin));
+            const auto literal = source.substr(begin, i - begin);
+            result.append(literal);
+            if (literal.find_first_of(".eE") == std::string_view::npos) result += ".0";
             if (i < source.size() && (source[i] == 'f' || source[i] == 'F')) ++i;
             continue;
         }
@@ -247,7 +256,10 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             result += '[' + index + ']'; i = end + 1; continue;
         }
         if (c == '.' ) { swizzleNext = true; result += '.'; ++i; continue; }
-        if (std::string_view("+-*/%,?:<>=!&|").find(static_cast<char>(c)) != std::string_view::npos) {
+        if (c == '%') {
+            error = "shader remainder operator % is not translated; use fmod"; return false;
+        }
+        if (std::string_view("+-*/,?:<>=!&|").find(static_cast<char>(c)) != std::string_view::npos) {
             if ((c == '&' || c == '|') &&
                 (i + 1 >= source.size() || source[i + 1] != c)) {
                 error = "only && and || are supported"; return false;
@@ -269,6 +281,16 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
     // A shader can be a constant; this flag is only here to prevent unused warnings.
     (void)containsMainSample;
     return true;
+}
+
+// HLSL allows implicit scalar expansion and vector truncation at typed
+// assignment sites. GLSL constructors implement both, taking the leading
+// components when narrowing. Do not invent missing components or coerce
+// matrix expressions here (the HLSL/GLSL scalar-matrix rules differ).
+inline std::string coerceShaderValue(unsigned width, const std::string& value) {
+    if (width == 1) return "float(" + value + ")";
+    if (width >= 2 && width <= 4) return "vec" + std::to_string(width) + "(" + value + ")";
+    return value;
 }
 
 inline std::string matrixAndIntrinsicHelpers() {
@@ -480,7 +502,8 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             result += indent + scalarType(match[1]) + " " + name;
             if (match[3].matched) {
                 if (!translateExpression(match[3].str(), locals, converted, t.error, external, !returnType.empty())) return false;
-                result += " = " + converted;
+                result += " = " + (match[1].str() == "bool" ? "bool(" + converted + ")" :
+                    coerceShaderValue(localWidths[name], converted));
             }
             result += ";\n";
         } else if (std::regex_match(statement, match, assignment)) {
@@ -491,7 +514,11 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
                                       target, t.error)) return false;
             if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty())) return false;
-            result += indent + target + " " + match[3].str() + " " + converted + ";\n";
+            const auto name = match[1].str();
+            const unsigned width = match[2].matched ? unsigned(match[2].length()) :
+                (locals.contains(name) ? localWidths.at(name) : (name == "uv" ? 2u : 3u));
+            result += indent + target + " " + match[3].str() + " " +
+                coerceShaderValue(width, converted) + ";\n";
         } else {
             t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
         }

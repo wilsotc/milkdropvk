@@ -42,6 +42,43 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto conversions = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float a=1/5; float b=1f/4F; float2 uv2=q1.xx; "
+        "float3 c=tex2D(sampler_main,uv); float x=c; ret=q1; ret.gb+=a; "
+        "ret.r=c; ret+=float4(uv2,b,x); }");
+    assert(conversions.supported);
+    const auto warpConversions = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { uv=0.5; uv+=1/10; ret=tex2D(sampler_main,uv); }", true);
+    assert(warpConversions.supported);
+    assert(warpConversions.glsl.find("uv = vec2(0.5);") != std::string::npos);
+    assert(warpConversions.glsl.find("uv += vec2(1.0/10.0);") != std::string::npos);
+    assert(!milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret=1%2; }").supported);
+    assert(conversions.glsl.find("float a = float(1.0/5.0);") != std::string::npos);
+    assert(conversions.glsl.find("float b = float(1.0/4.0);") != std::string::npos);
+    assert(conversions.glsl.find("vec2 uv2 = vec2(q1.xx);") != std::string::npos);
+    assert(conversions.glsl.find("vec3 c = vec3(md_tex2D(sampler_main,uv));") != std::string::npos);
+    assert(conversions.glsl.find("float x = float(c);") != std::string::npos);
+    assert(conversions.glsl.find("ret = vec3(q1);") != std::string::npos);
+    assert(conversions.glsl.find("ret.gb += vec2(a);") != std::string::npos);
+    assert(conversions.glsl.find("ret.r = float(c);") != std::string::npos);
+    assert(conversions.glsl.find("ret += vec3(vec4(uv2,b,x));") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(conversions.glsl, "hlsl_type_conversions");
+    verifySpirv(warpConversions.glsl, "hlsl_type_conversions_warp");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        const auto path=std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_type_conversions.milk";
+        assert(preset.loadFile(path.string(),error));
+        assert(!preset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(preset.pixelShaders().composite,"hlsl_type_conversion_fixture");
+#endif
+    }
+#endif
     const auto diskVolume = milkdrop_shader::translate(Stage::Composite,
         "sampler sampler_pc_grid; sampler sampler_fc_volume; float4 texsize_volume; "
         "shader_body { ret=tex2D(sampler_pc_grid,uv).rgb+tex3D(sampler_fc_volume,float3(uv,0.5)).rgb*texsize_volume.z; }");
@@ -73,8 +110,8 @@ int main() {
         }
     )SHADER");
     assert(matrix.supported && matrix.error.empty());
-    assert(matrix.glsl.find("mat2x2 m = mat2x2(1,2,3,4)") != std::string::npos);
-    assert(matrix.glsl.find("mat3x2 n = mat3x2(1,2,3,4,5,6)") != std::string::npos);
+    assert(matrix.glsl.find("mat2x2 m = mat2x2(1.0,2.0,3.0,4.0)") != std::string::npos);
+    assert(matrix.glsl.find("mat3x2 n = mat3x2(1.0,2.0,3.0,4.0,5.0,6.0)") != std::string::npos);
     assert(matrix.glsl.find("vec2 md_mul(vec3 a, mat3x2 b) { return b*a; }") != std::string::npos);
     assert(matrix.glsl.find("vec3 md_mul(mat3x2 a, vec2 b) { return b*a; }") != std::string::npos);
     assert(matrix.glsl.find("mat2x4 md_mul(mat2x3 a, mat3x4 b) { return b*a; }") != std::string::npos);
@@ -141,7 +178,7 @@ int main() {
     assert(warp.supported && warp.error.empty());
     assert(warp.glsl.find("layout(location=1) in vec2 vUVOffset;") != std::string::npos);
     assert(warp.glsl.find("globalWarpUV(vUV) + vUVOffset") != std::string::npos);
-    assert(warp.glsl.find("vec3 c = md_tex2D(sampler_main, uv).xyz") != std::string::npos);
+    assert(warp.glsl.find("vec3 c = vec3(md_tex2D(sampler_main, uv).xyz)") != std::string::npos);
     assert(warp.glsl.find("outColor=vec4(clamp(ret") != std::string::npos);
     // Geiss documents composite-only overbrightening (ret *= 1.8), whereas
     // recursive warp always writes to an eight-bit clamped feedback canvas.
@@ -177,7 +214,7 @@ int main() {
           ret = ret*(1-ret)*10;
         })");
     assert(multilineComposite.supported);
-    assert(multilineComposite.glsl.find("ret = md_lerp(") != std::string::npos);
+    assert(multilineComposite.glsl.find("ret = vec3(md_lerp(") != std::string::npos);
     assert(multilineComposite.glsl.find("md_tex2D(sampler_main, uv_echo)") != std::string::npos);
     // A declaration initializer can also occupy multiple lines.
     const auto multilineDeclaration = milkdrop_shader::translate(Stage::Composite,
@@ -198,7 +235,7 @@ int main() {
     assert(screen.supported);
     assert(screen.glsl.find("vec2 uv = vUV;") != std::string::npos);
     assert(screen.glsl.find("+ vUVOffset") == std::string::npos);
-    assert(screen.glsl.find("vec3(1, .4, 1)") != std::string::npos);
+    assert(screen.glsl.find("vec3(1.0, .4, 1.0)") != std::string::npos);
     // Stage 15: writable UV and vector lvalues, without broadening global
     // EEL q-register or uv_orig mutation semantics.
     const auto channelOutput = milkdrop_shader::translate(Stage::Composite,
@@ -211,10 +248,10 @@ int main() {
         "shader_body { uv.x += 0.08; uv.y = uv_orig.y; "
         "ret=tex2D(sampler_main,uv).xyz; }");
     assert(channelOutput.supported && localOutput.supported && mutableUv.supported);
-    assert(channelOutput.glsl.find("ret.r = c.r*0.2;") != std::string::npos);
-    assert(channelOutput.glsl.find("ret.gb *= vec2(0.9,0.7);") != std::string::npos);
-    assert(localOutput.glsl.find("ret.rgb = c.rgb;") != std::string::npos);
-    assert(mutableUv.glsl.find("uv.x += 0.08;") != std::string::npos);
+    assert(channelOutput.glsl.find("ret.r = float(c.r*0.2);") != std::string::npos);
+    assert(channelOutput.glsl.find("ret.gb *= vec2(vec2(0.9,0.7));") != std::string::npos);
+    assert(localOutput.glsl.find("ret.rgb = vec3(c.rgb);") != std::string::npos);
+    assert(mutableUv.glsl.find("uv.x += float(0.08);") != std::string::npos);
 #ifdef MD_PIXEL_GLSLC
     verifySpirv(channelOutput.glsl, "channel_output");
     verifySpirv(localOutput.glsl, "local_swizzle");

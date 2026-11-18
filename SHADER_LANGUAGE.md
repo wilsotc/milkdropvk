@@ -36,9 +36,11 @@ This is not a complete HLSL compiler or C preprocessor. Remaining gaps include
 integer arithmetic/bitwise/ternary in #if, hexadecimal/octal and suffixed
 preprocessor integers, variadic macros, macro alias rescanning across expansion
 boundaries, overloaded/forward-declared/recursive helpers, global user-defined
-variables, in/out parameters, void helpers, loops, arrays, general implicit
-conversions, scalar swizzle, literal integer division in floating expressions,
-full expression typing, and matrix componentwise arithmetic. The GLSL compiler
+variables, in/out parameters, void helpers, loops, arrays, conversions in
+mixed-width subexpressions and helper call arguments, integer types and
+operators, matrix componentwise arithmetic and scalar swizzle writes. See
+[SHADER_TYPE_CONVERSIONS.md](SHADER_TYPE_CONVERSIONS.md) for explicit assignment
+conversions, scalar swizzle reads and floating-point decimal literal arithmetic. The GLSL compiler
 still validates argument/return types and control flow; successful translation
 alone is not proof of valid GPU code.
 

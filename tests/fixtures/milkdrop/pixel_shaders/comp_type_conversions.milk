@@ -1,0 +1,26 @@
+[preset00]
+fDecay=0.95
+fWaveAlpha=0
+per_frame_init_1=q1=0.25;
+comp_1=`float3 helper(float x) { return x; }
+comp_2=`shader_body {
+comp_3=` float a=1/5;
+comp_4=` float b=(2+3)/(4*5);
+comp_5=` float c=1f/4F;
+comp_6=` float3 splat=q1;
+comp_7=` float4 wide=float4(0.1,0.2,0.3,0.9);
+comp_8=` float3 narrow=wide;
+comp_9=` float2 pair=wide;
+comp_10=` float first=wide;
+comp_11=` float3 sw=q1.xxx;
+comp_12=` float4 sw2=(a+b).rrrr;
+comp_13=` float3 helperColor=helper(0.125);
+comp_14=` ret=0.25;
+comp_15=` ret.gb+=0.125;
+comp_16=` ret.r=wide;
+comp_17=` float e=abs(a-0.2)+abs(b-0.25)+abs(c-0.25)+length(splat-float3(0.25));
+comp_18=` e+=length(narrow-float3(0.1,0.2,0.3))+length(pair-float2(0.1,0.2))+abs(first-0.1);
+comp_19=` e+=length(sw-float3(0.25))+length(sw2-float4(0.45))+length(helperColor-float3(0.125));
+comp_20=` e+=length(ret-float3(0.1,0.375,0.375));
+comp_21=` ret=e<0.001 ? float3(0,1,0) : float3(1,0,0);
+comp_22=`}

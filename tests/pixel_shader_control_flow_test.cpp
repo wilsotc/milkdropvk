@@ -18,7 +18,7 @@ int main() {
         }
     )SHADER");
     assert(branch.supported);
-    assert(branch.glsl.find("if (bass > 1.2 && (frame > 1 || fps > 40))") != std::string::npos);
+    assert(branch.glsl.find("if (bass > 1.2 && (frame > 1.0 || fps > 40.0))") != std::string::npos);
     assert(branch.glsl.find("else {") != std::string::npos);
     assert(branch.glsl.find("? c*0.2 : c") != std::string::npos);
     assert(branch.glsl.find("float bass = ubo.shaderAudio.x") != std::string::npos);

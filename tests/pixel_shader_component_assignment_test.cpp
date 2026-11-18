@@ -42,13 +42,13 @@ int main() {
         "shader_body { float3 c=tex2D(sampler_main,uv).xyz; "
         "c.rg *= float2(0.2,0.7); ret = c; ret.b = 0.8; ret.xy += float2(0.1,0.2); }");
     assert(output.supported && output.error.empty());
-    assert(output.glsl.find("c.rg *= vec2(0.2,0.7);") != std::string::npos);
-    assert(output.glsl.find("ret.b = 0.8;") != std::string::npos);
-    assert(output.glsl.find("ret.xy += vec2(0.1,0.2);") != std::string::npos);
+    assert(output.glsl.find("c.rg *= vec2(vec2(0.2,0.7));") != std::string::npos);
+    assert(output.glsl.find("ret.b = float(0.8);") != std::string::npos);
+    assert(output.glsl.find("ret.xy += vec2(vec2(0.1,0.2));") != std::string::npos);
     const auto warp = milkdrop_shader::translate(Stage::Warp,
         "shader_body { uv.x += 0.08; uv.y = uv_orig.y; "
         "ret = tex2D(sampler_main,uv).xyz * 0.85; }");
-    assert(warp.supported && warp.glsl.find("uv.x += 0.08;") != std::string::npos);
+    assert(warp.supported && warp.glsl.find("uv.x += float(0.08);") != std::string::npos);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret.rr=float2(0.5,0.7); }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
