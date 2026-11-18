@@ -174,7 +174,10 @@ bool PresetScript::loadFile(const std::string& path, std::string& error) {
     in.seekg(0);
     std::string contents(static_cast<std::size_t>(size), '\0');
     if (!in.read(contents.data(), static_cast<std::streamsize>(contents.size()))) { error = "Unable to read preset: " + path; return false; }
-    return loadText(contents, error);
+    if (!loadText(contents, error)) return false;
+    if (!pixelShaders_.warpTextures.empty() || !pixelShaders_.compositeTextures.empty())
+        pixelShaders_.presetPath = path;
+    return true;
 }
 
 bool PresetScript::loadText(std::string_view source, std::string& error) {
@@ -421,6 +424,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             return;
         }
         regular = full.glsl;
+        if (stage == milkdrop_shader::Stage::Warp) candidate.pixelShaders_.warpTextures = full.textures;
+        else candidate.pixelShaders_.compositeTextures = full.textures;
         if (stage == milkdrop_shader::Stage::Warp)
             candidate.pixelShaders_.blurWarp = full.maxBlurLevel;
         else
@@ -431,6 +436,7 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             else {
                 candidate.warnings_.push_back("warp shader mesh translation unsupported: " + offset.error);
                 regular.clear();
+                candidate.pixelShaders_.warpTextures.clear();
                 candidate.pixelShaders_.blurWarp = 0;
             }
         }

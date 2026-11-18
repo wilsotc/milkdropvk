@@ -11,6 +11,7 @@ option(MILKDROPVK_USE_FFTW "Use the FFTW3f single-precision FFT when available" 
 find_package(Vulkan REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
+pkg_check_modules(SDL2_IMAGE QUIET IMPORTED_TARGET SDL2_image)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 find_package(Threads REQUIRED)
 
@@ -62,6 +63,12 @@ set(MILKDROPVK_SOURCES
 
 add_executable(milkdropvk ${MILKDROPVK_SOURCES})
 milkdropvk_audio_fft_backend(milkdropvk)
+if(SDL2_IMAGE_FOUND)
+    target_link_libraries(milkdropvk PRIVATE PkgConfig::SDL2_IMAGE)
+    target_compile_definitions(milkdropvk PRIVATE MILKDROPVK_HAVE_SDL_IMAGE=1)
+else()
+    message(STATUS "External texture decoder: SDL BMP only; install SDL2_image for JPG/PNG/TGA")
+endif()
 
 target_include_directories(milkdropvk PRIVATE
 	${SDL2_INCLUDE_DIRS}
@@ -299,6 +306,11 @@ if(BUILD_TESTING)
     endif()
     target_compile_definitions(pixel_shader_translation_test PRIVATE MD_MATRIX_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/milkdrop/pixel_shaders/comp_matrix_semantics.milk")
     add_test(NAME pixel_shader_translation COMMAND pixel_shader_translation_test)
+
+    add_executable(external_texture_test tests/external_texture_test.cpp)
+    target_include_directories(external_texture_test PRIVATE src)
+    target_compile_options(external_texture_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME external_texture COMMAND external_texture_test)
 
     add_executable(shader_preset_inputs_test tests/shader_preset_inputs_test.cpp)
     target_include_directories(shader_preset_inputs_test PRIVATE src)

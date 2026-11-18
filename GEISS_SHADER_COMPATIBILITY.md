@@ -70,8 +70,10 @@ use the visual test instead.
 |---|---|
 | Shader language | General typed expressions, scalar swizzle/splat, implicit conversions and integer literal division, matrix componentwise operations and lvalues, casts, helper functions, preprocessors, loops, broader control flow |
 | Automatic shader inputs | Original hue_shader and exact polar interpolation; verify original roam and rotation constants against released 2.25c source; timed progress if a timed playlist is added |
-| Texture sampling | Disk textures (including volumes), random texture selection, sampler prefixes for all texture types, original noise generation |
+| Texture sampling | DDS (2D and volumes), mipmap behavior, sampler prefixes for all built-in texture types, original noise generation; validate new external 2D texture support on GPU |
 | Preset behavior | Compare EEL scopes, audio and rendering against original 2.25c; authoring/debug controls, preset transitions |
 | HDR | Keep original SDR reference path; optional extended-range feedback is a separate enhancement |
 
 CPU tests do not establish actual Vulkan/SPIR-V validity or visual behavior.
+
+See [EXTERNAL_TEXTURES.md](EXTERNAL_TEXTURES.md) for the new disk texture implementation and its limitations.

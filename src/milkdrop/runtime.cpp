@@ -20,6 +20,9 @@ void MilkdropRuntime::shutdown() {
 bool MilkdropRuntime::loadPreset(const std::string& path, std::string& error) {
     if (!preset_.loadFile(path, error)) return false;
     currentPresetPath_ = path;
+    activePixelShaders_ = preset_.pixelShaders();
+    if (!activePixelShaders_.warpTextures.empty() || !activePixelShaders_.compositeTextures.empty())
+        activePixelShaders_.textureEpoch = ++textureEpoch_;
     shaderClock_.reload();
     return true;
 }
@@ -56,7 +59,7 @@ void MilkdropRuntime::toggleWarpMeshDiagnostics() {
 void MilkdropRuntime::render(IRenderer& renderer) {
     if (preset_.loaded()) {
         renderer.setPresetFeedback(preset_.feedback());
-        renderer.setPresetPixelShaders(preset_.pixelShaders());
+        renderer.setPresetPixelShaders(activePixelShaders_);
         renderer.setPresetShaderInputs(shaderInputs_);
         renderer.setPresetShaderQRegisters(preset_.shaderQRegisters());
         if (meshEnabled_ && preset_.hasPerPixel()) {

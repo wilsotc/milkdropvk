@@ -45,8 +45,8 @@ int main() {
         "shader_body { ret=tex2D(sampler_noise_hq,uv_orig).xyz; }").supported);
     assert(translate(Stage::Composite,
         "shader_body { ret=tex2D(sampler_noise_mq,uv_orig+rand_frame.xy).xyz; }").supported);
-    assert(!translate(Stage::Composite,
-        "sampler sampler_from_disk; shader_body { ret=tex2D(sampler_main,uv).xyz; }").supported);
+    assert(translate(Stage::Composite,
+        "sampler sampler_from_disk; shader_body { ret=tex2D(sampler_main,uv).xyz; }").textures.empty());
     for (auto type : {VolumeTexture::Low, VolumeTexture::High}) {
         const int dim = dimension(type);
         assert((type == VolumeTexture::Low ? dim == 32 : dim == 8));

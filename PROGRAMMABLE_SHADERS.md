@@ -45,8 +45,9 @@ The interactive UV diagnostic override still takes precedence over composite.
 ## Explicit limitations
 
 - **Not** a general HLSL parser: helper functions outside `shader_body`,
-  loops, preprocessor macros, general matrix expressions, arrays, arbitrary texture
-  samplers, and other resource bindings are not supported. Subsequent stages
+  loops, preprocessor macros, general matrix expressions, arrays, and arbitrary
+  resource bindings are not supported. Named 2D disk samplers are now available
+  (see [EXTERNAL_TEXTURES.md](EXTERNAL_TEXTURES.md)). Subsequent stages
   added braced branching, blur/noise textures and bounded matrix support. Rejected code is reported, not guessed or partially executed.
 - `sampler_main` remains bilinear repeat regardless of `bTexWrap`, consistent
   with MilkDrop 2's shader default. `sampler_fc_main` clamps to half-texel

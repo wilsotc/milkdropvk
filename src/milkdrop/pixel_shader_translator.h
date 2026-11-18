@@ -3,6 +3,7 @@
 // Deliberately bounded MilkDrop 2 shader_body -> Vulkan GLSL translator.
 // The subset is explicit: no source strings are executed as host code, and
 // unsupported HLSL is rejected instead of silently changing visual meaning.
+#include "milkdrop/external_texture.h"
 #include <algorithm>
 #include <cctype>
 #include <functional>
@@ -22,6 +23,7 @@ struct Translation {
     bool supported = false;
     std::string glsl;
     std::string error;
+    std::vector<ExternalTexture> textures;
     int maxBlurLevel = 0; // 0 = none; 1/2/3 = highest GetBlur function used
 };
 
@@ -132,7 +134,8 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
 // function, swizzle or previously declared local. Only a small math subset is
 // promised; GLSL compiler validation is still required at runtime.
 inline bool translateExpression(std::string_view source, const std::set<std::string>& locals,
-                                std::string& result, std::string& error) {
+                                std::string& result, std::string& error,
+                                const std::set<std::string>& external = {}) {
     static const std::set<std::string> allowed{
         "ret", "uv", "uv_orig", "rad", "ang", "time", "pi",
         "fps", "frame", "aspect", "pixelsx", "pixelsy",
@@ -190,7 +193,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                         return std::string_view("xyzwrgba").find(x) != std::string_view::npos;
                     })) { error = "unsupported member access: " + name; return false; }
                 swizzleNext = false;
-            } else if (!allowed.contains(name) && !locals.contains(name) && !validQ(name) && scalarType(name).empty()) {
+            } else if (!allowed.contains(name) && !external.contains(name) && !locals.contains(name) && !validQ(name) && scalarType(name).empty()) {
                 error = "unsupported shader identifier: " + name;
                 return false;
             }
@@ -342,15 +345,56 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     if (pos == std::string::npos) {
         t.error = "missing shader_body"; return t;
     }
-    // MilkDrop permits built-in sampler and texture-size declarations before
-    // shader_body. Accept known 2D/3D noise samplers here; arbitrary
-    // HLSL and external file-based samplers remain unsupported.
+    // MilkDrop permits sampler and texture-size declarations before shader_body.
+    // External 2D samplers receive explicit stage-local descriptor slots.
     const std::string prelude = trim(source.substr(0, pos));
-    static const std::regex noisePrelude(
-        R"(^(\s*(?:(?:float4|half4)\s+(?:texsize_noise_lq|texsize_noise_lq_lite|texsize_noise_mq|texsize_noise_hq)|sampler\s+(?:sampler_noise_lq|sampler_noise_lq_lite|sampler_noise_mq|sampler_noise_hq|sampler_noisevol_lq|sampler_noisevol_hq))\s*;\s*)*$)");
-    if (!std::regex_match(prelude, noisePrelude)) {
-        t.error = "unsupported declarations before shader_body"; return t;
+    std::set<std::string> external;
+    std::map<std::string, unsigned> sizeSlots;
+    std::set<std::string> declaredSizes;
+    static const std::regex samplerDecl(R"(^sampler\s+(sampler_[A-Za-z0-9_]+)$)");
+    static const std::regex sizeDecl(R"(^(?:float4|half4)\s+(texsize_[A-Za-z0-9_]+)$)");
+    for (std::size_t start = 0; start < prelude.size();) {
+        const auto end = prelude.find(';', start);
+        if (end == std::string::npos) { t.error = "missing declaration semicolon"; return t; }
+        const auto decl = trim(prelude.substr(start, end-start));
+        start = end+1;
+        std::smatch match;
+        if (std::regex_match(decl, match, samplerDecl)) {
+            const auto name = match[1].str();
+            std::string probe, ignored;
+            if (translateExpression(name, {}, probe, ignored)) continue; // built-in
+            auto texture = externalTexture(name);
+            if (texture.name.empty()) { t.error = "empty external texture name"; return t; }
+            if (!external.insert(name).second) { t.error = "duplicate external sampler"; return t; }
+            if (t.textures.size() == 64) {
+                t.error = "external declaration limit exceeded"; return t;
+            }
+            sizeSlots.try_emplace(textureSizeName(texture), static_cast<unsigned>(t.textures.size()));
+            t.textures.push_back(std::move(texture));
+        } else if (std::regex_match(decl, match, sizeDecl)) {
+            declaredSizes.insert(match[1].str());
+        } else { t.error = "unsupported declarations before shader_body"; return t; }
     }
+    for (const auto& name : declaredSizes) {
+        std::string probe, ignored;
+        if (translateExpression(name, {}, probe, ignored)) continue;
+        if (!sizeSlots.contains(name)) { t.error = "texsize without matching sampler: " + name; return t; }
+        external.insert(name);
+    }
+    // Ignore unused declarations: the original compiler optimizes these out.
+    const auto body = source.substr(pos);
+    const auto used = [&](const std::string& id) {
+        return std::regex_search(body, std::regex("\\b" + id + "\\b"));
+    };
+    std::erase_if(t.textures, [&](const ExternalTexture& texture) {
+        return !used(texture.sampler) && !used(textureSizeName(texture));
+    });
+    if (t.textures.size() > kExternalTextureSlots) {
+        t.error = "external sampler limit exceeded"; return t;
+    }
+    sizeSlots.clear();
+    for (unsigned i = 0; i < t.textures.size(); ++i)
+        sizeSlots.try_emplace(textureSizeName(t.textures[i]), i);
     const auto open = source.find('{', pos + 11);
     if (open == std::string::npos ||
         !trim(source.substr(pos + 11, open - (pos + 11))).empty()) {
@@ -386,14 +430,14 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             }
             // Every built-in, helper, constructor, and reserved identifier is protected.
             std::string probe, probeError;
-            if (translateExpression(name, {}, probe, probeError)) {
+            if (translateExpression(name, {}, probe, probeError, external)) {
                 t.error = "local shadows a shader builtin: " + name; return false;
             }
             locals.insert(name);
             localWidths[name] = shaderVectorWidth(match[1].str());
             result += indent + scalarType(match[1]) + " " + name;
             if (match[3].matched) {
-                if (!translateExpression(match[3].str(), locals, converted, t.error)) return false;
+                if (!translateExpression(match[3].str(), locals, converted, t.error, external)) return false;
                 result += " = " + converted;
             }
             result += ";\n";
@@ -401,7 +445,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             std::string target;
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
                                       target, t.error)) return false;
-            if (!translateExpression(match[4].str(), locals, converted, t.error)) return false;
+            if (!translateExpression(match[4].str(), locals, converted, t.error, external)) return false;
             result += indent + target + " " + match[3].str() + " " + converted + ";\n";
         } else {
             t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
@@ -438,7 +482,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 if (parentheses != 0) { t.error = "unterminated if condition"; return false; }
                 std::string condition;
                 if (!translateExpression(source.substr(start, cursor - start - 1),
-                                         locals, condition, t.error)) return false;
+                                         locals, condition, t.error, external)) return false;
                 skipWhitespace();
                 if (cursor >= source.size() || source[cursor] != '{') {
                     t.error = "if requires a braced body"; return false;
@@ -665,6 +709,25 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
 }
 #include "hdr_present.glsl"
 )GLSL";
+    if (!t.textures.empty()) {
+        std::string declarations, cases;
+        for (unsigned i = 0; i < t.textures.size(); ++i) {
+            const auto& texture = t.textures[i];
+            const auto index = std::to_string(i);
+            const auto image = "md_external_image_" + index;
+            declarations += "layout(set=0,binding=" + std::to_string(6+i) + ") uniform sampler2D " + image + ";\n";
+            declarations += "const int " + texture.sampler + "=" + std::to_string(11+i) + ";\n";
+            cases += "    if (samplerId == " + texture.sampler + ") return texture(" + image + ",coord);\n";
+        }
+        for (const auto& [name, slot] : sizeSlots) {
+            const auto image = "md_external_image_" + std::to_string(slot);
+            if (declaredSizes.contains(name)) declarations += "#define " + name +
+                " vec4(vec2(textureSize(" + image + ",0)),1.0/vec2(textureSize(" + image + ",0)))\n";
+        }
+        const auto at = t.glsl.find("vec4 md_tex2D(int samplerId, vec2 coord) {");
+        t.glsl.insert(at, declarations);
+        t.glsl.insert(at + declarations.size() + std::string("vec4 md_tex2D(int samplerId, vec2 coord) {\n").size(), cases);
+    }
     t.glsl += matrixAndIntrinsicHelpers();
     t.glsl += R"GLSL(void main() {
     vec2 uv_orig = vUV;

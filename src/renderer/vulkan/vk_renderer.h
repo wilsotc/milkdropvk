@@ -10,6 +10,7 @@
 #include "renderer/vulkan/gpu_timing_math.h"
 
 #include <array>
+#include <filesystem>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -303,6 +304,17 @@ private:
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
     };
 
+    struct ExternalImage {
+        VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+        VkSampler sampler = VK_NULL_HANDLE;
+    };
+    std::array<std::vector<ExternalImage>,2> externalImages_;
+    bool uploadExternalImage(ExternalImage&, const std::filesystem::path&, bool, bool);
+    void destroyExternalImage(ExternalImage&);
+    void destroyExternalImages();
+    std::array<bool,2> loadExternalImages(const PresetPixelShaders&);
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkRenderPass feedbackRenderPass_ = VK_NULL_HANDLE;
     std::array<FeedbackTarget, 2> feedbackTargets_{};

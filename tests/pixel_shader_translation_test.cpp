@@ -88,6 +88,28 @@ int main() {
     verifySpirv(matrixPreset.pixelShaders().composite, "hlsl_matrix_numerical_fixture");
 #endif
 #endif
+    const auto external = milkdrop_shader::translate(Stage::Composite,
+        "sampler sampler_pc_grid; float4 texsize_grid; "
+        "shader_body { ret=tex2D(sampler_pc_grid,uv*texsize_grid.zw).rgb; }");
+    assert(external.supported && external.textures.size() == 1);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(external.glsl, "external_texture");
+#endif
+
+#ifdef MD_MATRIX_FIXTURE
+    for (const auto* fixture : {"comp_external_texture.milk", "comp_random_texture.milk"}) {
+        PresetScript diskPreset;
+        std::string diskError;
+        const auto path = std::filesystem::path(MD_MATRIX_FIXTURE).parent_path() / fixture;
+        assert(diskPreset.loadFile(path.string(), diskError));
+        assert(!diskPreset.pixelShaders().composite.empty());
+        assert(!diskPreset.pixelShaders().compositeTextures.empty());
+        assert(diskPreset.pixelShaders().presetPath == path.string());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(diskPreset.pixelShaders().composite, fixture);
+#endif
+    }
+#endif
     const auto warp = milkdrop_shader::translate(Stage::Warp,
         "shader_body { float3 c = tex2D(sampler_main, uv).xyz; ret = c * 0.95; }", true);
     assert(warp.supported && warp.error.empty());

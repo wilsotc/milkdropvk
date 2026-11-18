@@ -9,6 +9,10 @@
 #include "renderer/warp_uv_math.h"
 
 #include <iostream>
+#include <memory>
+#ifdef MILKDROPVK_HAVE_SDL_IMAGE
+#include <SDL_image.h>
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -346,6 +350,7 @@ void VkRenderer::shutdown() {
 	}
 
     destroyPresetPixelPipelines();
+    destroyExternalImages();
     destroyCompositePipeline();
 	destroyShapePipeline();
 
@@ -521,9 +526,10 @@ void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
     compiledPresetWarp_.clear();
     compiledPresetMeshWarp_.clear();
     compiledPresetComposite_.clear();
+    const auto texturesReady = loadExternalImages(shaders);
     if (shaders.blurWarp > 0 && !blurAvailable_)
         std::cerr << "[shader] warp GetBlur unavailable; using classic warp\n";
-    if (!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() &&
+    if (texturesReady[0] && !shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() &&
         (shaders.blurWarp == 0 || blurAvailable_)) {
         if (compilePresetFragment(shaders.warpFullscreen, "preset_warp_fs") &&
             compilePresetFragment(shaders.warpMesh, "preset_warp_mesh")) {
@@ -559,7 +565,7 @@ void VkRenderer::setPresetPixelShaders(const PresetPixelShaders& shaders) {
     }
     if (shaders.blurComposite > 0 && !blurAvailable_)
         std::cerr << "[shader] composite GetBlur unavailable; using classic presentation\n";
-    if (!shaders.composite.empty() && (shaders.blurComposite == 0 || blurAvailable_)) {
+    if (texturesReady[1] && !shaders.composite.empty() && (shaders.blurComposite == 0 || blurAvailable_)) {
         if (compilePresetFragment(shaders.composite, "preset_composite")) {
             compiledPresetComposite_ = "preset_composite.frag.spv";
             if (!createFullscreenPipeline(compiledPresetComposite_.c_str(), renderPass_,
@@ -2160,6 +2166,166 @@ bool VkRenderer::initializeFeedbackImages() {
     return ok;
 }
 
+void VkRenderer::destroyExternalImage(ExternalImage& image) {
+    const auto device = context_.device();
+    if (image.sampler) vkDestroySampler(device, image.sampler, nullptr);
+    if (image.view) vkDestroyImageView(device, image.view, nullptr);
+    if (image.image) vkDestroyImage(device, image.image, nullptr);
+    if (image.memory) vkFreeMemory(device, image.memory, nullptr);
+    image = {};
+}
+
+void VkRenderer::destroyExternalImages() {
+    for (auto& stage : externalImages_) {
+        for (auto& image : stage) destroyExternalImage(image);
+        stage.clear();
+    }
+}
+
+bool VkRenderer::uploadExternalImage(ExternalImage& out, const std::filesystem::path& path,
+                                     bool point, bool clamp) {
+    const auto extension = milkdrop_shader::lowerTextureName(path.extension().string());
+    // DDS needs explicit format/volume/mipmap handling; do not reinterpret it.
+    if (extension == ".dds") return false;
+    std::error_code ec;
+    if (std::filesystem::file_size(path, ec) > 64u * 1024u * 1024u || ec) return false;
+    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)>;
+    Surface source(nullptr, SDL_FreeSurface);
+#ifdef MILKDROPVK_HAVE_SDL_IMAGE
+    // TGA has no magic; select the decoder by extension for those files.
+    if (extension == ".tga") {
+        if (auto* rw = SDL_RWFromFile(path.c_str(), "rb"))
+            source.reset(IMG_LoadTyped_RW(rw, 1, "TGA"));
+    } else source.reset(IMG_Load(path.c_str()));
+#else
+    if (extension == ".bmp") source.reset(SDL_LoadBMP(path.c_str()));
+#endif
+    if (!source || source->w <= 0 || source->h <= 0 || source->w > 4096 || source->h > 4096) return false;
+    Surface rgba(SDL_ConvertSurfaceFormat(source.get(), SDL_PIXELFORMAT_RGBA32, 0), SDL_FreeSurface);
+    if (!rgba) return false;
+    const auto w = static_cast<uint32_t>(rgba->w), h = static_cast<uint32_t>(rgba->h);
+    const VkDeviceSize bytes = VkDeviceSize(w) * h * 4;
+    const auto device = context_.device();
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    VkCommandPool pool = VK_NULL_HANDLE;
+    const auto cleanup = [&](bool ok) {
+        if (pool) vkDestroyCommandPool(device, pool, nullptr);
+        if (staging) vkDestroyBuffer(device, staging, nullptr);
+        if (stagingMemory) vkFreeMemory(device, stagingMemory, nullptr);
+        if (!ok) destroyExternalImage(out);
+        return ok;
+    };
+    if (!createBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                      staging, stagingMemory)) return cleanup(false);
+    void* mapped = nullptr;
+    if (vkMapMemory(device, stagingMemory, 0, bytes, 0, &mapped) != VK_SUCCESS) return cleanup(false);
+    if (SDL_LockSurface(rgba.get()) != 0) { vkUnmapMemory(device, stagingMemory); return cleanup(false); }
+    for (uint32_t y = 0; y < h; ++y)
+        std::memcpy(static_cast<char*>(mapped) + size_t(y)*w*4,
+                    static_cast<const char*>(rgba->pixels) + size_t(y)*rgba->pitch, size_t(w)*4);
+    SDL_UnlockSurface(rgba.get());
+    vkUnmapMemory(device, stagingMemory);
+    VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    image.imageType = VK_IMAGE_TYPE_2D;
+    image.format = VK_FORMAT_R8G8B8A8_UNORM; // original MilkDrop shader numeric colors, not sRGB decoding
+    image.extent = {w,h,1}; image.mipLevels = 1; image.arrayLayers = 1;
+    image.samples = VK_SAMPLE_COUNT_1_BIT; image.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    image.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (vkCreateImage(device, &image, nullptr, &out.image) != VK_SUCCESS) return cleanup(false);
+    VkMemoryRequirements req{};
+    vkGetImageMemoryRequirements(device, out.image, &req);
+    const auto type = findMemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (type == UINT32_MAX) return cleanup(false);
+    VkMemoryAllocateInfo mem{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    mem.allocationSize = req.size; mem.memoryTypeIndex = type;
+    if (vkAllocateMemory(device, &mem, nullptr, &out.memory) != VK_SUCCESS ||
+        vkBindImageMemory(device, out.image, out.memory, 0) != VK_SUCCESS) return cleanup(false);
+    VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    view.image = out.image; view.viewType = VK_IMAGE_VIEW_TYPE_2D; view.format = image.format;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    if (vkCreateImageView(device, &view, nullptr, &out.view) != VK_SUCCESS) return cleanup(false);
+    VkSamplerCreateInfo sampler{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    sampler.magFilter = sampler.minFilter = point ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+    sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = clamp ?
+        VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    if (vkCreateSampler(device, &sampler, nullptr, &out.sampler) != VK_SUCCESS) return cleanup(false);
+    VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    poolInfo.queueFamilyIndex = context_.graphicsQueueFamily();
+    if (vkCreateCommandPool(device, &poolInfo, nullptr, &pool) != VK_SUCCESS) return cleanup(false);
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    VkCommandBufferAllocateInfo alloc{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    alloc.commandPool = pool; alloc.commandBufferCount = 1; alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    if (vkAllocateCommandBuffers(device, &alloc, &cmd) != VK_SUCCESS) return cleanup(false);
+    VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if (vkBeginCommandBuffer(cmd, &begin) != VK_SUCCESS) return cleanup(false);
+    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    barrier.image = out.image; barrier.subresourceRange = view.subresourceRange;
+    barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 0,nullptr,0,nullptr,1,&barrier);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; copy.imageExtent = image.extent;
+    vkCmdCopyBufferToImage(cmd, staging, out.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    barrier.oldLayout = barrier.newLayout; barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0,0,nullptr,0,nullptr,1,&barrier);
+    if (vkEndCommandBuffer(cmd) != VK_SUCCESS) return cleanup(false);
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1; submit.pCommandBuffers = &cmd;
+    if (vkQueueSubmit(context_.graphicsQueue(),1,&submit,VK_NULL_HANDLE) != VK_SUCCESS) return cleanup(false);
+    return cleanup(vkQueueWaitIdle(context_.graphicsQueue()) == VK_SUCCESS);
+}
+
+std::array<bool,2> VkRenderer::loadExternalImages(const PresetPixelShaders& shaders) {
+    using namespace milkdrop_shader;
+    destroyExternalImages(); // caller waited for all previously submitted work
+    std::array<bool,2> ready{true,true};
+    if (shaders.warpTextures.empty() && shaders.compositeTextures.empty()) return ready;
+    const auto parent = std::filesystem::path(shaders.presetPath).parent_path();
+    const char* configured = std::getenv("MILKDROPVK_TEXTURE_DIR");
+    const auto global = textureFiles(configured && *configured ? std::filesystem::path(configured) :
+                                      std::filesystem::path("textures"));
+    const auto local = textureFiles(parent.empty() ? std::filesystem::path(".") : parent);
+    std::mt19937 rng(std::random_device{}());
+    std::map<std::string,std::filesystem::path> selected;
+    for (unsigned stage = 0; stage < 2; ++stage) {
+        const auto& requests = stage == 0 ? shaders.warpTextures : shaders.compositeTextures;
+        auto& images = externalImages_[stage];
+        for (const auto& request : requests) {
+            const auto key = lowerTextureName(request.name);
+            const bool random = randomTextureName(key);
+            auto candidates = random ? randomTextureCandidates(key,global) : namedTextureCandidates(key,global,local);
+            if (auto found = selected.find(key); found != selected.end()) candidates = {found->second};
+            else if (random) std::shuffle(candidates.begin(),candidates.end(),rng);
+            ExternalImage image;
+            bool loaded = false;
+            for (const auto& path : candidates) {
+                if (uploadExternalImage(image,path,request.point,request.clamp)) {
+                    selected[key] = path;
+                    std::cerr << "[texture] " << request.sampler << " -> " << path << '\n';
+                    loaded = true; break;
+                }
+            }
+            if (!loaded) {
+                std::cerr << "[texture] " << request.sampler << " missing or unsupported; using classic "
+                          << (stage == 0 ? "warp" : "composite") << '\n';
+                for (auto& prior : images) destroyExternalImage(prior);
+                images.clear(); ready[stage] = false; break;
+            }
+            images.push_back(image);
+        }
+    }
+    return ready;
+}
+
 void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
                                                std::uint32_t readIndex,
                                                std::uint32_t writeIndex) {
@@ -2212,6 +2378,31 @@ void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
     if (blurAvailable_)
         vkUpdateDescriptorSets(context_.device(), static_cast<std::uint32_t>(blurWrites.size()),
                                blurWrites.data(), 0, nullptr);
+    // Every descriptor is initialized, including unused bindings. Live textures
+    // are immutable until device idle on preset replacement; swapchain resize
+    // only recreates the feedback images used as unused-slot placeholders.
+    constexpr auto slots = milkdrop_shader::kExternalTextureSlots;
+    std::array<VkDescriptorImageInfo, 3 * slots> externalInfos{};
+    std::array<VkWriteDescriptorSet, 3 * slots> externalWrites{};
+    for (unsigned stage = 0; stage < 3; ++stage) {
+        for (unsigned slot = 0; slot < slots; ++slot) {
+            const auto index = stage * slots + slot;
+            auto& info = externalInfos[index];
+            info = {feedbackRepeatSampler_, views[stage], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            if (stage < 2 && slot < externalImages_[stage].size()) {
+                const auto& texture = externalImages_[stage][slot];
+                info = {texture.sampler, texture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            }
+            auto& write = externalWrites[index];
+            write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            write.dstSet = sets[stage];
+            write.dstBinding = 6 + slot;
+            write.descriptorCount = 1;
+            write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            write.pImageInfo = &info;
+        }
+    }
+    vkUpdateDescriptorSets(context_.device(), static_cast<uint32_t>(externalWrites.size()), externalWrites.data(), 0, nullptr);
 }
 
 bool VkRenderer::createFramebuffers() {
@@ -2249,7 +2440,7 @@ void VkRenderer::destroyFramebuffers() {
 }
 
 bool VkRenderer::createDescriptorSetLayout() {
-    std::array<VkDescriptorSetLayoutBinding, 6> bindings{};
+    std::array<VkDescriptorSetLayoutBinding, 6 + milkdrop_shader::kExternalTextureSlots> bindings{};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[0].descriptorCount = 1;
@@ -2262,7 +2453,7 @@ bool VkRenderer::createDescriptorSetLayout() {
     bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[2].descriptorCount = 1;
     bindings[2].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-    for (std::uint32_t binding = 3; binding <= 5; ++binding) {
+    for (std::uint32_t binding = 3; binding < bindings.size(); ++binding) {
         bindings[binding].binding = binding;
         bindings[binding].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         bindings[binding].descriptorCount = 1;
@@ -2284,7 +2475,7 @@ void VkRenderer::destroyDescriptorSetLayout() {
 bool VkRenderer::createDescriptorPool() {
     std::array<VkDescriptorPoolSize, 2> sizes{};
     sizes[0] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxFramesInFlight * 6};
-    sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 3 * 4};
+    sizes[1] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxFramesInFlight * 3 * (4 + milkdrop_shader::kExternalTextureSlots)};
     VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     info.maxSets = kMaxFramesInFlight * 3;
     info.poolSizeCount = static_cast<std::uint32_t>(sizes.size());
