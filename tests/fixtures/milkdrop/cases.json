@@ -2090,6 +2090,22 @@
     },
     {
       "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_comparison_masks.milk",
+      "preset": "comp_comparison_masks.milk",
+      "feature": "HLSL Boolean masks, matrix result widths and luminance",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU numerical green fixture"
+    },
+    {
+      "group": "pixel_shaders",
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_mixed_expression_widths.milk",
       "preset": "comp_mixed_expression_widths.milk",
       "feature": "HLSL mixed-width arithmetic and intrinsic conversions",

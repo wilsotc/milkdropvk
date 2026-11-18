@@ -427,6 +427,7 @@ float md_pow(float a, float b) { return pow(a,b); }
                         const std::string& a, const std::string& b, const std::string& expression) {
         out += result + " " + name + "(" + a + " a, " + b + " b) { return " + expression + "; }\n";
     };
+    out += "float md_lum(vec2 c) { return dot(c, vec2(0.32, 0.49)); }\n";
     out += "float md_lum(vec4 c) { return md_lum(c.rgb); }\n";
     out += "float md_lum(float c) { return md_lum(vec3(c)); }\n";
     const auto widthType=[](unsigned w){return w==1?std::string("float"):"vec"+std::to_string(w);};
@@ -803,7 +804,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     const auto translateTyped = [&](std::string_view expression, const std::set<std::string>& localNames,
                                     std::string& result, std::string& error,
                                     const std::set<std::string>& extra, bool helper, bool integer,
-                                    const std::map<std::string,std::string>& names) {
+                                    const std::map<std::string,std::string>& names, bool condition=false) {
         if (!translateExpression(expression,localNames,result,error,extra,helper,integer,names)) return false;
         auto types=helperResultTypes;
         for (const auto* name : {"rad","ang","time","pi","fps","frame","pixelsx","pixelsy","bass","mid","treb","vol","bass_att","mid_att","treb_att","vol_att","progress","blur1_min","blur1_max","blur2_min","blur2_max","blur3_min","blur3_max","blur1_edge_darken"})
@@ -817,7 +818,9 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             const auto colon=entry.find(':',14);
             if(colon!=std::string::npos)types["md_array_"+entry.substr(14,colon-14)]=expressionType(entry.substr(colon+1));
         }
-        lowerExpressionWidths(result,types);
+        for (const auto* prefix : {"rot_s","rot_d","rot_f","rot_vf","rot_uf","rot_rand"})
+            for(unsigned i=1;i<=4;++i)types[std::string(prefix)+std::to_string(i)]={4,'m',3};
+        lowerExpressionWidths(result,types,condition);
         return true;
     };
     const auto isInt = [&](const std::string& name) {
@@ -1027,7 +1030,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto rawCondition=source.substr(start,cursor-start-1);
                 if (trim(rawCondition).empty()) { t.error="empty if condition"; return false; }
                 if (!translateTyped(rawCondition, locals, condition, t.error, external,
-                                         !returnType.empty(),integerCondition(rawCondition),aliases)) return false;
+                                         !returnType.empty(),integerCondition(rawCondition),aliases,true)) return false;
                 const auto saved = locals;
                 const auto savedWidths = localWidths;
                 const auto savedTypes = localTypes;
@@ -1102,7 +1105,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 if (rawCondition.empty()) {
                     if (!isFor) { t.error="empty while condition"; return false; }
                     condition="true";
-                } else if (!translateTyped(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition),aliases)) return false;
+                } else if (!translateTyped(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition),aliases,true)) return false;
                 if (isFor && !translateClause(clauses[2],false,step)) return false;
                 usesLoops=true;
                 ++loopDepth;

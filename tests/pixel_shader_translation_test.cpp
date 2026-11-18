@@ -42,6 +42,38 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto masks=milkdrop_shader::translate(Stage::Composite,R"(
+        shader_body {
+            float2x2 m={1,0,0,1}; float2 a=float2(0.25,0.5);
+            float3 b=float3(0.125,0.25,99);
+            float2 d=mul(a,m)+b;
+            float3 c=float3(0.25,0.5,0.75); c *= (c>=0.5);
+            float3 mask=c>=0.5;
+            float3 selected=(mask>0)?float3(0.2,0.4,0.6):0.1;
+            int both=(0.25>0)*(0.75>0.5);
+            if(both) { ret=selected+float3(d,lum(a)); }
+        })");
+    assert(masks.supported);
+    assert(masks.glsl.find("md_mul(a,m)+vec2(b)")!=std::string::npos);
+    assert(masks.glsl.find("greaterThanEqual(c,vec3(0.5))")!=std::string::npos);
+    assert(masks.glsl.find("if (bool(both))")!=std::string::npos);
+    assert(masks.glsl.find("mix(vec3(0.1),vec3(0.2,0.4,0.6),")!=std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(masks.glsl,"comparison_masks");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset; std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_comparison_masks.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() && !shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"comparison_masks_warp");
+        verifySpirv(shaders.warpMesh,"comparison_masks_mesh");
+        verifySpirv(shaders.composite,"comparison_masks_comp");
+#endif
+    }
+#endif
     const auto mixed=milkdrop_shader::translate(Stage::Composite,R"(
         float4 wide(float x) { return float4(x,2*x,3*x,99); }
         shader_body {

@@ -1,0 +1,23 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+warp_1=`shader_body {
+warp_2=` float2x2 m={1,0,0,1}; float2 a=float2(0.25,0.5);
+warp_3=` float3 b=float3(0.125,0.25,99);
+warp_4=` float2 d=mul(a,m)+b;
+warp_5=` ret=float3(d,lum(float2(0.25,0.5)));
+warp_6=`}
+comp_1=`shader_body {
+comp_2=` float3 c=float3(0.25,0.5,0.75);
+comp_3=` float3 mask=c>=0.5; c *= (c>=0.5);
+comp_4=` float3 selected=(mask>0)?float3(0.2,0.4,0.6):0.1;
+comp_5=` float3 b=float3(1,2,3)*(0.5<1);
+comp_6=` int both=(0.25>0)*(0.75>0.5); int zero=(0.25>0.5)*(0.75>0.5);
+comp_7=` float v=0; if(both) {v+=0.25;} if(zero) {v+=10;}
+comp_8=` float3 canvas=GetPixel(float2(0.5,0.5));
+comp_9=` float error=length(c-float3(0,0.5,0.75))+length(mask-float3(0,1,1));
+comp_10=` error+=length(selected-float3(0.1,0.4,0.6))+length(b-float3(1,2,3));
+comp_11=` error+=abs(v-0.25)+abs(both-1)+abs(zero);
+comp_12=` error+=length(canvas-float3(0.375,0.75,0.325));
+comp_13=` ret=error<0.015?float3(0,1,0):float3(1,0,0);
+comp_14=`}
