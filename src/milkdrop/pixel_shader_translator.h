@@ -4,6 +4,7 @@
 // The subset is explicit: no source strings are executed as host code, and
 // unsupported HLSL is rejected instead of silently changing visual meaning.
 #include "milkdrop/external_texture.h"
+#include "milkdrop/pixel_shader_noise_math.h"
 #include "milkdrop/shader_preprocessor.h"
 #include <algorithm>
 #include <cctype>
@@ -143,9 +144,6 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "true", "false",
         "sampler_main", "sampler_fw_main", "sampler_fc_main",
         "sampler_pw_main", "sampler_pc_main", "texsize",
-        "sampler_noise_lq", "sampler_noise_lq_lite", "sampler_noise_mq", "sampler_noise_hq",
-        "sampler_noisevol_lq", "sampler_noisevol_hq",
-        "texsize_noise_lq", "texsize_noise_lq_lite", "texsize_noise_mq", "texsize_noise_hq",
         "rand_frame", "rand_preset", "progress", "roam_cos", "roam_sin", "slow_roam_cos", "slow_roam_sin",
         "_qa", "_qb", "_qc", "_qd", "_qe", "_qf", "_qg", "_qh",
         "mul", "transpose", "cross", "lum", "rsqrt",
@@ -361,15 +359,15 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         for (auto it = names; it != std::sregex_iterator{}; ++it) {
             const auto fn = (*it)[1].str(), sampler = (*it)[2].str();
-            const bool volume = sampler == "sampler_noisevol_lq" ||
-                                sampler == "sampler_noisevol_hq";
+            const auto* builtin = sampler.starts_with("sampler_") ? noise::spec(externalTexture(sampler).name) : nullptr;
+            const bool volume = builtin && builtin->volume();
             const bool wantsVolume = fn == "tex3D";
             auto [found, inserted] = samplerDimensions.try_emplace(sampler, wantsVolume);
             if (!inserted && found->second != wantsVolume) {
                 t.error = "sampler used with inconsistent dimensions: " + sampler; return t;
             }
             std::string probe, ignored;
-            if (wantsVolume && !volume && translateExpression(sampler, {}, probe, ignored)) {
+            if (wantsVolume && !volume && (builtin || translateExpression(sampler, {}, probe, ignored))) {
                 t.error = "tex3D requires a volume sampler: " + sampler; return t;
             }
             if (fn == "tex2D" && volume) {
@@ -424,7 +422,8 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             std::string probe, ignored;
             if (translateExpression(name, {}, probe, ignored)) continue; // built-in
             auto texture = externalTexture(name);
-            texture.volume = samplerDimensions.contains(name) && samplerDimensions.at(name);
+            const auto* builtin = noise::spec(texture.name);
+            texture.volume = builtin ? builtin->volume() : (samplerDimensions.contains(name) && samplerDimensions.at(name));
             if (texture.name.empty()) { t.error = "empty external texture name"; return t; }
             if (!external.insert(name).second) { t.error = "duplicate external sampler"; return t; }
             if (t.textures.size() == 64) {
@@ -435,6 +434,26 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         } else if (std::regex_match(decl, match, sizeDecl)) {
             declaredSizes.insert(match[1].str());
         } else { t.error = "unsupported declarations before shader_body"; return t; }
+    }
+    // Built-in noise samplers and size uniforms do not require declarations.
+    auto registerNoise = [&](const std::string& name) {
+        auto texture = externalTexture(name);
+        const auto* builtin = noise::spec(texture.name);
+        if (!builtin || external.contains(name)) return;
+        texture.volume = builtin->volume();
+        external.insert(name);
+        sizeSlots.try_emplace(textureSizeName(texture), static_cast<unsigned>(t.textures.size()));
+        t.textures.push_back(std::move(texture));
+    };
+    for (const auto& [name, volume] : samplerDimensions) {
+        if (name.starts_with("sampler_")) registerNoise(name);
+    }
+    for (const auto& builtin : noise::specs) {
+        const std::string name(builtin.name), sizeName="texsize_"+name;
+        if (std::regex_search(source, std::regex("\\b"+sizeName+"\\b"))) {
+            if (!sizeSlots.contains(sizeName)) registerNoise("sampler_"+name);
+            declaredSizes.insert(sizeName);
+        }
     }
     for (const auto& name : declaredSizes) {
         std::string probe, ignored;
@@ -451,8 +470,10 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     std::erase_if(t.textures, [&](const ExternalTexture& texture) {
         return !used(texture.sampler) && !used(textureSizeName(texture));
     });
-    if (t.textures.size() > kExternalTextureSlots) {
-        t.error = "external sampler limit exceeded"; return t;
+    const auto diskCount = std::count_if(t.textures.begin(),t.textures.end(),
+        [](const auto& texture){return !noise::spec(texture.name);});
+    if (diskCount > 8 || t.textures.size() > kExternalTextureSlots) {
+        t.error = "texture sampler limit exceeded (8 disk, 12 total)"; return t;
     }
     sizeSlots.clear();
     for (unsigned i = 0; i < t.textures.size(); ++i)
@@ -796,15 +817,7 @@ const int sampler_fw_main=1;
 const int sampler_fc_main=2;
 const int sampler_pw_main=3;
 const int sampler_pc_main=4;
-const int sampler_noise_lq=5;
-const int sampler_noise_lq_lite=6;
-const int sampler_noise_mq=7;
-const int sampler_noise_hq=8;
-const int sampler_noisevol_lq=9;
-const int sampler_noisevol_hq=10;
-// Noise texel values are generated deterministically from their integer
-// coordinates; they remain stable across frames, just like a static texture.
-// This avoids a new descriptor while retaining wrapped bilinear UV sampling.
+// Hash retained for frame random uniforms. Built-in noise uses image samplers.
 uint md_noiseHash(uint x) {
     x ^= x >> 16u;
     x *= 0x7feb352du;
@@ -816,66 +829,8 @@ uint md_noiseHash(uint x) {
 float md_noise01(uint value) {
     return float(value & 0x00ffffffu) / 16777215.0;
 }
-vec4 md_noiseTexel(ivec2 coord, int size, uint salt) {
-    ivec2 wrapped = ((coord % size) + size) % size;
-    uvec2 index = uvec2(wrapped);
-    uint base = md_noiseHash((index.x * 0x9e3779b9u) ^
-                             (index.y * 0x85ebca6bu) ^ salt);
-    return vec4(md_noise01(md_noiseHash(base + 1u * 0xc2b2ae35u)),
-                md_noise01(md_noiseHash(base + 2u * 0xc2b2ae35u)),
-                md_noise01(md_noiseHash(base + 3u * 0xc2b2ae35u)),
-                md_noise01(md_noiseHash(base + 4u * 0xc2b2ae35u)));
-}
-vec4 md_noiseSample(vec2 coord, int size, uint salt) {
-    // Texel centers are (i+0.5)/size, as for a linear-filtered Vulkan image.
-    // Wrap normalized UVs *before* conversion to int to avoid int overflow
-    // on large preset UV offsets.
-    vec2 point = fract(coord) * float(size) - vec2(0.5);
-    ivec2 cell = ivec2(floor(point));
-    vec2 f = fract(point);
-    vec4 bottom = mix(md_noiseTexel(cell, size, salt),
-                      md_noiseTexel(cell + ivec2(1,0), size, salt), f.x);
-    vec4 top = mix(md_noiseTexel(cell + ivec2(0,1), size, salt),
-                   md_noiseTexel(cell + ivec2(1,1), size, salt), f.x);
-    return mix(bottom, top, f.y);
-}
-// Built-in 3D volume-noise approximation (LQ 32^3, HQ 8^3).
-// Each channel uses a stable 32-bit integer hash, wrapping on all 3 axes.
-// Trilinear interpolation is performed at the texel-center convention.
-// This is not the byte-identical original MilkDrop randomized volume.
-vec4 md_noiseVolumeTexel(ivec3 coord, int size, uint salt) {
-    ivec3 wrapped = ((coord % size) + size) % size;
-    uvec3 index = uvec3(wrapped);
-    uint base = md_noiseHash((index.x * 0x9e3779b9u) ^
-                             (index.y * 0x85ebca6bu) ^
-                             (index.z * 0xc2b2ae35u) ^ salt);
-    return vec4(md_noise01(md_noiseHash(base + 1u * 0x27d4eb2du)),
-                md_noise01(md_noiseHash(base + 2u * 0x27d4eb2du)),
-                md_noise01(md_noiseHash(base + 3u * 0x27d4eb2du)),
-                md_noise01(md_noiseHash(base + 4u * 0x27d4eb2du)));
-}
-vec4 md_noiseVolumeSample(vec3 coord, int size, uint salt) {
-    // Wrap in floating-point before conversion to ivec3 to avoid integer
-    // overflow on large UV offsets. floor and fract handle negative coords.
-    vec3 point = fract(coord) * float(size) - vec3(0.5);
-    ivec3 cell = ivec3(floor(point));
-    vec3 f = fract(point);
-    vec4 x00 = mix(md_noiseVolumeTexel(cell, size, salt),
-                   md_noiseVolumeTexel(cell + ivec3(1,0,0), size, salt), f.x);
-    vec4 x10 = mix(md_noiseVolumeTexel(cell + ivec3(0,1,0), size, salt),
-                   md_noiseVolumeTexel(cell + ivec3(1,1,0), size, salt), f.x);
-    vec4 x01 = mix(md_noiseVolumeTexel(cell + ivec3(0,0,1), size, salt),
-                   md_noiseVolumeTexel(cell + ivec3(1,0,1), size, salt), f.x);
-    vec4 x11 = mix(md_noiseVolumeTexel(cell + ivec3(0,1,1), size, salt),
-                   md_noiseVolumeTexel(cell + ivec3(1,1,1), size, salt), f.x);
-    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
-}
 vec4 md_tex3D(int samplerId, vec3 coord) {
-    if (samplerId == sampler_noisevol_lq)
-        return md_noiseVolumeSample(coord, 32, 0x69c17e2bu);
-    if (samplerId == sampler_noisevol_hq)
-        return md_noiseVolumeSample(coord, 8, 0x129e5ac7u);
-    return vec4(0.0); // never reachable through the validated translator
+    return vec4(0.0); // unused or validated sampler dispatch inserted above
 }
 // Stage 9: blur images contain RGBA8 normalized range-encoded colors.
 // Decode AFTER bilinear sampling (the range conversion is affine). Edge
@@ -912,14 +867,6 @@ vec2 md_saturate(vec2 x) { return clamp(x,0.0,1.0); }
 vec3 md_saturate(vec3 x) { return clamp(x,0.0,1.0); }
 vec4 md_saturate(vec4 x) { return clamp(x,0.0,1.0); }
 vec4 md_tex2D(int samplerId, vec2 coord) {
-    if (samplerId == sampler_noise_lq)
-        return md_noiseSample(coord, 256, 0x3a5c7421u);
-    if (samplerId == sampler_noise_lq_lite)
-        return md_noiseSample(coord, 32, 0x1d9f02adu);
-    if (samplerId == sampler_noise_mq)
-        return md_noiseSample(coord, 64, 0x5b2d0c73u);
-    if (samplerId == sampler_noise_hq)
-        return md_noiseSample(coord, 32, 0x0c1e8a5bu);
     // Point samplers bypass the image's linear VkSampler. Each texel is
     // addressed explicitly so wrap and clamp coexist in one descriptor set.
     // Normalized coordinate u selects texel floor(u*N); exactly u=1 wraps
@@ -1049,10 +996,6 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
     float q32 = ubo.shaderQ[7].w;
     vec2 md_main_dimensions = vec2(textureSize(previousFrame, 0));
     vec4 texsize = vec4(md_main_dimensions, 1.0 / md_main_dimensions);
-    vec4 texsize_noise_lq = vec4(256.0,256.0,1.0/256.0,1.0/256.0);
-    vec4 texsize_noise_lq_lite = vec4(32.0,32.0,1.0/32.0,1.0/32.0);
-    vec4 texsize_noise_mq = vec4(64.0,64.0,1.0/64.0,1.0/64.0);
-    vec4 texsize_noise_hq = vec4(32.0,32.0,1.0/32.0,1.0/32.0);
     // Per-frame pseudo-random offsets, shared by all pixels in the frame.
     uint md_frameSeed = uint(max(frame, 0.0));
     vec4 rand_frame = vec4(md_noise01(md_noiseHash(md_frameSeed + 11u)),

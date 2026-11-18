@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace milkdrop_shader {
-inline constexpr unsigned kExternalTextureSlots = 8;
+inline constexpr unsigned kExternalTextureSlots = 12;
 struct ExternalTexture {
     std::string sampler;
     std::string name;

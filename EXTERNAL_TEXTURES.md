@@ -25,7 +25,8 @@ filtering according to the sampler. Non-DDS textures and DDS assets with only
 one mip do not yet generate additional levels. External `tex3D` requires a DDS
 volume; `tex2D` requires a 2D asset. The file and shader dimensions must agree.
 `texsize` reports width, height and reciprocals even for a volume.
-Eight used external samplers per shader, 4096x4096 maximum 2D dimensions,
+Eight disk samplers per shader and twelve total including built-in noise
+(see BUILTIN_NOISE.md), 4096x4096 maximum 2D dimensions,
 256 cubed maximum volume dimensions, 64 MiB encoded and 128 MiB decoded DDS
 limits. DX10 headers, cubemaps, standalone DIB and other DDS formats are not
 supported. Top-level RGB pitch is honored; subsequent mips must be tightly

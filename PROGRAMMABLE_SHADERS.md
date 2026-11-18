@@ -126,49 +126,11 @@ branch and ternary effects; `comp_audio_runtime` tests variable acceptance,
 `comp_unsupported_do_while` checks stage-local fallback. Live screenshot
 appearance is not an automated GPU correctness claim.
 
-## Stage 4 — built-in 2D procedural noise samplers
+## Stage 4 — built-in 2D noise samplers (updated)
 
-Stage 4 accepts `tex2D(sampler_noise_lq, uv)`,
-`sampler_noise_lq_lite`, `sampler_noise_mq` and `sampler_noise_hq`
-inside either shader stage. Their declared dimensions are 256², 32²,
-64² and 32² respectively, following the original preset-authoring guide.
-It also accepts the corresponding `texsize_noise_*` float4 values and
-`rand_frame.xyzw`. Optional `sampler sampler_noise_lq;` and
-`float4 texsize_noise_lq;` declarations before `shader_body` are allowed.
-
-**This is a procedural 2D noise texture surrogate, not a byte-identical
-port of MilkDrop's internally generated noise texture resources.** Noise
-values are computed from wrapped integer texel coordinates using a fixed
-32-bit hash, and samples are bilinearly interpolated using a half-texel
-center convention. Each texture's contents stay stable between frames;
-`rand_frame` provides per-frame random UV offsets, not random regeneration
-of texel contents. This requires no additional image descriptors or
-staging buffers, but is more expensive than sampling a GPU-resident image
-and does not duplicate original noise filtering/distribution precisely.
-
-The `pixel_shader_noise_math` CPU test covers dimensions, wraparound,
-hard-coded channel values, bilinear interpolation and parser rejection.
-`pixel_shader_translation` additionally compiles generated GLSL with
-`glslc` when present. Neither CPU test substitutes for GPU verification.
-The fixture pairs isolate noise enablement, animated UV offset and noise
-texture choice; none makes pixel-perfect comparisons to a reference
-renderer because MilkDrop's built-in noise is randomly generated.
-
-Visual checks:
-
-```sh
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_off.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_on.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_static.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noise_animated.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_noise.milk --fps 120
-```
-
-The volume samplers (`sampler_noisevol_*` and `tex3D`), blur samplers and
-`GetBlur1/2/3`, external image samplers, and other arbitrary HLSL are **not
-implemented** in Stage 4. They continue to trigger independent stage-local
-classic fallback. The existing `comp_unsupported.milk` fixture now tests
-an unsupported volume sampler instead of the newly supported 2D noise.
+The original procedural approximation has been replaced with GPU-resident
+2D noise images. See [BUILTIN_NOISE.md](BUILTIN_NOISE.md) for actual image
+sizes, interpolation, prefix support and verification.
 
 ## Stage 5: `GetBlur1/2/3` (initial Vulkan multiscale blur)
 
@@ -224,48 +186,11 @@ Range-clipped should cap brightness; high edge-darkening should reduce light
 near the viewport boundary. Paired fixtures change only one static parameter.
 The EEL-driven fixture checks a varying `blur1_max` with synthetic frame time.
 
-## Stage 7 — procedural 3D volume noise samplers
+## Stage 7 — built-in volume noise (updated)
 
-The built-in `sampler_noisevol_lq` (32×32×32) and `sampler_noisevol_hq`
-(8×8×8) are accepted as `tex3D(sampler, float3(u,v,w))` sources in
-**both** programmable warp and composite shader stages. An optional
-`sampler sampler_noisevol_lq;` / `sampler sampler_noisevol_hq;` declaration
-before `shader_body` is accepted. The shader translator rejects using a
-volume sampler through `tex2D` or using `tex3D` with a main/2D sampler;
-unsupported unknown volume names also fall back to the classic stage.
-
-Each noise volume is computed procedurally from a distinct stable 32-bit
-coordinate hash and trilinearly interpolated. Coordinates wrap independently
-in X/Y/Z, with a half-texel center convention. The volume is **static**
-across frames; animate the third coordinate with `time`, `rand_frame.z`, or
-other supported shader inputs. Generated random texel values are *not* the
-original MilkDrop texture contents. The procedural 3D samples require eight
-hashed voxels per lookup and are more expensive than GPU-native 3D texture
-fetches; measure 120-FPS behavior on the target GPU before adopting them as
-an optimized implementation. The existing 2D-noise samplers and Vulkan blur
-pyramid are unchanged. Arbitrary external texture files, other volume
-samplers, and `texsize_noisevol_*` declarations remain unsupported.
-
-The extended `pixel_shader_noise_math` test independently checks fixed
-hash values, wrapped coordinates, voxel centers, trilinear midpoints, depth
-variation, and sampler misuse. The `pixel_shader_translation` test compiles
-both stage outputs with `glslc` on a workstation where it is installed.
-The 9 new `.milk` fixtures include four setting-isolated pairs and one
-invalid sampler, all marked `NOT_VERIFIED` for GPU output.
-
-```sh
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_off.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_on.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_static.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_animated.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_lq.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/comp_noisevol_hq.milk --fps 120
-./build/milkdropvk --preset tests/fixtures/milkdrop/pixel_shaders/warp_noisevol_on.milk --fps 120
-```
-
-Stage 6's blur-range packing and edge-treatment approximations remain
-unchanged. They should be revisited separately rather than being treated
-as fixed by adding volume noise.
+The original procedural approximation is superseded by native 3D image
+sampling. Both volumes are 32 cubed; HQ has a cubic-interpolated 8 cubed
+random lattice. See [BUILTIN_NOISE.md](BUILTIN_NOISE.md).
 
 ## Stage 8 — blur dimensions and nested ranges
 
@@ -881,4 +806,4 @@ The external texture stage now accepts legacy RGB/RGBA and DXT1/3/5 DDS
 files, including DDS volumes and stored mip chains. A declared disk sampler
 used with `tex3D` receives a Vulkan 3D image; mismatched file dimensions cause
 stage fallback. See [EXTERNAL_TEXTURES.md](EXTERNAL_TEXTURES.md) for formats,
-limits and GPU verification. This does not change procedural built-in noise.
+limits and GPU verification. Built-in noise is separately documented in BUILTIN_NOISE.md.

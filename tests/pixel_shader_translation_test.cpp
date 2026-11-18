@@ -112,6 +112,19 @@ int main() {
 #endif
     }
 #endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        const auto path=std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_native_noise_checks.milk";
+        assert(preset.loadFile(path.string(),error));
+        assert(!preset.pixelShaders().composite.empty());
+        assert(preset.pixelShaders().compositeTextures.size()==9);
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(preset.pixelShaders().composite,"native_noise_fixture");
+#endif
+    }
+#endif
     const auto diskVolume = milkdrop_shader::translate(Stage::Composite,
         "sampler sampler_pc_grid; sampler sampler_fc_volume; float4 texsize_volume; "
         "shader_body { ret=tex2D(sampler_pc_grid,uv).rgb+tex3D(sampler_fc_volume,float3(uv,0.5)).rgb*texsize_volume.z; }");
@@ -313,7 +326,7 @@ int main() {
     const auto noise = milkdrop_shader::translate(Stage::Warp,
         "sampler sampler_noise_lq; float4 texsize_noise_lq; "
         "shader_body { ret=tex2D(sampler_noise_lq, uv).xyz; }");
-    assert(noise.supported && noise.glsl.find("md_noiseSample(coord, 256") != std::string::npos);
+    assert(noise.supported && noise.glsl.find("uniform sampler2D md_external_image_0") != std::string::npos);
 #ifdef MD_PIXEL_GLSLC
     verifySpirv(noise.glsl, "noise_warp");
     const auto noiseLite = milkdrop_shader::translate(Stage::Composite,

@@ -4,6 +4,7 @@
 #include "renderer/wave_raster_passes.h"
 #include "milkdrop/classic_composite_math.h"
 #include "milkdrop/dds_texture.h"
+#include "milkdrop/pixel_shader_noise_math.h"
 #include "milkdrop/shader_beat_uniforms.h"
 #include "milkdrop/pixel_shader_blur_math.h"
 #include "renderer/wave_strip_plan.h"
@@ -2226,6 +2227,12 @@ bool VkRenderer::uploadExternalImage(ExternalImage& out, const std::filesystem::
         SDL_UnlockSurface(rgba.get());
         decoded.mips.push_back(std::move(mip));
     }
+    return uploadDecodedTexture(out, decoded, point, clamp, volume);
+}
+
+bool VkRenderer::uploadDecodedTexture(ExternalImage& out, const milkdrop_shader::DdsTexture& decoded,
+                                      bool point, bool clamp, bool volume) {
+    if (decoded.mips.empty() || decoded.volume != volume) return false;
     const auto& base = decoded.mips.front();
     VkDeviceSize bytes = 0;
     std::vector<VkBufferImageCopy> copies;
@@ -2336,6 +2343,12 @@ std::array<bool,2> VkRenderer::loadExternalImages(const PresetPixelShaders& shad
             else if (random) std::shuffle(candidates.begin(),candidates.end(),rng);
             ExternalImage image;
             bool loaded = false;
+            if (const auto* builtin = noise::spec(request.name)) {
+                loaded = uploadDecodedTexture(image,noise::image(*builtin),request.point,request.clamp,request.volume);
+                if (loaded) std::cerr << "[texture] " << request.sampler << " -> built-in " << builtin->size
+                    << "x" << builtin->size << "x" << builtin->depth << '\n';
+                candidates.clear(); // never substitute a disk image for built-in noise
+            }
             for (const auto& path : candidates) {
                 if (uploadExternalImage(image,path,request.point,request.clamp,request.volume)) {
                     selected[key] = path;

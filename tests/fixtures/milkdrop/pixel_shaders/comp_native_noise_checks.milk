@@ -1,0 +1,32 @@
+[preset00]
+fDecay=0
+fWaveAlpha=0
+comp_1=`sampler sampler_pc_noise_lq;
+comp_2=`sampler sampler_pc_noise_lq_lite;
+comp_3=`sampler sampler_pc_noise_mq;
+comp_4=`sampler sampler_pc_noise_hq;
+comp_5=`sampler sampler_pw_noise_hq;
+comp_6=`sampler sampler_fc_noise_hq;
+comp_7=`sampler sampler_pc_noisevol_lq;
+comp_8=`sampler sampler_pc_noisevol_hq;
+comp_9=`sampler sampler_fc_noisevol_hq;
+comp_10=`shader_body {
+comp_11=` float e=0;
+comp_12=` e+=length(texsize_noise_lq-float4(256,256,1/256,1/256));
+comp_13=` e+=length(texsize_noise_lq_lite-float4(32,32,1/32,1/32));
+comp_14=` e+=length(texsize_noise_mq-float4(256,256,1/256,1/256));
+comp_15=` e+=length(texsize_noise_hq-float4(256,256,1/256,1/256));
+comp_16=` e+=length(texsize_noisevol_lq-float4(32,32,1/32,1/32));
+comp_17=` e+=length(texsize_noisevol_hq-float4(32,32,1/32,1/32));
+comp_18=` e+=length(tex2D(sampler_pc_noise_lq,float2(0.5/256,0.5/256))-float4(106,105,143,34)/255);
+comp_19=` e+=length(tex2D(sampler_pc_noise_lq_lite,float2(0.5/32,0.5/32))-float4(141,140,54,122)/255);
+comp_20=` e+=length(tex2D(sampler_pc_noise_mq,float2(1.5/256,0.5/256))-float4(34,90,62,131)/255);
+comp_21=` e+=length(tex2D(sampler_pc_noise_hq,float2(1.5/256,0.5/256))-float4(84,99,207,42)/255);
+comp_22=` e+=length(tex2D(sampler_pw_noise_hq,float2(-0.5/256,0.5/256))-float4(112,92,223,11)/255);
+comp_23=` e+=length(tex2D(sampler_pc_noise_hq,float2(-0.5/256,0.5/256))-float4(97,96,220,21)/255);
+comp_24=` e+=length(tex2D(sampler_fc_noise_hq,float2(1/256,0.5/256))-float4(90.5,97.5,213.5,31.5)/255);
+comp_25=` e+=length(tex3D(sampler_pc_noisevol_lq,float3(0.5/32,0.5/32,0.5/32))-float4(94,243,6,238)/255);
+comp_26=` e+=length(tex3D(sampler_pc_noisevol_hq,float3(0.5/32,0.5/32,1.5/32))-float4(53,202,116,167)/255);
+comp_27=` e+=length(tex3D(sampler_fc_noisevol_hq,float3(0.5/32,0.5/32,1/32))-float4(63,188,99,175)/255);
+comp_28=` ret=e<0.03 ? float3(0,1,0) : float3(1,0,0);
+comp_29=`}

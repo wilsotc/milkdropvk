@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+namespace milkdrop_shader { struct DdsTexture; }
+
 class VkRenderer final : public IRenderer {
 public:
     bool initialize(SDL_Window* window, std::uint32_t width, std::uint32_t height) override;
@@ -314,6 +316,7 @@ private:
     };
     std::array<std::vector<ExternalImage>,2> externalImages_;
     bool uploadExternalImage(ExternalImage&, const std::filesystem::path&, bool, bool, bool);
+    bool uploadDecodedTexture(ExternalImage&, const milkdrop_shader::DdsTexture&, bool, bool, bool);
     void destroyExternalImage(ExternalImage&);
     void destroyExternalImages();
     std::array<bool,2> loadExternalImages(const PresetPixelShaders&);
