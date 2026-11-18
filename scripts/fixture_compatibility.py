@@ -64,6 +64,7 @@ PAIR_FIELDS = {
     'per_frame_motion': 'per_frame_1',
     'per_pixel_radial': 'per_pixel_1',
     'gamma': 'fGammaAdj',
+    'classic_hue': 'fShader',
     'invert': 'bInvert',
     'brighten': 'bBrighten',
     'darken': 'bDarken',

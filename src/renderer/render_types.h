@@ -16,6 +16,7 @@ struct PresetFeedback {
     float rot = 0.002f;
     float decay = 0.975f;
     float gamma = 2.0f; // fGammaAdj: additive presentation brightness, not power-law gamma
+    float classicHueAmount = 0.0f; // static fShader: classic presentation tint
     float blur1Min = 0.f, blur1Max = 1.f;
     float blur2Min = 0.f, blur2Max = 1.f;
     float blur3Min = 0.f, blur3Max = 1.f;

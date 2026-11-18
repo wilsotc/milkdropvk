@@ -103,6 +103,18 @@ int main() {
     wrapped.update(frame, sound);
     assert(!wrapped.feedback().texWrap);
 
+    PresetScript hue;
+    assert(hue.loadText("[preset00]\nfShader=0.75\nper_frame_1=shader=0;fshader=0;\n",error));
+    assert(near(hue.feedback().classicHueAmount,0.75));
+    assert(hue.warnings().empty());
+    hue.update(frame,sound);
+    assert(near(hue.feedback().classicHueAmount,0.75));
+    assert(hue.loadText("[preset00]\nFSHADER=2\n",error));
+    assert(near(hue.feedback().classicHueAmount,1));
+    assert(hue.loadText("[preset00]\n",error));
+    assert(near(hue.feedback().classicHueAmount,0));
+    assert(!hue.loadText("[preset00]\nfShader=invalid\n",error));
+
     PresetScript bad;
     assert(!bad.loadText("foo=bar", error));
     assert(!bad.loaded());

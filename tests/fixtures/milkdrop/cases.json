@@ -3503,6 +3503,72 @@
       "rendering_status": "not_verified",
       "rendering_gap": "Adjacent submitted-frame GPU capture equality must be verified on Vulkan at frames 37/38 against static low/high",
       "notes": "Only per_frame_1 differs from static fixtures; fixed 120fps clock yields frame37 time=36/120=0.3 < 0.304, frame38 time=37/120 > 0.304; composite writes only ret.r=c.r*q32"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/hue_off.milk",
+      "preset": "hue_off.milk",
+      "feature": "fShader classic hue modulation",
+      "pair": "classic_hue",
+      "semantic_expectations": {
+        "feedback": {
+          "classicHueAmount": 0
+        },
+        "probe": {
+          "customShaderComp": false,
+          "customShapeVertexCount": 12
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/hue_half.milk",
+      "preset": "hue_half.milk",
+      "feature": "fShader classic hue modulation",
+      "semantic_expectations": {
+        "feedback": {
+          "classicHueAmount": 0.5
+        },
+        "probe": {
+          "customShaderComp": false,
+          "customShapeVertexCount": 12
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/hue_full.milk",
+      "preset": "hue_full.milk",
+      "feature": "fShader classic hue modulation",
+      "pair": "classic_hue",
+      "semantic_expectations": {
+        "feedback": {
+          "classicHueAmount": 1
+        },
+        "probe": {
+          "customShaderComp": false,
+          "customShapeVertexCount": 12
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "compositing",
+      "path": "tests/fixtures/milkdrop/compositing/hue_authored_bypass.milk",
+      "preset": "hue_authored_bypass.milk",
+      "feature": "fShader classic hue modulation",
+      "semantic_expectations": {
+        "feedback": {
+          "classicHueAmount": 1
+        },
+        "probe": {
+          "customShaderComp": true,
+          "customShapeVertexCount": 12
+        }
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

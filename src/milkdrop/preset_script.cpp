@@ -353,6 +353,19 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             // 'wave_r' and related static params are recognized below.
             if (!isParameter(key)) { ++skippedShaders; continue; }
         }
+        // fShader is a static blendable setting, not a registered per-frame
+        // EEL variable. Keep it out of the EEL namespace (a preset may use
+        // its own variable called shader or fshader).
+        if (key == "fshader") {
+            char* end = nullptr;
+            const double numeric = std::strtod(val.c_str(), &end);
+            if (end == val.c_str() || !trim(end).empty() || !std::isfinite(numeric)) {
+                error = "Invalid static value for " + key + " at line " + std::to_string(lineNumber);
+                return false;
+            }
+            candidate.feedback_.classicHueAmount = bound(numeric, 0.f, 1.f, 0.f);
+            continue;
+        }
         const std::string normalized = baseName(key);
         if (isParameter(normalized)) {
             char* end = nullptr;

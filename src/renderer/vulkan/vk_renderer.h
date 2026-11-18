@@ -88,7 +88,7 @@ private:
         float style[4] = {1.0f, 1.0f, 0.0f, 0.0f}; // sx,sy,warp,-
         float meshDebug[4] = {64.0f, 48.0f, 0.0f, 0.0f}; // cols,rows,grid,address
         float uvDiagnostic[4] = {}; // stage mode, invert output, gamma, classic filter bits
-        float echoParams[4] = {0.0f, 2.0f, 0.0f, 0.0f}; // alpha, zoom, orient, reserved
+        float echoParams[4] = {0.0f, 2.0f, 0.0f, 0.0f}; // alpha, zoom, orient, classic hue amount
         float shaderTiming[4] = {}; // fps, frame index, reserved
         float shaderAudio[4] = {}; // relative bass, mid, treb, vol
         float shaderAudioAtt[4] = {}; // attenuated versions

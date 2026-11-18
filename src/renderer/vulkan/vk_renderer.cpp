@@ -1095,6 +1095,7 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
         ubo.echoParams[0] = presetFeedback_.videoEchoAlpha;
         ubo.echoParams[1] = presetFeedback_.videoEchoZoom;
         ubo.echoParams[2] = static_cast<float>(presetFeedback_.videoEchoOrientation);
+        ubo.echoParams[3] = presetFeedback_.classicHueAmount;
     }
     if (uvCpuDiagnostics_ && frame.frameIndex % 120 == 0) {
         reportEffectiveUvMapping(ubo);

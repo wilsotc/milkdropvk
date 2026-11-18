@@ -36,3 +36,32 @@ and supporting descriptions in projectM TV's effects reference. `solarize`
 uses the 2*c*(1-c) fixed-function blend, not the common 4*c*(1-c)
 alternative. The CPU `classic_composite_test` checks sample output and
 operation ordering, including gamma and inversion.
+
+## Legacy hue (`fShader`)
+
+`fShader` is a static preset field, default zero, bounded to [0,1]. It is
+not a registered EEL output; user-defined variables named `shader` and
+`fshader` remain independent. Values at or below 0.001 leave the image
+unchanged. The classic path reuses the animated four color values already
+computed for the programmable `hue_shader` input, and interpolates the
+classic screen quad as two triangles (corner phase indices TL, TR, BL, BR).
+The resulting RGB multiplier is mixed with white by `fShader`.
+
+The tint multiplies the current-image/echo mixture together with gamma,
+before SDR saturation or HDR presentation and before the four legacy
+nonlinear filters. It never modifies the recursive feedback canvas. Authored
+composite shaders retain their existing raw `hue_shader` input and are not
+implicitly tinted. No UBO size or descriptor layout changes are needed:
+`echoParams.w` carries the amount and the existing hue corner array carries
+the colors.
+
+Reference: original fixed-function and programmable composite paths in the
+published MilkDrop implementation (`milkdropfs.cpp`,
+https://github.com/WACUP/vis_milk2/blob/master/vis_milk2/milkdropfs.cpp).
+The deterministic phase seeds, floating-point interpolation, and omission
+of original intermediate D3D color quantization are intentional differences;
+this is not a pixel-identical reimplementation of the original rasterizer.
+
+Visual fixtures in `tests/fixtures/milkdrop/compositing/`: `hue_off.milk`,
+`hue_half.milk`, `hue_full.milk` use a static gray canvas; `hue_authored_bypass.milk`
+returns pure green from an authored composite even with `fShader=1`.

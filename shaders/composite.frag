@@ -1,17 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
-    float time;
-    vec2 resolution;
-    vec4 audio;
-    vec4 feedback;
-    vec4 motion;
-    vec4 style;
-    vec4 meshDebug; // cols, rows, wireframe, address mode
-    vec4 uvDiagnostic;
-    vec4 echoParams; // alpha, zoom, signed orientation, reserved
-    vec4 shaderTiming; // fps, frame, HDR output mode, paper white nits
-} ubo;
+#include "warp_uv_common.glsl"
 #include "hdr_present.glsl"
 layout(set = 0, binding = 1) uniform sampler2D currentFrame;
 layout(location = 0) in vec2 vUV;
@@ -34,7 +23,23 @@ void main() {
     // is min(1, image * gamma), NOT pow(image, 1/gamma). One multiply
     // is equivalent to all whole-unit and fractional additive passes,
     // ignoring intermediate 8-bit quantization. It never enters feedback.
-    vec3 gammaAdjusted = result * ubo.uvDiagnostic.z;
+    // For the classic composite, reproduce the animated diffuse tint on
+    // the two triangles of the original screen quad. The raw corner array
+    // is shared with programmable hue_shader, but the original fixed path
+    // assigns its four phase indices TL, TR, BL, BR instead.
+    vec3 tint = vec3(1.0);
+    if (ubo.echoParams.w > 0.001) {
+        vec2 p = clamp(vUV, vec2(0.0), vec2(1.0));
+        vec3 tl = ubo.shaderHueCorners[0].rgb;
+        vec3 tr = ubo.shaderHueCorners[1].rgb;
+        vec3 bl = ubo.shaderHueCorners[2].rgb;
+        vec3 br = ubo.shaderHueCorners[3].rgb;
+        vec3 hue = p.x + p.y <= 1.0
+            ? (1.0 - p.x - p.y)*tl + p.x*tr + p.y*bl
+            : (p.x + p.y - 1.0)*br + (1.0 - p.y)*tr + (1.0 - p.x)*bl;
+        tint = mix(vec3(1.0), hue, clamp(ubo.echoParams.w, 0.0, 1.0));
+    }
+    vec3 gammaAdjusted = result * ubo.uvDiagnostic.z * tint;
     // Original SDR precision/clipping is retained; HDR headroom is display-only.
     int filters = int(ubo.uvDiagnostic.w + 0.5);
     if (ubo.shaderTiming.z < 0.5 || ubo.shaderTiming.z > 2.5 ||

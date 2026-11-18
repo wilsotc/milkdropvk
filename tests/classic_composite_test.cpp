@@ -40,5 +40,22 @@ int main() {
                             applyChannel(0.9f, 2.0f, effects, invert)));
         }
     }
+    // Known corner values distinguish triangular interpolation from bilinear.
+    const milkdrop_shader::HueCorners corners{{{{0.6f,0.7f,1.f,1.f}},
+        {{0.8f,1.f,0.6f,1.f}},{{1.f,0.6f,0.8f,1.f}},{{0.7f,0.8f,1.f,1.f}}}};
+    const auto white = hueTint(corners,0.2f,0.3f,0.001f);
+    assert((white == std::array<float,3>{1,1,1}));
+    assert(near(hueTint(corners,0,0,1)[0],0.6f));
+    assert(near(hueTint(corners,1,0,1)[0],0.8f));
+    assert(near(hueTint(corners,0,1,1)[0],1.f));
+    assert(near(hueTint(corners,1,1,1)[0],0.7f));
+    assert(near(hueTint(corners,0.25f,0.25f,1)[0],0.75f));
+    assert(near(hueTint(corners,0.75f,0.75f,1)[0],0.8f));
+    assert(near(hueTint(corners,0.5f,0.5f,1)[0],0.9f));
+    assert(near(hueTint(corners,0.5f,0.5f,0.5f)[0],0.95f));
+    assert(near(applyChannel(0.8f,2.f,kDarken,false,false,0.5f),0.64f));
+    assert(near(applyChannel(0.8f,2.f,0,false,true,0.8f),1.28f));
+    assert(hueTint(milkdrop_shader::hueCorners(0),0.2f,0.3f,1) !=
+           hueTint(milkdrop_shader::hueCorners(3),0.2f,0.3f,1));
     std::cout << "classic_composite_test passed\n";
 }

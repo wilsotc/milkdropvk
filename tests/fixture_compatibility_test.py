@@ -32,7 +32,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']
         paths = {c['path']: ROOT / c['path'] for c in cases}
         self.assertEqual([], compat.validate_pairs(cases, paths))
-        self.assertEqual(74, len({c['pair'] for c in cases if 'pair' in c}))
+        self.assertEqual(75, len({c['pair'] for c in cases if 'pair' in c}))
 
     def test_custom_wave_audio_fixtures_are_deterministic_and_isolated(self):
         import json
@@ -68,6 +68,13 @@ class FixtureCompatibilityTests(unittest.TestCase):
         self.assertIn('ubo.echoParams[0] = presetFeedback_.videoEchoAlpha', renderer)
         self.assertIn('ubo.echoParams[1] = presetFeedback_.videoEchoZoom', renderer)
         self.assertIn('ubo.echoParams[2]', renderer)
+        self.assertIn('ubo.echoParams[3] = presetFeedback_.classicHueAmount', renderer)
+        self.assertIn('ubo.echoParams.w > 0.001', shader)
+        self.assertIn('result * ubo.uvDiagnostic.z * tint', shader)
+        self.assertIn('#include "warp_uv_common.glsl"', shader)
+        # Authored composite consumes raw hue and never the classic amount.
+        translator = (ROOT / 'src/milkdrop/pixel_shader_translator.h').read_text()
+        self.assertNotIn('ubo.echoParams.w', translator)
 
     def test_classic_augmentation_feedback_pass_and_capacity(self):
         renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
