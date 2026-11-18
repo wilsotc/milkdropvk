@@ -2,6 +2,7 @@
 
 #include "milkdrop/classic_overlay_geometry.h"
 #include "renderer/render_types.h"
+#include "renderer/wave_raster_passes.h"
 
 #include <algorithm>
 #include <array>
@@ -17,6 +18,7 @@ struct Params {
     int sides = 4;
     bool textured = false;
     bool additive = false;
+    bool thick = false;
     double texZoom = 1.0, texAng = 0.0;
     double x = 0.5, y = 0.5, rad = 0.1, ang = 0.0;
     std::array<float, 4> center{1, 1, 1, 1};
@@ -33,7 +35,8 @@ inline std::vector<ShapeVertex> triangles(const Params& p, const FrameInfo& fram
     if (!std::isfinite(p.x) || !std::isfinite(p.y) ||
         !std::isfinite(p.ang) || !std::isfinite(radius) ||
         !std::isfinite(p.texZoom) || !std::isfinite(p.texAng)) return out;
-    out.reserve(static_cast<std::size_t>(sides) * (p.border[3] > 0 ? 9u : 3u));
+    out.reserve(static_cast<std::size_t>(sides) *
+        (3u + (p.border[3] > 0 ? 6u * wave_raster::passCount(p.thick) : 0u)));
     const auto make = [&](double u, double v, const std::array<float,4>& rgba,
                           double tu, double tv, bool textureFill) {
         ShapeVertex result = classic_overlay::vertex(
@@ -70,13 +73,25 @@ inline std::vector<ShapeVertex> triangles(const Params& p, const FrameInfo& fram
             out.push_back(make(b.u,b.v,p.edge,tb.u,tb.v,p.textured));
         }
         if (p.border[3] > 0) {
-            for (int i = 0; i < sides; ++i) {
-                const std::size_t start = out.size();
-                classic_overlay::stroke(out, point(i), point(i+1), frame,
-                    p.border[0], p.border[1], p.border[2], p.border[3]);
-                // Outlines are solid color even when the polygon fill is textured.
-                for (std::size_t j = start; j < out.size(); ++j)
-                    out[j].additive = p.additive ? 1.0f : 0.0f;
+            // MilkDrop's thick border repeats the entire outline four times
+            // at pixel offsets. Keep the fill single-pass, the original alpha
+            // per stroke, and the ordering relative to the next instance.
+            // Reuse the wave raster offsets in canvas pixels, not NDC units.
+            for (std::size_t pass = 0; pass < wave_raster::passCount(p.thick); ++pass) {
+                const auto offset = wave_raster::passOffset(pass);
+                const double dx = double(offset.x) / frame.width;
+                const double dy = double(offset.y) / frame.height;
+                for (int i = 0; i < sides; ++i) {
+                    auto a = point(i), b = point(i+1);
+                    a.u += dx; a.v += dy;
+                    b.u += dx; b.v += dy;
+                    const std::size_t start = out.size();
+                    classic_overlay::stroke(out, a, b, frame,
+                        p.border[0], p.border[1], p.border[2], p.border[3]);
+                    // Outlines stay untextured, even for a textured fill.
+                    for (std::size_t j = start; j < out.size(); ++j)
+                        out[j].additive = p.additive ? 1.0f : 0.0f;
+                }
             }
         }
     }

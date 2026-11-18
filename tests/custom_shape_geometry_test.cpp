@@ -34,8 +34,32 @@ int main() {
     assert(near(geom[1].x, .28125)); // aspect-correct radius .25*900/1600*2
     assert(near(geom[1].y, 0) && near(geom[1].g,1));
     assert(near(geom[15].b,1) && near(geom[15].a,.5));
+    params.thick = true;
+    for (const auto dimensions : {std::array<unsigned,2>{1600,900}, {900,1600}, {320,240}}) {
+        frame.width = dimensions[0]; frame.height = dimensions[1];
+        params.thick = false;
+        const auto thin = custom_shape::triangles(params, frame);
+        params.thick = true;
+        const auto thick = custom_shape::triangles(params, frame);
+        assert(thick.size() == 135); // 15 fill + 4 * 30 outline vertices
+        for (std::size_t i = 0; i < 15; ++i) {
+            assert(near(thick[i].x, thin[i].x) && near(thick[i].y, thin[i].y));
+            assert(near(thick[i].a, thin[i].a));
+        }
+        for (std::size_t pass = 0; pass < 4; ++pass) {
+            for (std::size_t i = 0; i < 30; ++i) {
+                const auto& v = thick[15 + 30*pass + i];
+                const auto& original = thin[15 + i];
+                assert(near((v.x-original.x)*frame.width/2, pass%2, 1e-3));
+                assert(near((v.y-original.y)*frame.height/2, pass/2, 1e-3));
+                assert(near(v.b,1) && near(v.a,.5) && v.textured == 0);
+            }
+        }
+    }
+    frame.width = 1600; frame.height = 900;
     params.border[3] = 0;
     assert(custom_shape::triangles(params, frame).size() == 15);
+    params.thick = false;
     frame.width = 0;
     assert(custom_shape::triangles(params, frame).empty());
     frame.width = 1600;
@@ -166,6 +190,36 @@ shape_0_per_frame2=additive=instance%2;textured=instance%2;g=counter/10;t1=99;q1
     instances.update(frame, silence);
     many = instances.customShapeGeometry(frame);
     assert(near(many[0].g, .5)); // unrecognized counter persists
+
+    // Static file spelling and dynamic EEL spelling share the same value.
+    // Reset the value for every instance and frame, preserving blend and UV.
+    PresetScript thickShape;
+    assert(thickShape.loadText(R"([preset00]
+shapecode_0_enabled=1
+shapecode_0_sides=4
+shapecode_0_thickOutline=1
+shapecode_0_num_inst=2
+shapecode_0_border_a=0.5
+shapecode_0_textured=1
+shapecode_0_additive=1
+shape_0_per_frame1=thick=thick*equal(instance,0)*above(time,1);
+)" ,error));
+    assert(thickShape.warnings().empty());
+    assert(thickShape.customShapeGeometry(frame).size() == 216);
+    frame.timeSeconds = 0;
+    thickShape.update(frame,silence);
+    assert(thickShape.customShapeGeometry(frame).size() == 72);
+    frame.timeSeconds = 2;
+    thickShape.update(frame,silence);
+    const auto mixed = thickShape.customShapeGeometry(frame);
+    assert(mixed.size() == 144); // thick first, thin second
+    for (std::size_t i=0; i<mixed.size(); ++i) {
+        assert(mixed[i].additive == 1);
+        assert(mixed[i].textured == (i < 12 || (i >= 108 && i < 120) ? 1 : 0));
+    }
+    frame.timeSeconds = 0;
+    thickShape.update(frame,silence);
+    assert(thickShape.customShapeGeometry(frame).size() == 72);
 
     PresetScript maximum;
     assert(maximum.loadText(R"([preset00]

@@ -29,9 +29,23 @@ polygons can be audio-reactive through custom `shape_N_per_frame` EEL.
 - Host-visible triangle vertex buffers now grow per synchronized frame slot
   when a preset requires more than the 32768-vertex initial capacity.
 
+## Thick outlines
+
+- `shapecode_N_thickOutline` maps to the writable shape EEL `thick` variable.
+- A thick border repeats the one-pixel outline at four canvas-pixel offsets,
+  retaining the original color, alpha and blend mode. The fan is drawn only
+  once and the outline remains untextured. Each instance resets `thick` to
+  its base value before per-frame code.
+- No Vulkan wide-line feature is required. The geometry budget accounts for
+  up to 27 vertices per side; buffers grow only on demand.
+- Compare `shape_border_on.milk` with `shape_thick_outline.milk`;
+  `shape_thick_dynamic.milk` switches from thin to thick after one second.
+  CPU tests cover pixel offsets at multiple aspect ratios, opacity and
+  per-instance control. Exact D3D9 line coverage is not claimed.
+
 ## Still incomplete
 
-- Thick outlines and exact MilkDrop D3D9 subpixel rasterization.
+- Exact MilkDrop D3D9 subpixel rasterization.
 - Shader-level visual output remains unverified until tested on the actual GPU.
 - Exact MilkDrop rasterization, color wrapping, and legacy aspect
   adjustment. Radii here are scaled using the framebuffer's height/width.

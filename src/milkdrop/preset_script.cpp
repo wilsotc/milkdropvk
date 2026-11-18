@@ -108,7 +108,7 @@ int shapeCodeIndex(const std::string& field, const std::string& prefix) {
 }
 const std::array<std::pair<const char*, double>, 32>& shapeDefaults() {
     static const std::array<std::pair<const char*, double>, 32> data{{
-        {"enabled",0},{"sides",4},{"additive",0},{"thickoutline",0},
+        {"enabled",0},{"sides",4},{"additive",0},{"thick",0},
         {"textured",0},{"x",0.5},{"y",0.5},{"rad",0.1},{"ang",0},
         {"tex_zoom",1},{"tex_ang",0},
         {"r",1},{"g",1},{"b",1},{"a",1},
@@ -139,6 +139,7 @@ custom_shape::Params shapeParams(const PresetProgram::Variables& vars) {
     p.sides = static_cast<int>(std::clamp(get("sides", 4), 3.0, 100.0));
     p.textured = get("textured", 0) > 0.5;
     p.additive = get("additive", 0) > 0.5;
+    p.thick = get("thick", 0) > 0.5;
     p.texZoom = get("tex_zoom", 1);
     p.texAng = get("tex_ang", 0);
     p.x = get("x", 0.5); p.y = get("y", 0.5);
@@ -295,6 +296,8 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         if (shapeStaticSlot >= 0) {
             auto& shape = candidate.shapes_[shapeStaticSlot];
             shape.declared = true;
+            // The file field is thickoutline; the documented EEL output is thick.
+            if (shapeField == "thickoutline") shapeField = "thick";
             if (!shape.base.contains(shapeField)) { ++skippedShaders; continue; }
             char* end = nullptr;
             const double numeric = std::strtod(val.c_str(), &end);
@@ -468,8 +471,6 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
         shape.init.execute(shape.variables);
         for (auto& [key, value] : shape.base)
             if (shape.variables.contains(key)) value = shape.variables[key];
-        if (shape.base["enabled"] > 0.5 && shape.base["thickoutline"] > 0.5)
-            candidate.warnings_.push_back("custom shape thickoutline is not yet implemented");
         // Before the first update, expose the same static polygon as the
         // original single-instance implementation. EEL executes on update().
         shape.instances.clear();

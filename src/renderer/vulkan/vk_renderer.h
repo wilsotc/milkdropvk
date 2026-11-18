@@ -72,9 +72,9 @@ private:
     // 1024 native vertices + four independently interpolated 512-point waves.
     static constexpr std::uint32_t kMaxWaveVertexCount = 6144;
     static constexpr std::uint32_t kMaxShapeVertices = 32768; // initial capacity; grow per frame slot on demand
-    // Four slots x 1024 instances x 100 sides x nine vertices incl. border,
+    // Four slots x 1024 instances x 100 sides x 27 vertices (fill + four outline passes),
     // plus headroom for motion vectors, borders and spectrum bars.
-    static constexpr std::uint32_t kShapeVertexHardLimit = 4 * 1024 * 100 * 9 + 32768;
+    static constexpr std::uint32_t kShapeVertexHardLimit = 4 * 1024 * 100 * 27 + 32768;
     static constexpr std::uint32_t kMaxWarpMeshVertices = 128 * 96 * 6;
 
     // Matches the std140 block shared by feedback.frag and composite.frag.

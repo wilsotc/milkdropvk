@@ -1158,6 +1158,51 @@
     },
     {
       "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_thick_outline.milk",
+      "preset": "shape_thick_outline.milk",
+      "feature": "thickoutline / thick",
+      "notes": "Four offset outline passes, single fill; static and per-frame controls",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeVertexCount": 135,
+          "customShapeFirstX": -0.2,
+          "customShapeFirstY": 0.2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU stroke coverage and blend fidelity not yet verified"
+    },
+    {
+      "group": "custom_shapes",
+      "path": "tests/fixtures/milkdrop/custom_shapes/shape_thick_dynamic.milk",
+      "preset": "shape_thick_dynamic.milk",
+      "feature": "thickoutline / thick",
+      "notes": "Four offset outline passes, single fill; static and per-frame controls",
+      "semantic_expectations": {
+        "probe": {
+          "customShapeFirstX": -0.2,
+          "customShapeFirstY": 0.2
+        },
+        "frames": [
+          {
+            "time": 0,
+            "probe": {
+              "customShapeVertexCount": 45
+            }
+          },
+          {
+            "time": 2,
+            "probe": {
+              "customShapeVertexCount": 135
+            }
+          }
+        ]
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU stroke coverage and blend fidelity not yet verified"
+    },
+    {
+      "group": "custom_shapes",
       "path": "tests/fixtures/milkdrop/custom_shapes/shape_dynamic.milk",
       "preset": "shape_dynamic.milk",
       "feature": "shape_0_per_frame1",
