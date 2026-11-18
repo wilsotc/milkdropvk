@@ -1,0 +1,16 @@
+[preset00]
+fGammaAdj=1
+fDecay=0.99
+fShader=0
+zoom=1
+rot=0
+warp=0
+dx=0.03
+fWaveAlpha=0
+mv_x=4
+mv_y=3
+mv_l=1
+mv_r=0
+mv_g=1
+mv_b=0
+mv_a=1

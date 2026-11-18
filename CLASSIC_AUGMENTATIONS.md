@@ -47,7 +47,41 @@ For motion vectors:
 
 `./build/milkdropvk --preset tests/fixtures/milkdrop/augmentations/motion_alpha_on.milk --fps 120`
 
-Borders and vectors must appear as overlays on top of the waveform and
-accumulate into recursive feedback. For motion-vector tests use a static
-image and consistent audio when possible; compare the same fixture at
-similar frame times instead of pixel-for-pixel projectM matching.
+## Layer order
+
+MilkDrop 2's `RenderFrame` (`milkdropfs.cpp`, Nullsoft/Geiss source, see
+https://github.com/WACUP/vis_milk2/blob/master/vis_milk2/milkdropfs.cpp)
+draws motion vectors into the old feedback texture before warp, then draws
+custom shapes, custom waves, the native wave and classic sprites/borders into
+the new feedback texture. MilkDropVK now follows this order for its existing
+layers. Center darkening and exact motion-vector geometry remain separate
+compatibility work; blur scheduling is unchanged.
+
+A compatible LOAD render pass preserves old feedback while drawing untextured
+motion vectors. It binds the opposite feedback image so the active attachment
+cannot alias the shape fragment shader's sampler. Full-image dependencies
+order color writes and arbitrary-coordinate graphics/compute reads across passes
+and frames. The prepass is skipped on the first frame after feedback allocation,
+matching the reference's clear of old feedback. The normal clear pass then warps
+old into new. Shape draws are kept in distinct buffer ranges and never batch
+across layer boundaries. Native wave topology/blending is rebound after the
+custom-wave loop. Borders still draw last, before presentation.
+
+Capture three deterministic SDR frames using the existing presentation probe:
+
+```bash
+for fixture in layer_order motion_before_warp_zero motion_before_warp_hold; do
+    env -u MILKDROPVK_HDR MILKDROPVK_PRESENT_CAPTURE=1 \
+        MILKDROPVK_PRESENT_CAPTURE_FRAME=8 \
+        MILKDROPVK_PRESENT_CAPTURE_PATH="$PWD/reports/fidelity/$fixture.ppm" \
+        ./build/milkdropvk --preset "tests/fixtures/milkdrop/augmentations/$fixture.milk" \
+        --fps 60 --audit-frames 8
+done
+python3 scripts/check_augmentation_order.py reports/fidelity/{layer_order,motion_before_warp_zero,motion_before_warp_hold}.ppm
+```
+
+The overlapping-color fixture must show a red canvas, green horizontal custom
+wave, blue nearly vertical native waveform above the green at its intersection,
+and yellow outer border above all three. The decay-zero fixture must stay black;
+its nonzero-decay counterpart must show green vectors. These are tolerant
+functional checks, not comparisons against another renderer's exact pixels.

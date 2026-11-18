@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 import fixture_compatibility as compat
+import check_augmentation_order as augmentation
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
@@ -79,15 +80,53 @@ class FixtureCompatibilityTests(unittest.TestCase):
     def test_classic_augmentation_feedback_pass_and_capacity(self):
         renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
         start = renderer.index('bool VkRenderer::recordAndSubmitDraw()')
-        feedback = renderer[start:renderer.index('    vkCmdEndRenderPass(cmd);', start)]
-        self.assertLess(feedback.index('if (frame.waveVertexCount > 0)'),
-                        feedback.index('if (frame.shapeVertexCount >= 3)'))
+        feedback = renderer[start:renderer.index('    // The feedback render pass ends', start)]
+        tokens = ('drawShapeLayer(ShapeLayer::Motion, frame.compositeDescriptorSet)',
+                  'recordBlurPyramid(cmd, feedbackTargets_[readIndex].image',
+                  'vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, warpPipeline)',
+                  'drawShapeLayer(ShapeLayer::Custom, frame.shapeDescriptorSet)',
+                  'for (const auto& range : customWaveRanges_)',
+                  'vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, selected)',
+                  'const auto plan = planWaveDraws(',
+                  'drawShapeLayer(ShapeLayer::Native, frame.shapeDescriptorSet)',
+                  'drawShapeLayer(ShapeLayer::Borders, frame.shapeDescriptorSet)')
+        positions = [feedback.index(token) for token in tokens]
+        self.assertEqual(sorted(positions), positions)
+        self.assertIn('motionBegin.framebuffer = feedbackTargets_[readIndex].framebuffer', feedback)
+        self.assertIn('if (feedbackHasFrame_ && motionFirst != motionEnd)', feedback)
+        self.assertIn('attachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD', renderer)
+        self.assertIn('VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT', renderer)
         self.assertIn('shapePipeline_', feedback)
         self.assertIn('kMaxShapeVertices', renderer)
         self.assertIn('32768', (ROOT / 'src/renderer/vulkan/vk_renderer.h').read_text())
         script = (ROOT / 'src/milkdrop/runtime.cpp').read_text()
-        self.assertIn('classic_overlay::generate(', script)
-        self.assertIn('renderer.drawShapes(overlays)', script)
+        for token in ('renderer.drawShapes(motion, ShapeLayer::Motion)',
+                      'renderer.drawShapes(customShapes, ShapeLayer::Custom)',
+                      'renderer.drawCustomWaves(customWaves)',
+                      'renderer.drawShapes(borders, ShapeLayer::Borders)'):
+            self.assertIn(token, script)
+        self.assertLess(script.index('preset_.customShapeGeometry('),
+                        script.index('preset_.customWaveGeometry('))
+
+    def test_augmentation_capture_checker(self):
+        w, h = 160, 100
+        def capture(native_last):
+            data = bytearray()
+            for y in range(h):
+                for x in range(w):
+                    rgb = (255, 0, 0)
+                    if x in (79, 80) and not native_last: rgb = (0, 0, 255)
+                    if y in (49, 50): rgb = (0, 255, 0)
+                    if x in (79, 80) and native_last: rgb = (0, 0, 255)
+                    if x < 12 or y < 8 or x >= 148 or y >= 92: rgb = (255, 255, 0)
+                    data.extend(rgb)
+            return w, h, bytes(data)
+        self.assertTrue(all(augmentation.check_order(capture(True)).values()))
+        self.assertFalse(augmentation.check_order(capture(False))['blue native wave above custom wave'])
+        black = (w, h, bytes(w*h*3))
+        green = (w, h, bytes([0, 200, 0]) * (w*h))
+        self.assertTrue(all(augmentation.check_motion(black, green).values()))
+        self.assertFalse(augmentation.check_motion(green, green)['decay zero removes motion vectors'])
 
     def test_textured_and_additive_shape_feedback_wiring(self):
         renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
@@ -99,7 +138,7 @@ class FixtureCompatibilityTests(unittest.TestCase):
         self.assertIn('feedbackTargets_[readIndex].view', renderer)
         self.assertIn('feedbackRepeatSampler_', renderer)
         self.assertIn('out[i].textured = v.textured', renderer)
-        self.assertIn('pendingShapes_[first].additive', renderer)
+        self.assertIn('batch[first - base].additive', renderer)
         self.assertIn('kShapeVertexHardLimit', header)
         self.assertIn('inTextured', vert)
         self.assertIn('texture(previousFeedback, vUV)', frag)
@@ -121,11 +160,12 @@ class FixtureCompatibilityTests(unittest.TestCase):
         self.assertIn('renderer.drawCustomWaves(customWaves)', runtime)
         self.assertIn('presetFeedback_.waveThick', renderer)
         self.assertIn('wave.thick', renderer)
-        # Custom lines are drawn during the recursive feedback pass, before
-        # polygons; separate draws avoid extraneous joins between wave slots.
+        # Custom lines draw after polygons but before native lines.
         feedback = renderer[renderer.index('bool VkRenderer::recordAndSubmitDraw()'):]
+        self.assertLess(feedback.index('drawShapeLayer(ShapeLayer::Custom,'),
+                        feedback.index('for (const auto& range : customWaveRanges_)'))
         self.assertLess(feedback.index('for (const auto& range : customWaveRanges_)'),
-                        feedback.index('if (frame.shapeVertexCount >= 3)'))
+                        feedback.index('const auto plan = planWaveDraws('))
 
     def test_custom_wave_legacy_color_wrapping_is_not_clamping(self):
         source = (ROOT / 'src/milkdrop/custom_wave_geometry.h').read_text()

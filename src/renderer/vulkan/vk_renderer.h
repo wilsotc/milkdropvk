@@ -32,7 +32,7 @@ public:
     void drawWaveStrips(const std::vector<WaveVertex>& vertices,
                         std::uint32_t secondStripStart) override;
     void drawCustomWaves(const std::vector<CustomWaveDraw>& waves) override;
-    void drawShapes(const std::vector<ShapeVertex>& vertices) override;
+    void drawShapes(const std::vector<ShapeVertex>& vertices, ShapeLayer layer) override;
     void drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) override;
     bool drawGpuWarpMesh(const GpuWarpProgram& program) override;
     void drawText(const TextDraw& draw) override;
@@ -325,6 +325,7 @@ private:
     std::array<bool,2> loadExternalImages(const PresetPixelShaders&);
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkRenderPass feedbackRenderPass_ = VK_NULL_HANDLE;
+    VkRenderPass motionRenderPass_ = VK_NULL_HANDLE; // compatible LOAD pass
     std::array<FeedbackTarget, 2> feedbackTargets_{};
     // Packed blur chain: 1/4, 1/8, and 1/16 feedback resolution.
     // Frame-slot isolation prevents cross-frame read/write hazards.
@@ -365,6 +366,7 @@ private:
     float hdrPaperWhiteNits_ = 200.0f;
     VkFormat feedbackFormat_ = VK_FORMAT_R8G8B8A8_UNORM;
     std::uint32_t feedbackReadIndex_ = 0;
+    bool feedbackHasFrame_ = false;
     VkDescriptorSetLayout descriptorSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
@@ -435,6 +437,8 @@ private:
     std::vector<CustomWaveDraw> pendingCustomWaves_;
     std::vector<WaveVertex> pendingWaves_;
     std::uint32_t pendingWaveSecondStripStart_ = 0;
-    std::vector<ShapeVertex> pendingShapes_;
+    static constexpr std::size_t kShapeLayers = static_cast<std::size_t>(ShapeLayer::Count);
+    std::array<std::vector<ShapeVertex>, kShapeLayers> pendingShapeLayers_;
+    std::array<std::uint32_t, kShapeLayers + 1> shapeLayerOffsets_{};
     std::vector<WarpMeshVertex> pendingWarpMesh_;
 };

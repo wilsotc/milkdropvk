@@ -49,9 +49,8 @@ polygons can be audio-reactive through custom `shape_N_per_frame` EEL.
 - Shader-level visual output remains unverified until tested on the actual GPU.
 - Exact MilkDrop rasterization, color wrapping, and legacy aspect
   adjustment. Radii here are scaled using the framebuffer's height/width.
-- Correct interleaving of shapes and built-in wave draw order: the existing
-  Vulkan pipeline draws both standard waves and custom shapes in dedicated
-  passes, with shapes after the built-in wave.
+- Preset transitions and interleaving the outgoing/incoming shape slots.
+  Within one preset, shapes now draw before custom waves and the native wave.
 
 **Passing CPU fixtures do not imply the Vulkan output has been verified.**
 The current 75-fixture harness still marks every GPU case `NOT_VERIFIED`.

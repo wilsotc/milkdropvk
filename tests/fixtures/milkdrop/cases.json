@@ -3505,6 +3505,73 @@
       "notes": "Only per_frame_1 differs from static fixtures; fixed 120fps clock yields frame37 time=36/120=0.3 < 0.304, frame38 time=37/120 > 0.304; composite writes only ret.r=c.r*q32"
     },
     {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/layer_order.milk",
+      "preset": "layer_order.milk",
+      "feature": "Custom shapes, custom waves, native waveform and border overlap",
+      "semantic_expectations": {
+        "feedback": {
+          "decay": 0,
+          "waveMode": 6,
+          "outerBorderA": 1,
+          "waveAdditive": false
+        },
+        "probe": {
+          "customShapeVertexCount": 12,
+          "customWaveStripCount": 1,
+          "customWaveVertexCount": 31,
+          "customWaveThick": true,
+          "customWaveFirstG": 1,
+          "lineVertexCount": 479,
+          "borderVertexCount": 24,
+          "motionVertexCount": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_before_warp_zero.milk",
+      "preset": "motion_before_warp_zero.milk",
+      "feature": "Pre-warp motion-vector decay",
+      "semantic_expectations": {
+        "feedback": {
+          "decay": 0,
+          "mvA": 1,
+          "mvX": 4,
+          "mvY": 3
+        },
+        "probe": {
+          "motionVertexCount": 72,
+          "borderVertexCount": 0,
+          "customShapeVertexCount": 0,
+          "customWaveStripCount": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_before_warp_hold.milk",
+      "preset": "motion_before_warp_hold.milk",
+      "feature": "Pre-warp motion-vector decay",
+      "semantic_expectations": {
+        "feedback": {
+          "decay": 0.99,
+          "mvA": 1,
+          "mvX": 4,
+          "mvY": 3
+        },
+        "probe": {
+          "motionVertexCount": 72,
+          "borderVertexCount": 0,
+          "customShapeVertexCount": 0,
+          "customWaveStripCount": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
       "group": "compositing",
       "path": "tests/fixtures/milkdrop/compositing/hue_off.milk",
       "preset": "hue_off.milk",

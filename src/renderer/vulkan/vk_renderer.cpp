@@ -297,10 +297,17 @@ void VkRenderer::destroyShapeResources() {
 bool VkRenderer::updateShapeBuffer() {
     auto& fr = frames_[currentFrameSlot_];
     if (!fr.shapeMapped) return false;
+    // Allocate contiguous ranges without duplicating the CPU geometry.
+    std::size_t requested = 0;
+    for (std::size_t layer = 0; layer < kShapeLayers; ++layer) {
+        shapeLayerOffsets_[layer] = static_cast<std::uint32_t>(requested);
+        const auto& batch = pendingShapeLayers_[layer];
+        const auto remaining = (kShapeVertexHardLimit - requested) / 3u * 3u;
+        requested += std::min(batch.size(), remaining);
+    }
+    shapeLayerOffsets_[kShapeLayers] = static_cast<std::uint32_t>(requested);
     // Resizing only this frame-slot buffer is safe: acquireImage() already
     // waited for the slot's in-flight fence. Never destroy an in-use buffer.
-    const std::size_t requested = std::min<std::size_t>(
-        pendingShapes_.size(), kShapeVertexHardLimit);
     if (requested > fr.shapeCapacity) {
         const auto capacity = static_cast<std::uint32_t>(std::min<std::size_t>(
             kShapeVertexHardLimit, std::max<std::size_t>(requested, fr.shapeCapacity * 2ull)));
@@ -327,16 +334,21 @@ bool VkRenderer::updateShapeBuffer() {
     }
     const auto count = static_cast<std::uint32_t>(std::min<std::size_t>(
         requested, fr.shapeCapacity)) / 3u * 3u;
-    if (count < pendingShapes_.size())
-        std::cerr << "[vk] shape vertex capacity exhausted; truncating whole triangles\n";
     auto* out = static_cast<GpuShapeVertex*>(fr.shapeMapped);
-    for (std::uint32_t i = 0; i < count; ++i) {
-        const auto& v = pendingShapes_[i];
-        out[i].pos[0] = v.x; out[i].pos[1] = v.y;
-        out[i].color[0] = v.r; out[i].color[1] = v.g;
-        out[i].color[2] = v.b; out[i].color[3] = v.a;
-        out[i].uv[0] = v.u; out[i].uv[1] = v.v;
-        out[i].textured = v.textured;
+    for (std::size_t layer = 0; layer < kShapeLayers; ++layer) {
+        const auto first = std::min(shapeLayerOffsets_[layer], count);
+        const auto end = std::min(shapeLayerOffsets_[layer + 1], count);
+        const auto& batch = pendingShapeLayers_[layer];
+        if (end - first < batch.size())
+            std::cerr << "[vk] shape vertex capacity exhausted; truncating whole triangles\n";
+        for (auto i = first; i < end; ++i) {
+            const auto& v = batch[i - first];
+            out[i].pos[0] = v.x; out[i].pos[1] = v.y;
+            out[i].color[0] = v.r; out[i].color[1] = v.g;
+            out[i].color[2] = v.b; out[i].color[3] = v.a;
+            out[i].uv[0] = v.u; out[i].uv[1] = v.v;
+            out[i].textured = v.textured;
+        }
     }
     fr.shapeVertexCount = count;
     return true;
@@ -456,9 +468,10 @@ void VkRenderer::drawCustomWaves(const std::vector<CustomWaveDraw>& waves) {
     pendingCustomWaves_.insert(pendingCustomWaves_.end(), waves.begin(), waves.end());
 }
 
-void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices) {
-    // Multiple geometry batches share the same feedback shape buffer.
-    pendingShapes_.insert(pendingShapes_.end(), vertices.begin(), vertices.end());
+void VkRenderer::drawShapes(const std::vector<ShapeVertex>& vertices, ShapeLayer layer) {
+    auto& batch = pendingShapeLayers_[static_cast<std::size_t>(layer)];
+    // Preserve whole triangles and order within a layer.
+    batch.insert(batch.end(), vertices.begin(), vertices.begin() + vertices.size() / 3u * 3u);
 }
 
 void VkRenderer::drawWarpMesh(const std::vector<WarpMeshVertex>& vertices) {
@@ -1374,19 +1387,20 @@ bool VkRenderer::createFeedbackRenderPass() {
     std::array<VkSubpassDependency, 2> dependencies{};
     dependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     dependencies[0].dstSubpass = 0;
-    dependencies[0].srcStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    // Neighboring submissions may sample either ping-pong image in graphics
+    // or compute, or have written it earlier. LOAD also reads the attachment.
+    // Full-image dependencies are required because warp samples arbitrary UVs.
+    dependencies[0].srcStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     dependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependencies[0].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    dependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-    dependencies[0].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+    dependencies[0].srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+    dependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
 
     dependencies[1].srcSubpass = 0;
     dependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
     dependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependencies[1].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    dependencies[1].dstStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     dependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-    dependencies[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    dependencies[1].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+    dependencies[1].dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
 
     VkRenderPassCreateInfo info{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
     info.attachmentCount = 1;
@@ -1395,7 +1409,10 @@ bool VkRenderer::createFeedbackRenderPass() {
     info.pSubpasses = &subpass;
     info.dependencyCount = static_cast<std::uint32_t>(dependencies.size());
     info.pDependencies = dependencies.data();
-    return vkCreateRenderPass(context_.device(), &info, nullptr, &feedbackRenderPass_) == VK_SUCCESS;
+    if (vkCreateRenderPass(context_.device(), &info, nullptr, &feedbackRenderPass_) != VK_SUCCESS)
+        return false;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    return vkCreateRenderPass(context_.device(), &info, nullptr, &motionRenderPass_) == VK_SUCCESS;
 }
 
 void VkRenderer::destroyFeedbackRenderPass() {
@@ -1403,6 +1420,9 @@ void VkRenderer::destroyFeedbackRenderPass() {
         vkDestroyRenderPass(context_.device(), feedbackRenderPass_, nullptr);
     }
     feedbackRenderPass_ = VK_NULL_HANDLE;
+    if (context_.device() != VK_NULL_HANDLE && motionRenderPass_ != VK_NULL_HANDLE)
+        vkDestroyRenderPass(context_.device(), motionRenderPass_, nullptr);
+    motionRenderPass_ = VK_NULL_HANDLE;
 }
 
 bool VkRenderer::createFeedbackTargets() {
@@ -1474,6 +1494,7 @@ bool VkRenderer::createFeedbackTargets() {
         return false;
 
     feedbackReadIndex_ = 0;
+    feedbackHasFrame_ = false;
     return initializeFeedbackImages();
 }
 
@@ -3018,6 +3039,49 @@ bool VkRenderer::recordAndSubmitDraw() {
     viewport.maxDepth = 1.0f;
     VkRect2D scissor{{0, 0}, swapchain_.extent()};
 
+    const auto layerRange = [&](ShapeLayer layer) {
+        const auto i = static_cast<std::size_t>(layer);
+        return std::pair{std::min(shapeLayerOffsets_[i], frame.shapeVertexCount),
+                         std::min(shapeLayerOffsets_[i + 1], frame.shapeVertexCount)};
+    };
+    const auto drawShapeLayer = [&](ShapeLayer layer, VkDescriptorSet descriptor) {
+        auto [first, end] = layerRange(layer);
+        if (first == end) return;
+        const VkDeviceSize offset = 0;
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
+                                0, 1, &descriptor, 0, nullptr);
+        vkCmdBindVertexBuffers(cmd, 0, 1, &frame.shapeBuffer, &offset);
+        const auto base = first;
+        const auto& batch = pendingShapeLayers_[static_cast<std::size_t>(layer)];
+        while (first < end) {
+            const bool additive = batch[first - base].additive > 0.5f;
+            std::uint32_t next = first + 3;
+            while (next < end && (batch[next - base].additive > 0.5f) == additive)
+                next += 3;
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              additive ? shapeAdditivePipeline_ : shapePipeline_);
+            vkCmdDraw(cmd, next - first, 1, first, 0);
+            first = next;
+        }
+    };
+    // Original MilkDrop draws motion vectors onto the old canvas before warp.
+    // Skip the first frame after allocation, equivalent to clearing old VS0.
+    const auto [motionFirst, motionEnd] = layerRange(ShapeLayer::Motion);
+    if (feedbackHasFrame_ && motionFirst != motionEnd) {
+        VkRenderPassBeginInfo motionBegin = feedbackBegin;
+        motionBegin.renderPass = motionRenderPass_;
+        motionBegin.framebuffer = feedbackTargets_[readIndex].framebuffer;
+        motionBegin.clearValueCount = 0;
+        motionBegin.pClearValues = nullptr;
+        vkCmdBeginRenderPass(cmd, &motionBegin, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdSetViewport(cmd, 0, 1, &viewport);
+        vkCmdSetScissor(cmd, 0, 1, &scissor);
+        // Motion triangles are untextured. Bind the opposite feedback image
+        // anyway, preventing an attachment/sampler alias even for static use.
+        drawShapeLayer(ShapeLayer::Motion, frame.compositeDescriptorSet);
+        vkCmdEndRenderPass(cmd);
+    }
+
     // Warp blur must sample the *previous* feedback image, never the destination.
     if (requestedPixelShaders_.blurWarp > 0 && presetWarpFullscreen_ != VK_NULL_HANDLE)
         recordBlurPyramid(cmd, feedbackTargets_[readIndex].image, swapchain_.extent(), 0);
@@ -3057,6 +3121,7 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                             frame.gpuTimestampPool, kGpuQueryWarpEnd);
 
+    drawShapeLayer(ShapeLayer::Custom, frame.shapeDescriptorSet);
     if (frame.waveVertexCount > 0) {
         const VkDeviceSize offset = 0;
         const bool dots = presetFeedbackActive_ && presetFeedback_.waveDots;
@@ -3064,7 +3129,6 @@ bool VkRenderer::recordAndSubmitDraw() {
         const VkPipeline selected = dots ?
             (alpha ? wavePointAlphaPipeline_ : wavePointPipeline_) :
             (alpha ? waveAlphaPipeline_ : wavePipeline_);
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                                 0, 1, &frame.warpDescriptorSet, 0, nullptr);
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.waveBuffer, &offset);
@@ -3087,14 +3151,6 @@ bool VkRenderer::recordAndSubmitDraw() {
             }
             vkCmdSetViewport(cmd, 0, 1, &viewport);
         };
-        // The two stereo channels of nWaveMode=7 must remain separate.
-        const auto plan = planWaveDraws(frame.waveNativeCount,
-                                        frame.waveSecondStripStart);
-        for (std::uint32_t i = 0; i < plan.rangeCount; ++i) {
-            const auto& range = plan.ranges[i];
-            drawWaveRange(range.count, range.first,
-                          presetFeedbackActive_ && presetFeedback_.waveThick);
-        }
         // Independent custom-wave strips, with per-slot topology and blend.
         for (const auto& range : customWaveRanges_) {
             const VkPipeline pipeline = range.dots ?
@@ -3103,27 +3159,19 @@ bool VkRenderer::recordAndSubmitDraw() {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             drawWaveRange(range.count, range.first, range.thick);
         }
-    }
-    if (frame.shapeVertexCount >= 3) {
-        const VkDeviceSize offset = 0;
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
-                                0, 1, &frame.shapeDescriptorSet, 0, nullptr);
-        vkCmdBindVertexBuffers(cmd, 0, 1, &frame.shapeBuffer, &offset);
-        // Group contiguous whole triangles with the same blend mode. This
-        // preserves order across shape instances and border/motion overlays.
-        std::uint32_t first = 0;
-        while (first < frame.shapeVertexCount) {
-            const bool additive = pendingShapes_[first].additive > 0.5f;
-            std::uint32_t next = first + 3;
-            while (next < frame.shapeVertexCount &&
-                   (pendingShapes_[next].additive > 0.5f) == additive)
-                next += 3;
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                              additive ? shapeAdditivePipeline_ : shapePipeline_);
-            vkCmdDraw(cmd, next - first, 1, first, 0);
-            first = next;
+        // Native wave must draw after custom waves; restore its topology/blend.
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
+        // The two stereo channels of nWaveMode=7 must remain separate.
+        const auto plan = planWaveDraws(frame.waveNativeCount,
+                                        frame.waveSecondStripStart);
+        for (std::uint32_t i = 0; i < plan.rangeCount; ++i) {
+            const auto& range = plan.ranges[i];
+            drawWaveRange(range.count, range.first,
+                          presetFeedbackActive_ && presetFeedback_.waveThick);
         }
     }
+    drawShapeLayer(ShapeLayer::Native, frame.shapeDescriptorSet);
+    drawShapeLayer(ShapeLayer::Borders, frame.shapeDescriptorSet);
     vkCmdEndRenderPass(cmd);
     if (timestamps)
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
@@ -3215,6 +3263,7 @@ bool VkRenderer::recordAndSubmitDraw() {
     frame.gpuTimestampsPending = timestamps;
     ++framesSubmitted_;
     feedbackReadIndex_ = writeIndex;
+    feedbackHasFrame_ = true;
     return true;
 }
 
@@ -3246,7 +3295,8 @@ void VkRenderer::resetPendingDraws() {
     pendingWaveSecondStripStart_ = 0;
     pendingCustomWaves_.clear();
     customWaveRanges_.clear();
-	pendingShapes_.clear();
+    for (auto& layer : pendingShapeLayers_) layer.clear();
+    shapeLayerOffsets_.fill(0);
 	pendingWarpMesh_.clear();
     gpuMeshActive_ = false;
 }

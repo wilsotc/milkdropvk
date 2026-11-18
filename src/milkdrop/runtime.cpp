@@ -111,6 +111,14 @@ void MilkdropRuntime::render(IRenderer& renderer) {
             }
         }
     }
+    if (preset_.loaded()) {
+        auto motion = classic_overlay::motionVectors(preset_.feedback(), currentFrame_, currentSound_);
+        if (!motion.empty()) renderer.drawShapes(motion, ShapeLayer::Motion);
+        auto customShapes = preset_.customShapeGeometry(currentFrame_);
+        if (!customShapes.empty()) renderer.drawShapes(customShapes, ShapeLayer::Custom);
+        auto customWaves = preset_.customWaveGeometry(currentSound_);
+        if (!customWaves.empty()) renderer.drawCustomWaves(customWaves);
+    }
     switch (debugMode_) {
         case DebugWaveMode::RawWaveform:
             renderRawWaveform(renderer);
@@ -123,16 +131,8 @@ void MilkdropRuntime::render(IRenderer& renderer) {
             break;
     }
     if (preset_.loaded()) {
-        auto customWaves = preset_.customWaveGeometry(currentSound_);
-        if (!customWaves.empty()) renderer.drawCustomWaves(customWaves);
-    }
-    if (preset_.loaded()) {
-        auto customShapes = preset_.customShapeGeometry(currentFrame_);
-        if (!customShapes.empty()) renderer.drawShapes(customShapes);
-    }
-    if (preset_.loaded()) {
-        auto overlays = classic_overlay::generate(preset_.feedback(), currentFrame_, currentSound_);
-        if (!overlays.empty()) renderer.drawShapes(overlays);
+        auto borders = classic_overlay::borders(preset_.feedback());
+        if (!borders.empty()) renderer.drawShapes(borders, ShapeLayer::Borders);
     }
 }
 
@@ -356,5 +356,5 @@ void MilkdropRuntime::renderSpectrumBars(IRenderer& renderer) {
         const ShapeVertex tr = make(x + kHalfWidth, top, r, g, b, 0.9f);
         shapes.insert(shapes.end(), {bl, br, tl, tl, br, tr});
     }
-    renderer.drawShapes(shapes);
+    renderer.drawShapes(shapes, ShapeLayer::Native);
 }

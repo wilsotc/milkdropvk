@@ -107,6 +107,9 @@ struct CustomWaveDraw {
     bool thick = false; // classic four-pass screen-pixel thickness
 };
 
+// Draw groups are distinct even though they share the same vertex buffer.
+enum class ShapeLayer : std::uint8_t { Motion, Custom, Native, Borders, Count };
+
 struct ShapeVertex {
     float x = 0.0f;
     float y = 0.0f;
