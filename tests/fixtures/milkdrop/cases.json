@@ -2090,6 +2090,19 @@
     },
     {
       "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_shader_local_scope.milk",
+      "preset": "comp_shader_local_scope.milk",
+      "feature": "Private q-register aliases, random input writes and scoped shader locals",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_global_declarations.milk",
       "preset": "comp_global_declarations.milk",
       "feature": "Shader globals, comma-separated declarations, scalar aliases and legacy pi macros",

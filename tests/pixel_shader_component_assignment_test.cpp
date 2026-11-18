@@ -33,7 +33,10 @@ int main() {
     bad("ret", "xyzw");     // too many destination components
     bad("v", "xxxx");      // duplicate even at valid width
     bad("f", "x");         // scalar has no swizzle
-    bad("q1", "");         // live EEL register is read-only
+    good("q1", "", "q1"); // invocation-local copy, not a live EEL write
+    good("rand_preset", "xy", "rand_preset.xy");
+    good("_qg", "x", "_qg.x");
+    bad("q33", "");
     bad("q32", "x");
     bad("uv_orig", "x");
     bad("time", "");

@@ -454,8 +454,10 @@ exactly the same preset-level q register state as classic per-pixel equations,
 not a separate shader-side accumulator. Values absent from the preset are
 zero, non-finite EEL values are sanitized to zero, and finite doubles too
 large for GLSL floats are bounded to the finite float range. The values are
-**read-only** in the bounded shader subset; assigning to `q1`, redeclaring it
-as a local, referencing `q0` or `q33` must trigger stage-local fallback.
+**copied per shader invocation**. Assigning to `q1` changes only the current
+pixel invocation, not EEL or the other stage. `q1`–`q32` alias `_qa`–`_qh`
+components, so both spellings see the same changes. Redeclaring `q1` or
+referencing `q0` or `q33` still triggers stage-local fallback.
 
 Fixture pairs `comp_q1_low/high` and `warp_q32_low/high` differ **only** in
 one `per_frame_1` EEL assignment; the dynamic `comp_q1_dynamic` fixture
@@ -494,8 +496,8 @@ components may appear in any order but **may not repeat** or mix `xyzw`
 with `rgba` in one mask. For example, `ret.rr`, `uv.z`, `ret.a`,
 `ret.xg`, and scalar-local `.r` writes are rejected before GLSL compilation.
 The complete shader stage falls back to the classic path, with a warning,
-instead of silently ignoring the write. `uv_orig`, audio/time uniforms,
-`q1..q32` and the remaining built-ins are read-only. The renderer and UBO are
+instead of silently ignoring the write. `uv_orig` and audio/time inputs remain read-only; q-register copies, packed
+q groups, and `rand_preset`/`rand_frame` may be modified locally. The renderer and UBO are
 unchanged; `uv` writes are local to the current shader invocation, never
 persistent modifications to the preset's EEL or the other shader stage.
 

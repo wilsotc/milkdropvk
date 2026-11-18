@@ -11,10 +11,10 @@ int main() {
         "ret=c; ret.r = c.r*q32; }";
     const auto q = milkdrop_shader::translate(Stage::Composite, qSource);
     assert(q.supported && q.error.empty());
-    assert(q.glsl.find("float q32 = ubo.shaderQ[7].w;") != std::string::npos);
+    assert(q.glsl.find("#define q32 _qh.w") != std::string::npos);
     assert(q.glsl.find("ret.r = float(c.r*q32);") != std::string::npos);
-    // Reading q32 is supported, but attempting to mutate it isn't.
-    assert(!milkdrop_shader::translate(Stage::Composite,
+    // Writes target the private packed q copy, not the uniform.
+    assert(milkdrop_shader::translate(Stage::Composite,
         "shader_body { q32=0.7; ret=float3(1,1,1); }").supported);
 
     const auto left = milkdrop_shader::translate(Stage::Composite,

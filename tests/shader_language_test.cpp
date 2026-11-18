@@ -35,7 +35,7 @@ OK
     reject("#define F(x) x\nshader_body { ret=float3(F(1,2)); }");
     reject("float f(float x) { return f(x); } shader_body { ret=float3(f(1.0)); }");
     reject("float3 f(float x) { return ret; } shader_body { ret=f(1.0); }");
-    reject("float f(float x) { q1=x; return x; } shader_body { ret=float3(f(1.0)); }");
+    assert(translate(Stage::Composite,"float f(float x) { q1=x; return x; } shader_body { ret=float3(f(1.0)); }").supported);
     reject("float f(float x) { float y=x; } shader_body { ret=float3(f(1.0)); }");
     const auto helper = translate(Stage::Warp,R"(
 #define ADD(x,y) ((x)+(y))
@@ -49,8 +49,8 @@ shader_body { ret=tint(uv); }
 )",true);
     if(!helper.supported) std::cerr<<helper.error<<'\n';
     assert(helper.supported && helper.textures.size()==1 && helper.maxBlurLevel==2);
-    assert(helper.glsl.find("float q1;\n")!=std::string::npos);
-    assert(helper.glsl.find("q1 = ubo.shaderQ[0].x;")!=std::string::npos);
+    assert(helper.glsl.find("vec4 _qa;\n")!=std::string::npos);
+    assert(helper.glsl.find("_qa = ubo.shaderQ[0];")!=std::string::npos);
     assert(helper.glsl.find("vec3 sampleGrid(vec2 uv)") < helper.glsl.find("vec3 tint(vec2 p)"));
     assert(helper.glsl.find("vec3 tint(vec2 p)") < helper.glsl.find("void main()"));
     assert(helper.glsl.find("uv = globalWarpUV(vUV) + vUVOffset;")!=std::string::npos);
@@ -89,6 +89,21 @@ shader_body { ret=tint(uv); }
     reject("float1 a=ret.x; shader_body { ret=a; }");
     reject("float2 a,; shader_body { ret=0; }");
     reject("shader_body { for(int i=0,j=0;i<2;i++) ret=0; }");
+    const auto scoped=translate(Stage::Composite,R"(
+        float v=0.25;
+        float sin=0.125;
+        shader_body {
+            float v=v+0.25;
+            if(true) { float v=v+0.125; v+=sin; }
+            float lum=0.125;
+            ret=v+sin+lum;
+        })");
+    assert(scoped.supported);
+    assert(scoped.glsl.find("float md_local_1;")!=std::string::npos);
+    assert(scoped.glsl.find("float md_local_2 = float(v+0.25);")!=std::string::npos);
+    assert(scoped.glsl.find("ret = vec3(md_local_2+md_local_1+md_local_4);")!=std::string::npos);
+    reject("shader_body { float a=0; float a=1; ret=a; }");
+    reject("shader_body { if(true){float a=0;} ret=a; }");
     if(auto* path=std::getenv("MD_DUMP_GLOBALS")) { std::ofstream out(path); out<<globals.glsl; }
     std::cout<<"shader preprocessor and helper tests passed\n";
 }

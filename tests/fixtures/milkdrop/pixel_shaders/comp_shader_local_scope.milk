@@ -1,0 +1,29 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+per_frame_init_1=q25=0.25; q26=0.5;
+warp_1=`shader_body {
+warp_2=` q25=0.75; _qg.y=0.625;
+warp_3=` ret=float3(q25,q26,_qg.x);
+warp_4=`}
+comp_1=`float2 uv2=float2(0.125,0.25);
+comp_2=`float noise=0.375;
+comp_3=`float calc(float amount) { q25+=amount; return _qg.x; }
+comp_4=`shader_body {
+comp_5=` float3 c=GetPixel(uv);
+comp_6=` float e=length(c-float3(0.75,0.625,0.75));
+comp_7=` e+=abs(q25-0.25)+abs(q26-0.5);
+comp_8=` float2 uv2=uv2+0.125;
+comp_9=` float noise=noise+0.125;
+comp_10=` float sin=sin(0.0)+0.125;
+comp_11=` float mod=0.25;
+comp_12=` float lum=0.375;
+comp_13=` if (true) { float sin=sin+0.25; e+=abs(sin-0.375); }
+comp_14=` float helper=calc(0.125);
+comp_15=` rand_preset=float4(0.125,0.25,0.375,0.5);
+comp_16=` q26=0.625; _qg.z=0.75;
+comp_17=` e+=abs(helper-0.375)+abs(q25-0.375)+abs(_qg.y-0.625)+abs(q27-0.75);
+comp_18=` e+=length(uv2-float2(0.25,0.375))+abs(noise-0.5)+abs(sin+mod+lum-0.75);
+comp_19=` e+=length(rand_preset-float4(0.125,0.25,0.375,0.5));
+comp_20=` ret=e<0.02?float3(0,1,0):float3(1,0,0);
+comp_21=`}

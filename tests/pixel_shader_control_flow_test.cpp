@@ -71,7 +71,6 @@ int main() {
         "shader_body { for(int i=0;i<2;break) ret=0; }",
         "shader_body { while() ret=0; }",
         "shader_body { while(true) }",
-        "shader_body { q1++; }",
         "shader_body { int i=0; ret=i++; }",
         "shader_body { float3 v=1; v++; }",
         "shader_body { int md_loop_budget=0; }",

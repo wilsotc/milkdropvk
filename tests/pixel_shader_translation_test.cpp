@@ -352,20 +352,33 @@ int main() {
     const auto qWarp = milkdrop_shader::translate(Stage::Warp,
         "shader_body { ret = tex2D(sampler_main,uv).xyz * q32; }");
     assert(qComp.supported && qWarp.supported);
-    assert(qComp.glsl.find("float q1 = ubo.shaderQ[0].x;") != std::string::npos);
-    assert(qComp.glsl.find("float q16 = ubo.shaderQ[3].w;") != std::string::npos);
-    assert(qComp.glsl.find("float q32 = ubo.shaderQ[7].w;") != std::string::npos);
+    assert(qComp.glsl.find("#define q1 _qa.x") != std::string::npos);
+    assert(qComp.glsl.find("#define q16 _qd.w") != std::string::npos);
+    assert(qComp.glsl.find("#define q32 _qh.w") != std::string::npos);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret=float3(q0,q1,q32); }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { ret=float3(q33,q1,q32); }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,
         "shader_body { float q1=0.2; ret=float3(q1,0,0); }").supported);
-    assert(!milkdrop_shader::translate(Stage::Composite,
+    assert(milkdrop_shader::translate(Stage::Composite,
         "shader_body { q1=0.5; ret=float3(q1,0,0); }").supported);
 #ifdef MD_PIXEL_GLSLC
     verifySpirv(qComp.glsl, "q_comp");
     verifySpirv(qWarp.glsl, "q_warp");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_shader_local_scope.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"scope_warp");
+        verifySpirv(shaders.composite,"scope_comp");
+#endif
+    }
 #endif
     const auto noise = milkdrop_shader::translate(Stage::Warp,
         "sampler sampler_noise_lq; float4 texsize_noise_lq; "

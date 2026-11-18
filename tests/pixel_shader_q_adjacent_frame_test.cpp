@@ -13,7 +13,7 @@ int main() {
 per_frame_1=q32=0.2+0.7*above(time,0.304);
 comp_1=`shader_body { float3 c=tex2D(sampler_main,uv).xyz; ret=c; ret.r=c.r*q32; }
 )MILK", error));
-    assert(preset.pixelShaders().composite.find("float q32 = ubo.shaderQ[7].w;")
+    assert(preset.pixelShaders().composite.find("#define q32 _qh.w")
            != std::string::npos);
     SoundInfo sound{};
     // App's frameIndex starts at zero. Presented/captured frame number starts at one.

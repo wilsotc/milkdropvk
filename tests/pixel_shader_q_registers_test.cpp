@@ -37,7 +37,7 @@ comp_1=`shader_body { ret=float3(q1,q16,q32); }
     assert(close(q[0],0.3f));
     assert(close(q[31],0.6f));
     assert(!script.pixelShaders().composite.empty());
-    assert(script.pixelShaders().composite.find("float q32 = ubo.shaderQ[7].w;") != std::string::npos);
+    assert(script.pixelShaders().composite.find("#define q32 _qh.w") != std::string::npos);
     // Switching presets must not leak old q values.
     assert(script.loadText("[preset00]\ncomp_1=`shader_body { ret=float3(q1,q2,q32); }\n",err));
     q=script.shaderQRegisters();

@@ -80,10 +80,22 @@ inline bool validName(const std::string& s) {
     return std::all_of(s.begin() + 1, s.end(), [](unsigned char c) { return identifierRest(c); });
 }
 
-// Shader-body UVs, polar coordinates, return color and mutable locals are writable. Other
-// built-ins (including EEL q registers and uv_orig) remain immutable inputs.
-// Validate a component target rather than passing arbitrary HLSL member
-// assignment to GLSL, where a failed compilation would hide a common preset.
+// q inputs are copies of the frame's EEL state, writable only in the
+// current invocation. Never write back to the UBO or to another stage.
+inline bool validShaderQ(std::string_view name) {
+    if (name.size()<2 || name.size()>3 || name[0]!='q' || name[1]<'1' || name[1]>'9') return false;
+    if (name.size()==2) return true;
+    return name[2]>='0' && name[2]<='9' && (name[1]-'0')*10+(name[2]-'0')<=32;
+}
+inline unsigned mutableInputWidth(std::string_view name) {
+    if (validShaderQ(name) || name=="rad" || name=="ang") return 1;
+    if (name=="rand_preset" || name=="rand_frame" ||
+        (name.size()==3 && name.starts_with("_q") && name[2]>='a' && name[2]<='h')) return 4;
+    if (name=="uv") return 2;
+    if (name=="ret") return 3;
+    return 0;
+}
+
 inline unsigned shaderVectorWidth(std::string_view type) {
     if (type == "float" || type == "half" || type == "float1" || type == "half1") return 1;
     if (type == "float2" || type == "half2") return 2;
@@ -97,9 +109,7 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
                                  std::string& target, std::string& error) {
     unsigned width = 0;
     if (auto it = locals.find(std::string(name)); it != locals.end()) width = it->second;
-    else if (name == "ret") width = 3;
-    else if (name == "uv") width = 2;
-    else if (name == "rad" || name == "ang") width = 1;
+    else if (const auto inputWidth=mutableInputWidth(name)) width=inputWidth;
     else {
         error = "shader target is read-only or undeclared: " + std::string(name);
         return false;
@@ -137,7 +147,8 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
 // promised; GLSL compiler validation is still required at runtime.
 inline bool translateExpression(std::string_view source, const std::set<std::string>& locals,
                                 std::string& result, std::string& error,
-                                const std::set<std::string>& external = {}, bool helperScope = false, bool integerLiterals = false) {
+                                const std::set<std::string>& external = {}, bool helperScope = false, bool integerLiterals = false,
+                                const std::map<std::string,std::string>& aliases = {}) {
     static const std::set<std::string> allowed{
         "ret", "uv", "uv_orig", "rad", "ang", "time", "pi", "hue_shader",
         "fps", "frame", "aspect", "pixelsx", "pixelsy",
@@ -163,18 +174,6 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "step", "smoothstep", "dot", "length", "normalize", "distance",
         "reflect", "sign", "fmod", "mod", "tex2D", "tex3D", "float", "float2",
         "float3", "float4", "half", "half2", "half3", "half4", "bool"};
-    // Preset q registers are read-only inputs. q0 and q33 are intentionally
-    // unsupported, and shader locals cannot shadow any valid q register.
-    const auto validQ = [](std::string_view name) {
-        if (name.size() < 2 || name.size() > 3 || name.front() != 'q') return false;
-        int number = 0;
-        for (std::size_t i = 1; i < name.size(); ++i) {
-            if (!std::isdigit(static_cast<unsigned char>(name[i]))) return false;
-            number = number * 10 + (name[i] - '0');
-        }
-        return number >= 1 && number <= 32 &&
-               name == ("q" + std::to_string(number));
-    };
     result.clear();
     bool swizzleNext = false;
     int parentheses = 0;
@@ -192,9 +191,14 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                         return std::string_view("xyzwrgba").find(x) != std::string_view::npos;
                     })) { error = "unsupported member access: " + name; return false; }
                 swizzleNext = false;
+                result += name;
+                continue;
+            } else if (auto alias=aliases.find(name); alias!=aliases.end()) {
+                result += alias->second;
+                continue;
             } else if (helperScope && name == "ret") {
                 error = "ret is only available in shader_body"; return false;
-            } else if (!allowed.contains(name) && !external.contains(name) && !locals.contains(name) && !validQ(name) && scalarType(name).empty()) {
+            } else if (!allowed.contains(name) && !external.contains(name) && !locals.contains(name) && !validShaderQ(name) && scalarType(name).empty()) {
                 error = "unsupported shader identifier: " + name;
                 return false;
             }
@@ -517,7 +521,13 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         !trim(source.substr(pos + 11, open - (pos + 11))).empty()) {
         t.error = "expected shader_body { statements; }"; return t;
     }
-    std::set<std::string> locals, constants;
+    std::set<std::string> locals, constants, scopeNames;
+    std::map<std::string,std::string> aliases;
+    unsigned aliasSerial=0;
+    const auto emittedName=[&](const std::string& name) {
+        const auto it=aliases.find(name);
+        return it==aliases.end()?name:it->second;
+    };
     std::map<std::string, unsigned> localWidths;
     std::map<std::string, std::string> localTypes;
     bool usesLoops = false;
@@ -593,53 +603,65 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             const std::string name=match[1].matched ? match[1].str() : match[4].str();
             const std::string op=match[1].matched ? match[2].str() : match[3].str();
             if (constants.contains(name)) { t.error="cannot modify const local: "+name; return false; }
-            if (!locals.contains(name) || (localTypes.at(name)!="int" && localTypes.at(name)!="float")) {
+            if (!validShaderQ(name) && (!locals.contains(name) || (localTypes.at(name)!="int" && localTypes.at(name)!="float"))) {
                 t.error="increment requires numeric scalar local: "+name; return false;
             }
-            result += indent + name + op + ";\n";
+            result += indent + emittedName(name) + op + ";\n";
         } else if (!returnType.empty() && statement.starts_with("return") &&
             statement.size()>6 && !identifierRest(static_cast<unsigned char>(statement[6]))) {
-            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true,returnType=="int")) return false;
+            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true,returnType=="int",aliases)) return false;
             if (converted.empty()) { t.error="helper return requires a value"; return false; }
             result += indent + "return " + returnType + "(" + converted + ");\n";
             hasReturn=true;
         } else if (std::regex_match(statement, match, declaration)) {
             const std::string name = match[3];
-            if (!validName(name) || name == "ret" || name.starts_with("md_") || locals.contains(name) || controlKeywords.contains(name)) {
+            if (!validName(name) || name == "ret" || name.starts_with("md_") || name.starts_with("gl_") ||
+                scopeNames.contains(name) || controlKeywords.contains(name) || !scalarType(name).empty()) {
                 t.error = "reserved or duplicate local name: " + name; return false;
             }
-            // Every built-in, helper, constructor, and reserved identifier is protected.
+            // HLSL permits ordinary variables named after math intrinsics.
+            // Rename them to avoid GLSL function/reserved-name collisions.
+            static const std::set<std::string> intrinsicNames{
+                "sin","cos","tan","asin","acos","atan","atan2","abs","sqrt","pow","exp","exp2","log","log2",
+                "floor","ceil","round","min","max","clamp","saturate","frac","fract","lerp","mix","step",
+                "smoothstep","dot","length","normalize","distance","reflect","sign","fmod","mod","mul","transpose","cross","lum","rsqrt"};
             std::string probe, probeError;
-            if (translateExpression(name, {}, probe, probeError, external)) {
+            const bool builtin=translateExpression(name, {}, probe, probeError, external);
+            if (builtin && !intrinsicNames.contains(name)) {
                 t.error = "local shadows a shader builtin: " + name; return false;
             }
             const bool isConst = match[1].matched;
             if (isConst && !match[4].matched) { t.error="const local requires an initializer: "+name; return false; }
-            // Enforce const in the translator; emit ordinary locals because
-            // initializer expressions may depend on per-invocation inputs.
-            if (isConst) constants.insert(name);
+            const auto type=scalarType(match[2]);
+            const auto width=shaderVectorWidth(match[2].str());
+            // Translate before installing the new binding: an inner initializer
+            // can refer to the outer variable of the same name.
+            if (match[4].matched && !translateExpression(match[4].str(), locals, converted, t.error, external,
+                                                         !returnType.empty(), type=="int", aliases)) return false;
+            if (builtin || locals.contains(name)) aliases[name]="md_local_"+std::to_string(++aliasSerial);
+            else aliases.erase(name);
+            if (isConst) constants.insert(name); else constants.erase(name);
+            scopeNames.insert(name);
             locals.insert(name);
-            localWidths[name] = shaderVectorWidth(match[2].str());
-            localTypes[name] = scalarType(match[2].str());
-            result += indent + scalarType(match[2]) + " " + name;
-            if (match[4].matched) {
-                if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(name))) return false;
-                result += " = " + coerceLocal(name,localWidths[name],converted);
-            }
+            localWidths[name] = width;
+            localTypes[name] = type;
+            result += indent + type + " " + emittedName(name);
+            if (match[4].matched) result += " = " + coerceLocal(name,width,converted);
             result += ";\n";
         } else if (std::regex_match(statement, match, assignment)) {
             std::string target;
             if (constants.contains(match[1].str())) { t.error="cannot modify const local: "+match[1].str(); return false; }
-            if (!returnType.empty() && !locals.contains(match[1].str())) {
+            if (!returnType.empty() && !locals.contains(match[1].str()) &&
+                !validShaderQ(match[1].str()) && mutableInputWidth(match[1].str())!=4) {
                 t.error="helper assignment requires a local or parameter"; return false;
             }
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
                                       target, t.error)) return false;
-            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(match[1].str()))) return false;
+            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(match[1].str()),aliases)) return false;
             const auto name = match[1].str();
             const unsigned width = match[2].matched ? unsigned(match[2].length()) :
-                (locals.contains(name) ? localWidths.at(name) : (name == "uv" ? 2u : (name == "rad" || name == "ang" ? 1u : 3u)));
-            result += indent + target + " " + match[3].str() + " " +
+                (locals.contains(name) ? localWidths.at(name) : mutableInputWidth(name));
+            result += indent + emittedName(name) + (match[2].matched ? "."+match[2].str() : "") + " " + match[3].str() + " " +
                 coerceLocal(name,width,converted) + ";\n";
         } else {
             t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
@@ -669,6 +691,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 skipWhitespace();
                 const bool braced=cursor<source.size() && source[cursor]=='{';
                 if (braced) ++cursor;
+                scopeNames.clear();
                 return parseBlock(code,depth+1,!braced);
             };
             if (hasKeyword("if")) {
@@ -688,17 +711,19 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto rawCondition=source.substr(start,cursor-start-1);
                 if (trim(rawCondition).empty()) { t.error="empty if condition"; return false; }
                 if (!translateExpression(rawCondition, locals, condition, t.error, external,
-                                         !returnType.empty(),integerCondition(rawCondition))) return false;
+                                         !returnType.empty(),integerCondition(rawCondition),aliases)) return false;
                 const auto saved = locals;
                 const auto savedWidths = localWidths;
                 const auto savedTypes = localTypes;
                 const auto savedConstants = constants;
+                const auto savedAliases=aliases;
+                const auto savedScope=scopeNames;
                 std::string thenBlock;
                 if (!parseBody(thenBlock)) return false;
                 locals = saved;
                 localWidths = savedWidths;
                 localTypes = savedTypes;
-                constants = savedConstants;
+                constants = savedConstants; aliases=savedAliases; scopeNames=savedScope;
                 const std::string indent(depth * 4, ' ');
                 output += indent + "if (" + condition + ") {\n" + thenBlock + indent + "}\n";
                 skipWhitespace();
@@ -709,7 +734,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                     locals = saved;
                     localWidths = savedWidths;
                     localTypes = savedTypes;
-                    constants = savedConstants;
+                    constants = savedConstants; aliases=savedAliases; scopeNames=savedScope;
                     output += indent + "else {\n" + elseBlock + indent + "}\n";
                 }
             } else if (hasKeyword("for") || hasKeyword("while")) {
@@ -739,6 +764,9 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto savedWidths=localWidths;
                 const auto savedTypes=localTypes;
                 const auto savedConstants=constants;
+                const auto savedAliases=aliases;
+                const auto savedScope=scopeNames;
+                scopeNames.clear();
                 const auto translateClause=[&](const std::string& rawClause, bool allowDeclaration, std::string& out) {
                     if (rawClause.empty()) return true;
                     if (numericDeclarators(rawClause).size()>1) { t.error="multiple loop initializer declarations unsupported"; return false; }
@@ -758,14 +786,14 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 if (rawCondition.empty()) {
                     if (!isFor) { t.error="empty while condition"; return false; }
                     condition="true";
-                } else if (!translateExpression(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition))) return false;
+                } else if (!translateExpression(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition),aliases)) return false;
                 if (isFor && !translateClause(clauses[2],false,step)) return false;
                 usesLoops=true;
                 ++loopDepth;
                 std::string loopBody;
                 if (!parseBody(loopBody)) return false;
                 --loopDepth;
-                locals=saved; localWidths=savedWidths; localTypes=savedTypes; constants=savedConstants;
+                locals=saved; localWidths=savedWidths; localTypes=savedTypes; constants=savedConstants; aliases=savedAliases; scopeNames=savedScope;
                 const std::string indent(depth*4,' ');
                 const std::string guard="md_loop_budget > 0 && bool("+condition+") && md_loop_budget > 0";
                 output+=indent+(isFor ? "for ("+init+"; "+guard+"; "+step+")" : "while ("+guard+")")+" {\n";
@@ -816,13 +844,14 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         std::string code;
         if (!emitStatement(decl,code,0)) return t;
-        presetGlobalDecls+=type+" "+name+";\n";
+        presetGlobalDecls+=type+" "+emittedName(name)+";\n";
         // An initializer may read earlier globals and per-frame inputs.
         // Initialize after the generated MilkDrop inputs, before shader_body.
         const auto eq=code.find('=');
-        presetGlobalInit+="    "+name+(eq==std::string::npos ? " = "+type+"(0);\n" : " "+code.substr(eq));
+        presetGlobalInit+="    "+emittedName(name)+(eq==std::string::npos ? " = "+type+"(0);\n" : " "+code.substr(eq));
     }
     const auto globalNames=locals, globalConstants=constants;
+    const auto globalAliases=aliases;
     const auto globalWidths=localWidths;
     const auto globalTypes=localTypes;
     for (const auto& h : helpers) {
@@ -831,7 +860,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             translateExpression(h.name,{},probe,ignored,external) || globalNames.contains(h.name) || !helperNames.insert(h.name).second) {
             t.error="reserved or duplicate helper name: "+h.name; return t;
         }
-        locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants;
+        locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; aliases=globalAliases; scopeNames.clear();
         std::string args, params=trim(h.params);
         static const std::regex parameter(R"(^((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
         while (!params.empty()) {
@@ -848,6 +877,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 paramName!="uv" && paramName!="uv_orig" && paramName!="rad" && paramName!="ang" && paramName!="time") {
                 t.error="helper parameter shadows a function: "+paramName; return t;
             }
+            scopeNames.insert(paramName);
             localWidths[paramName]=shaderVectorWidth(match[1].str());
             localTypes[paramName]=scalarType(match[1].str());
             if (!args.empty()) args+=", ";
@@ -865,7 +895,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         glslHelpers+=returnType+" "+h.name+"("+args+") {\n"+code+"}\n";
         external.insert(h.name);
     }
-    locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; returnType.clear(); cursor=open+1;
+    locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; aliases=globalAliases; scopeNames.clear(); returnType.clear(); cursor=open+1;
     if (!parseBlock(glslStatements, 1,false) || !trim(source.substr(cursor)).empty()) {
         if (t.error.empty()) t.error = "unexpected shader code after shader_body";
         return t;
@@ -995,6 +1025,11 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
     }
     t.glsl += matrixAndIntrinsicHelpers();
     if (usesLoops) t.glsl += "int md_loop_budget;\n";
+    // Original include.fx aliases q1..q32 to the packed registers. The
+    // backing vectors are invocation-local, so both spellings stay in sync.
+    for (unsigned i=0;i<32;++i) {
+        t.glsl+="#define q"+std::to_string(i+1)+" _q"+char('a'+i/4)+"."+"xyzw"[i%4]+"\n";
+    }
     const auto mainOffset=t.glsl.size();
     t.glsl += R"GLSL(void main() {
     vec2 uv_orig = vUV;
@@ -1043,38 +1078,6 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
     vec4 _qc = ubo.shaderQ[2], _qd = ubo.shaderQ[3];
     vec4 _qe = ubo.shaderQ[4], _qf = ubo.shaderQ[5];
     vec4 _qg = ubo.shaderQ[6], _qh = ubo.shaderQ[7];
-    float q1 = ubo.shaderQ[0].x;
-    float q2 = ubo.shaderQ[0].y;
-    float q3 = ubo.shaderQ[0].z;
-    float q4 = ubo.shaderQ[0].w;
-    float q5 = ubo.shaderQ[1].x;
-    float q6 = ubo.shaderQ[1].y;
-    float q7 = ubo.shaderQ[1].z;
-    float q8 = ubo.shaderQ[1].w;
-    float q9 = ubo.shaderQ[2].x;
-    float q10 = ubo.shaderQ[2].y;
-    float q11 = ubo.shaderQ[2].z;
-    float q12 = ubo.shaderQ[2].w;
-    float q13 = ubo.shaderQ[3].x;
-    float q14 = ubo.shaderQ[3].y;
-    float q15 = ubo.shaderQ[3].z;
-    float q16 = ubo.shaderQ[3].w;
-    float q17 = ubo.shaderQ[4].x;
-    float q18 = ubo.shaderQ[4].y;
-    float q19 = ubo.shaderQ[4].z;
-    float q20 = ubo.shaderQ[4].w;
-    float q21 = ubo.shaderQ[5].x;
-    float q22 = ubo.shaderQ[5].y;
-    float q23 = ubo.shaderQ[5].z;
-    float q24 = ubo.shaderQ[5].w;
-    float q25 = ubo.shaderQ[6].x;
-    float q26 = ubo.shaderQ[6].y;
-    float q27 = ubo.shaderQ[6].z;
-    float q28 = ubo.shaderQ[6].w;
-    float q29 = ubo.shaderQ[7].x;
-    float q30 = ubo.shaderQ[7].y;
-    float q31 = ubo.shaderQ[7].z;
-    float q32 = ubo.shaderQ[7].w;
     vec2 md_main_dimensions = vec2(textureSize(previousFrame, 0));
     vec4 texsize = vec4(md_main_dimensions, 1.0 / md_main_dimensions);
     // Per-frame pseudo-random offsets, shared by all pixels in the frame.
