@@ -224,9 +224,8 @@ one-eighth, and one-sixteenth of the canvas dimensions. Each deeper
 level decodes the previous packed range before filtering and repacking
 into its own nested range. `b1ed` edge attenuation is applied while
 creating blur1, so levels 2 and 3 inherit that effect rather than
-adding a separate sample-space vignette. The renderer allocates separate
-blur pyramids for its two in-flight frame slots to avoid overwriting a
-blur image that another command buffer is using.
+adding a separate sample-space vignette. The renderer now retains one shared blur pyramid across frame slots;
+see the temporal scheduling note below.
 
 All effects remain **functional approximations**: spatial filtering uses
 four linearly filtered taps per output texel rather than original
@@ -828,3 +827,29 @@ flat matrix initializers, fixed read-only arrays and direct packed blur sampling
 See [SHADER_INTEGER_VECTORS_AND_SPIRV_AUDIT.md](SHADER_INTEGER_VECTORS_AND_SPIRV_AUDIT.md)
 for integer vector storage, standalone expression statements and the offline
 collection compiler audit, which checks both variants of each warp shader.
+
+## Reference temporal blur scheduling
+
+The original MilkDrop `BlurPasses()` code binds old VS0 as the root source
+(despite a comment describing the newly warped canvas). projectM likewise
+uses `m_previousFrameBuffer`. The warp reads the preceding iteration's
+packed blur; the composite reads the refreshed blur of the old canvas,
+including its motion vectors and prior-frame overlays. The new canvas is
+never used as the root. Since new-canvas augmentation does not modify the
+old canvas, refresh after the feedback render pass is equivalent to refresh
+immediately after warp. Warp-only and composite-only shaders both trigger
+a refresh. The three levels use existing filters and current range settings.
+
+One persistent pyramid is shared across submissions, with per-slot
+descriptors and explicit read/write barriers on the graphics queue. Packed
+images start at zero on allocation/resize; a first-frame decoded value can
+therefore equal the configured range minimum. The warp probe captures the
+retained image before warp; the composite probe captures the refreshed image.
+Preset replacement retains the pyramid until a subsequent refresh, as in
+the legacy path. First-frame and preset-switch initialization are deterministic
+policies, not claims of exact original uninitialized texture contents.
+
+Run `scripts/check_blur_schedule.py` on nine deterministic present captures
+from `blur_schedule_both`, `blur_schedule_warp_only`, and
+`blur_schedule_composite_only`. These distinguish one-frame temporal lag,
+frame-slot isolation errors and incorrect new-canvas blur.

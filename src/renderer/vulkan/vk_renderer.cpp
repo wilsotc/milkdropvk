@@ -1731,7 +1731,7 @@ void VkRenderer::configureBlurProbe() {
 void VkRenderer::createBlurProbeResources() {
     if (!blurProbeEnabled_ || blurProbeRecorded_ || !blurAvailable_ ||
         blurComputePipeline_ == VK_NULL_HANDLE) return;
-    const auto& maxTarget = blurTargets_[0][0];
+    const auto& maxTarget = blurTargets_[0];
     const VkDeviceSize size = static_cast<VkDeviceSize>(maxTarget.extent.width) *
                               maxTarget.extent.height * 4u;
     if (size == 0) return;
@@ -1769,7 +1769,7 @@ void VkRenderer::recordBlurProbe(VkCommandBuffer cmd, std::uint32_t stageIndex) 
     auto& frame = frames_[currentFrameSlot_];
     if (!blurProbeEnabled_ || blurProbeRecorded_ || !frame.blurProbeMapped ||
         stageIndex != blurProbeStage_ || framesSubmitted_+1 != blurProbeAtFrame_) return;
-    const auto& target = blurTargets_[currentFrameSlot_][blurProbeLevel_];
+    const auto& target = blurTargets_[blurProbeLevel_];
     VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -1779,9 +1779,9 @@ void VkRenderer::recordBlurProbe(VkCommandBuffer cmd, std::uint32_t stageIndex) 
     barrier.subresourceRange.layerCount = 1;
     barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_MEMORY_READ_BIT;
     barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
     VkBufferImageCopy region{};
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -1852,8 +1852,8 @@ void VkRenderer::collectBlurProbe(FrameResources& frame) {
 // Stage 9: quarter/eighth/sixteenth RGBA8 range-packed blur images.
 // Compute shaders apply edge darkening BEFORE encoding level 1, so the effect
 // carries into levels 2 and 3. The images contain normalized/packed values,
-// not unencoded feedback colors. Warp and composite rebuild the chain from
-// their respective previous/current feedback sources within one command buffer.
+// not unencoded feedback colors. Warp reads the retained chain; composite
+// sees the once-per-frame refresh from the old feedback canvas.
 bool VkRenderer::createBlurTargets() {
     VkFormatProperties properties{};
     vkGetPhysicalDeviceFormatProperties(context_.physicalDevice(), feedbackFormat_, &properties);
@@ -1870,11 +1870,11 @@ bool VkRenderer::createBlurTargets() {
         std::cerr << "[vk] blur image allocation failed; classic shader fallback\n";
         return true;
     };
-    for (auto& slot : blurTargets_) {
+    {
         auto width = swapchain_.extent().width;
         auto height = swapchain_.extent().height;
-        for (std::size_t level = 0; level < slot.size(); ++level) {
-            auto& target = slot[level];
+        for (std::size_t level = 0; level < blurTargets_.size(); ++level) {
+            auto& target = blurTargets_[level];
             const auto divisor = level == 0 ? 4u : 2u;
             width = std::max(1u, width / divisor);
             height = std::max(1u, height / divisor);
@@ -1888,7 +1888,7 @@ bool VkRenderer::createBlurTargets() {
             imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
             imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
             imageInfo.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-                              VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+                              VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
             imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
             if (vkCreateImage(context_.device(), &imageInfo, nullptr, &target.image) != VK_SUCCESS)
                 return unavailable();
@@ -1914,14 +1914,14 @@ bool VkRenderer::createBlurTargets() {
                 return unavailable();
         }
     }
-    blurPyramidInitialized_.fill(false);
+    blurPyramidInitialized_ = false;
     blurAvailable_ = true;
     return true;
 }
 
 void VkRenderer::destroyBlurTargets() {
     if (context_.device() != VK_NULL_HANDLE) {
-        for (auto& slot : blurTargets_) for (auto& target : slot) {
+        for (auto& target : blurTargets_) {
             if (target.view != VK_NULL_HANDLE)
                 vkDestroyImageView(context_.device(), target.view, nullptr);
             if (target.image != VK_NULL_HANDLE)
@@ -1931,14 +1931,14 @@ void VkRenderer::destroyBlurTargets() {
         }
     }
     blurTargets_ = {};
-    blurPyramidInitialized_.fill(false);
+    blurPyramidInitialized_ = false;
     blurAvailable_ = false;
 }
 
 // The fixed-format compute shader writes a normalized 8-bit representation
 // of each clamped brightness range; it decodes the previous level before
-// building the next level. Descriptor sets are unique per frame slot/stage/
-// level so none is mutated between the warp and composite dispatches.
+// building the next level. Descriptor sets are unique per in-flight slot
+// and level, while the image contents persist across frame slots.
 bool VkRenderer::createBlurComputeResources() {
     if (!blurAvailable_) return true;
     const auto failure = [&]() {
@@ -1961,7 +1961,7 @@ bool VkRenderer::createBlurComputeResources() {
     setLayout.pBindings = bindings.data();
     if (vkCreateDescriptorSetLayout(context_.device(), &setLayout, nullptr,
                                     &blurComputeLayout_) != VK_SUCCESS) return failure();
-    constexpr std::uint32_t setCount = kMaxFramesInFlight * 2 * 3;
+    constexpr std::uint32_t setCount = kMaxFramesInFlight * 3;
     std::array<VkDescriptorPoolSize, 2> poolSizes{};
     poolSizes[0] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, setCount};
     poolSizes[1] = {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, setCount};
@@ -1981,9 +1981,8 @@ bool VkRenderer::createBlurComputeResources() {
     if (vkAllocateDescriptorSets(context_.device(), &setInfo, sets.data()) != VK_SUCCESS)
         return failure();
     for (std::size_t frame = 0; frame < frames_.size(); ++frame)
-        for (std::size_t stage = 0; stage < 2; ++stage)
-            for (std::size_t level = 0; level < 3; ++level)
-                frames_[frame].blurComputeSets[stage][level] = sets[frame*6 + stage*3 + level];
+        for (std::size_t level = 0; level < 3; ++level)
+            frames_[frame].blurComputeSets[level] = sets[frame*3 + level];
 
     struct PushConstants { float ranges[4]; float settings[4]; };
     VkPushConstantRange push{};
@@ -2011,7 +2010,7 @@ bool VkRenderer::createBlurComputeResources() {
                                                       1, &pipeline, nullptr, &blurComputePipeline_);
     vkDestroyShaderModule(context_.device(), module, nullptr);
     if (result != VK_SUCCESS) return failure();
-    std::cerr << "[blur] RGBA8 compute-range encoder ready (slot-isolated pyramid)\n";
+    std::cerr << "[blur] RGBA8 compute-range encoder ready (persistent previous-canvas pyramid)\n";
     return true;
 }
 
@@ -2033,46 +2032,64 @@ void VkRenderer::destroyBlurComputeResources() {
     for (auto& frame : frames_) frame.blurComputeSets = {};
 }
 
-void VkRenderer::updateBlurComputeDescriptors(std::uint32_t readIndex,
-                                              std::uint32_t writeIndex) {
+void VkRenderer::updateBlurComputeDescriptors(std::uint32_t readIndex) {
     if (!blurAvailable_ || blurComputePipeline_ == VK_NULL_HANDLE) return;
-    const auto slot = currentFrameSlot_;
-    auto& frame = frames_[slot];
-    // All source views are stable within the frame. Never update a set
-    // between recording warp and composite dispatches.
-    std::array<VkDescriptorImageInfo, 12> images{};
-    std::array<VkWriteDescriptorSet, 12> writes{};
-    for (std::size_t stage = 0; stage < 2; ++stage) {
-        const VkImageView root = feedbackTargets_[stage == 0 ? readIndex : writeIndex].view;
-        for (std::size_t level = 0; level < 3; ++level) {
-            const auto index = stage * 3 + level;
-            images[index*2].sampler = feedbackSampler_;
-            images[index*2].imageView = level == 0 ? root : blurTargets_[slot][level-1].view;
-            images[index*2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            images[index*2+1].imageView = blurTargets_[slot][level].view;
-            images[index*2+1].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-            for (std::size_t binding = 0; binding < 2; ++binding) {
-                auto& write = writes[index*2 + binding];
-                write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-                write.dstSet = frame.blurComputeSets[stage][level];
-                write.dstBinding = static_cast<std::uint32_t>(binding);
-                write.descriptorCount = 1;
-                write.descriptorType = binding == 0 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
-                                                    : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-                write.pImageInfo = &images[index*2 + binding];
-            }
+    auto& frame = frames_[currentFrameSlot_];
+    std::array<VkDescriptorImageInfo, 6> images{};
+    std::array<VkWriteDescriptorSet, 6> writes{};
+    for (std::size_t level = 0; level < blurTargets_.size(); ++level) {
+        images[level*2].sampler = feedbackSampler_;
+        images[level*2].imageView = level == 0 ? feedbackTargets_[readIndex].view : blurTargets_[level-1].view;
+        images[level*2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        images[level*2+1].imageView = blurTargets_[level].view;
+        images[level*2+1].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+        for (std::size_t binding = 0; binding < 2; ++binding) {
+            auto& write = writes[level*2 + binding];
+            write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            write.dstSet = frame.blurComputeSets[level];
+            write.dstBinding = static_cast<std::uint32_t>(binding);
+            write.descriptorCount = 1;
+            write.descriptorType = binding == 0 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+                                                : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            write.pImageInfo = &images[level*2 + binding];
         }
     }
     vkUpdateDescriptorSets(context_.device(), static_cast<std::uint32_t>(writes.size()),
                            writes.data(), 0, nullptr);
 }
 
-void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
-                                   VkExtent2D sourceExtent, std::uint32_t stageIndex) {
+// Deterministic initial packed black; descriptors must be valid even before
+// the first refresh. Resize recreates the images and resets this state.
+void VkRenderer::initializeBlurPyramid(VkCommandBuffer cmd) {
+    if (!blurAvailable_ || blurPyramidInitialized_) return;
+    const VkClearColorValue black{{0.f, 0.f, 0.f, 1.f}};
+    for (const auto& target : blurTargets_) {
+        VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.image = target.image;
+        barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+        vkCmdClearColorImage(cmd, target.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                             &black, 1, &barrier.subresourceRange);
+        barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0, 0, nullptr, 0, nullptr, 1, &barrier);
+    }
+}
+
+void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source) {
     if (!blurAvailable_ || blurComputePipeline_ == VK_NULL_HANDLE) return;
-    (void)sourceExtent; // Target dimensions were allocated from the same swapchain.
     auto& frame = frames_[currentFrameSlot_];
-    auto& targets = blurTargets_[currentFrameSlot_];
+    auto& targets = blurTargets_;
     const auto transition = [&](VkImage image, VkImageLayout oldLayout,
                                 VkImageLayout newLayout, VkAccessFlags srcAccess,
                                 VkAccessFlags dstAccess, VkPipelineStageFlags srcStage,
@@ -2103,15 +2120,14 @@ void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, blurComputePipeline_);
     for (std::size_t level = 0; level < targets.size(); ++level) {
         const auto& target = targets[level];
-        transition(target.image,
-                   blurPyramidInitialized_[currentFrameSlot_]
-                       ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
+        // The previous composite and this frame's warp may both have read
+        // this image. Queue order alone is not a memory dependency. Also
+        // include optional transfer probes and the first-frame clear.
+        transition(target.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                    VK_IMAGE_LAYOUT_GENERAL,
-                   blurPyramidInitialized_[currentFrameSlot_] ? VK_ACCESS_SHADER_READ_BIT : 0,
+                   VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
                    VK_ACCESS_SHADER_WRITE_BIT,
-                   blurPyramidInitialized_[currentFrameSlot_]
-                       ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT
-                       : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                   VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
         const auto& prior = level == 0 ? frame.blurRanges[0] : frame.blurRanges[level-1];
         const auto& current = frame.blurRanges[level];
@@ -2124,7 +2140,7 @@ void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
         push.settings[1] = static_cast<float>(level);
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
                                 blurComputePipelineLayout_, 0, 1,
-                                &frame.blurComputeSets[stageIndex][level], 0, nullptr);
+                                &frame.blurComputeSets[level], 0, nullptr);
         vkCmdPushConstants(cmd, blurComputePipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT,
                            0, sizeof(push), &push);
         vkCmdDispatch(cmd, (target.extent.width + 7u) / 8u,
@@ -2135,8 +2151,6 @@ void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     }
-    blurPyramidInitialized_[currentFrameSlot_] = true;
-    recordBlurProbe(cmd, stageIndex);
 }
 
 bool VkRenderer::initializeFeedbackImages() {
@@ -2429,14 +2443,14 @@ void VkRenderer::updateFeedbackDescriptorSets(FrameResources& frame,
         writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[i].pImageInfo = &images[i];
     }
-    // All stages share the same sequentially rebuilt downsample chain.
+    // Both stages see the same persistent chain at different points in time.
     std::array<VkDescriptorImageInfo, 9> blurImages{};
     std::array<VkWriteDescriptorSet, 9> blurWrites{};
     for (std::size_t i = 0; i < 3; ++i) {
         for (std::size_t level = 0; level < 3; ++level) {
             const auto index = i * 3 + level;
             blurImages[index].sampler = feedbackSampler_;
-            blurImages[index].imageView = blurTargets_[currentFrameSlot_][level].view;
+            blurImages[index].imageView = blurTargets_[level].view;
             blurImages[index].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
             blurWrites[index].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             blurWrites[index].dstSet = sets[i];
@@ -3011,7 +3025,7 @@ bool VkRenderer::recordAndSubmitDraw() {
     const std::uint32_t readIndex = feedbackReadIndex_;
     const std::uint32_t writeIndex = 1 - readIndex;
     updateFeedbackDescriptorSets(frame, readIndex, writeIndex);
-    updateBlurComputeDescriptors(readIndex, writeIndex);
+    updateBlurComputeDescriptors(readIndex);
 
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -3082,9 +3096,14 @@ bool VkRenderer::recordAndSubmitDraw() {
         vkCmdEndRenderPass(cmd);
     }
 
-    // Warp blur must sample the *previous* feedback image, never the destination.
-    if (requestedPixelShaders_.blurWarp > 0 && presetWarpFullscreen_ != VK_NULL_HANDLE)
-        recordBlurPyramid(cmd, feedbackTargets_[readIndex].image, swapchain_.extent(), 0);
+    // Warp reads the prior iteration's packed blur, never a fresh blur of
+    // sampler_main. Initialize on allocation, not every in-flight slot.
+    initializeBlurPyramid(cmd);
+    const bool warpUsesBlur = requestedPixelShaders_.blurWarp > 0 &&
+                             presetWarpFullscreen_ != VK_NULL_HANDLE;
+    const bool compositeUsesBlur = requestedPixelShaders_.blurComposite > 0 &&
+                                  presetComposite_ != VK_NULL_HANDLE;
+    if (warpUsesBlur) recordBlurProbe(cmd, 0);
 
     // First pass: warp previous feedback, then overlay new audio geometry.
     // Previous (sampled) and current (render target) are always different images.
@@ -3194,10 +3213,14 @@ bool VkRenderer::recordAndSubmitDraw() {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr,
                          0, nullptr, 1, &available);
-    // Composite blur uses the current completed feedback, never the previous
-    // frame. Rebuilding here is safe: all commands execute on one graphics queue.
-    if (requestedPixelShaders_.blurComposite > 0 && presetComposite_ != VK_NULL_HANDLE)
-        recordBlurPyramid(cmd, feedbackTargets_[writeIndex].image, swapchain_.extent(), 1);
+    // MilkDrop's actual BlurPasses binds old VS0 (not new VS1), as does
+    // projectM. The old canvas is unchanged by geometry on the destination,
+    // so dispatching here rather than splitting the render pass is equivalent.
+    // Refresh even for warp-only presets: the next frame consumes this chain.
+    if (warpUsesBlur || compositeUsesBlur) {
+        recordBlurPyramid(cmd, feedbackTargets_[readIndex].image);
+        if (compositeUsesBlur) recordBlurProbe(cmd, 1);
+    }
     if (timestamps)
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                             frame.gpuTimestampPool, kGpuQueryCompositeStart);
@@ -3265,6 +3288,7 @@ bool VkRenderer::recordAndSubmitDraw() {
     ++framesSubmitted_;
     feedbackReadIndex_ = writeIndex;
     feedbackHasFrame_ = true;
+    if (blurAvailable_) blurPyramidInitialized_ = true;
     return true;
 }
 

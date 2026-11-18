@@ -13,9 +13,33 @@ import fixture_compatibility as compat
 import check_augmentation_order as augmentation
 import check_center_darkening as center_darkening
 import check_motion_field as motion_field
+import check_blur_schedule as blur_schedule
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
+    def test_persistent_blur_schedule(self):
+        renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
+        draw = renderer[renderer.index('bool VkRenderer::recordAndSubmitDraw()'):]
+        tokens = ('initializeBlurPyramid(cmd);', 'recordBlurProbe(cmd, 0)',
+                  'vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, warpPipeline)',
+                  'if (warpUsesBlur || compositeUsesBlur)',
+                  'recordBlurPyramid(cmd, feedbackTargets_[readIndex].image)',
+                  'recordBlurProbe(cmd, 1)', 'vkCmdBeginRenderPass(cmd, &compositeBegin')
+        positions = [draw.index(token) for token in tokens]
+        self.assertEqual(sorted(positions), positions)
+        self.assertEqual(1, draw.count('recordBlurPyramid(cmd,'))
+        header = (ROOT / 'src/renderer/vulkan/vk_renderer.h').read_text()
+        self.assertIn('std::array<BlurTarget, 3> blurTargets_', header)
+
+    def test_blur_schedule_capture_checker(self):
+        for name, color in blur_schedule.EXPECTED.items():
+            with self.subTest(name=name):
+                self.assertTrue(blur_schedule.matches((80, 80, bytes(color)*6400), color))
+                wrong = ((color[0]+128)%256, color[1], color[2])
+                self.assertFalse(blur_schedule.matches((80, 80, bytes(wrong)*6400), color))
+        self.assertFalse(blur_schedule.matches((80,80,bytes((191,191,191))*6400),
+                                               blur_schedule.EXPECTED['both_2']))
+
     def test_quiet_mode_reports_failures(self):
         report = {'summary': {'total': 1, 'cpu_passed': 0, 'failed': 1},
                   'failures': ['fixture: expected True, got False']}
@@ -84,7 +108,6 @@ class FixtureCompatibilityTests(unittest.TestCase):
         start = renderer.index('bool VkRenderer::recordAndSubmitDraw()')
         feedback = renderer[start:renderer.index('    // The feedback render pass ends', start)]
         tokens = ('drawShapeLayer(ShapeLayer::Motion, frame.compositeDescriptorSet)',
-                  'recordBlurPyramid(cmd, feedbackTargets_[readIndex].image',
                   'vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, warpPipeline)',
                   'drawShapeLayer(ShapeLayer::Custom, frame.shapeDescriptorSet)',
                   'for (const auto& range : customWaveRanges_)',

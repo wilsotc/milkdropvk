@@ -3756,6 +3756,54 @@
         }
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/blur_schedule_both.milk",
+      "preset": "blur_schedule_both.milk",
+      "feature": "Persistent previous-canvas blur scheduling",
+      "notes": "Frame sequence verified by check_blur_schedule.py.",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 1,
+          "customShaderBlurComp": 1
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/blur_schedule_warp_only.milk",
+      "preset": "blur_schedule_warp_only.milk",
+      "feature": "Persistent previous-canvas blur scheduling",
+      "notes": "Frame sequence verified by check_blur_schedule.py.",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": false,
+          "customShaderBlurWarp": 1,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/blur_schedule_composite_only.milk",
+      "preset": "blur_schedule_composite_only.milk",
+      "feature": "Persistent previous-canvas blur scheduling",
+      "notes": "Frame sequence verified by check_blur_schedule.py.",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 1
+        }
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

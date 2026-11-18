@@ -150,7 +150,7 @@ private:
         VkDescriptorSet shapeDescriptorSet = VK_NULL_HANDLE; // previous feedback + repeat sampler
         // Separate warp/composite sets: descriptor writes must be complete
         // before either dispatch is recorded or the command buffer is submitted.
-        std::array<std::array<VkDescriptorSet, 3>, 2> blurComputeSets{};
+        std::array<VkDescriptorSet, 3> blurComputeSets{};
         float blurRanges[3][2] = {{0.f,1.f},{0.f,1.f},{0.f,1.f}};
         float blurEdgeDarken = 0.25f;
         // Optional transfer-to-CPU of exactly one blur image at a known frame.
@@ -248,9 +248,9 @@ private:
     void recordPresentProbe(VkCommandBuffer cmd);
     bool createBlurComputeResources();
     void destroyBlurComputeResources();
-    void updateBlurComputeDescriptors(std::uint32_t readIndex, std::uint32_t writeIndex);
-    void recordBlurPyramid(VkCommandBuffer cmd, VkImage source,
-                           VkExtent2D sourceExtent, std::uint32_t stageIndex);
+    void updateBlurComputeDescriptors(std::uint32_t readIndex);
+    void recordBlurPyramid(VkCommandBuffer cmd, VkImage source);
+    void initializeBlurPyramid(VkCommandBuffer cmd);
     void updateFeedbackDescriptorSets(FrameResources& frame, std::uint32_t readIndex,
                                       std::uint32_t writeIndex);
 
@@ -328,17 +328,16 @@ private:
     VkRenderPass motionRenderPass_ = VK_NULL_HANDLE; // compatible LOAD pass
     std::array<FeedbackTarget, 2> feedbackTargets_{};
     // Packed blur chain: 1/4, 1/8, and 1/16 feedback resolution.
-    // Frame-slot isolation prevents cross-frame read/write hazards.
+    // A single persistent pyramid retains the preceding iteration for warp.
     struct BlurTarget {
         VkImage image = VK_NULL_HANDLE;
         VkDeviceMemory memory = VK_NULL_HANDLE;
         VkImageView view = VK_NULL_HANDLE;
         VkExtent2D extent{};
     };
-    // Per-frame-slot intermediates avoid read/write hazards between the
-    // two possible in-flight command buffers.
-    std::array<std::array<BlurTarget, 3>, kMaxFramesInFlight> blurTargets_{};
-    std::array<bool, kMaxFramesInFlight> blurPyramidInitialized_{};
+    // Queue-ordered image barriers protect this shared pyramid across submissions.
+    std::array<BlurTarget, 3> blurTargets_{};
+    bool blurPyramidInitialized_ = false;
     VkDescriptorSetLayout blurComputeLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool blurComputePool_ = VK_NULL_HANDLE;
     VkPipelineLayout blurComputePipelineLayout_ = VK_NULL_HANDLE;

@@ -265,6 +265,33 @@ int main() {
 #endif
     }
 #endif
+#ifdef MD_MATRIX_FIXTURE
+    for (const auto* name : {"blur_schedule_both.milk", "blur_schedule_warp_only.milk",
+                             "blur_schedule_composite_only.milk"}) {
+        PresetScript preset;
+        std::string error;
+        const auto path = std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/name;
+        assert(preset.loadFile(path.string(), error));
+        const auto& shaders = preset.pixelShaders();
+        const bool warp = std::string(name) != "blur_schedule_composite_only.milk";
+        const bool comp = std::string(name) != "blur_schedule_warp_only.milk";
+        assert(shaders.blurWarp == (warp ? 1 : 0));
+        assert(shaders.blurComposite == (comp ? 1 : 0));
+        if (warp) {
+            assert(!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty());
+#ifdef MD_PIXEL_GLSLC
+            verifySpirv(shaders.warpFullscreen,std::string(name)+"_warp_fs");
+            verifySpirv(shaders.warpMesh,std::string(name)+"_warp_mesh");
+#endif
+        }
+        if (comp) {
+            assert(!shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+            verifySpirv(shaders.composite,std::string(name)+"_comp");
+#endif
+        }
+    }
+#endif
     const auto conversions = milkdrop_shader::translate(Stage::Composite,
         "shader_body { float a=1/5; float b=1f/4F; float2 uv2=q1.xx; "
         "float3 c=tex2D(sampler_main,uv); float x=c; ret=q1; ret.gb+=a; "

@@ -96,8 +96,9 @@ int main() {
     assert(control.glsl.find("ubo.blurRanges3Edge.z")!=std::string::npos);
     assert(control.glsl.find("float blur1_min = ubo.blurRanges12.x")!=std::string::npos);
     // Prevent regression of the Vulkan integration: each compute level is
-    // packed during generation, and separate frame-slot intermediates avoid
-    // descriptors being overwritten while prior submissions are in flight.
+    // packed during generation. The persistent pyramid is shared across frame
+    // slots, but compute descriptors remain frame-local and the image hazards
+    // are synchronized across submissions.
 #ifdef MD_SOURCE_ROOT
     const auto root=std::filesystem::path(MD_SOURCE_ROOT);
     std::ifstream stream(root/"src/renderer/vulkan/vk_renderer.cpp");
@@ -107,14 +108,35 @@ int main() {
     assert(code.find("VK_IMAGE_USAGE_STORAGE_BIT")!=std::string::npos);
     assert(code.find("vkCmdDispatch(cmd,")!=std::string::npos);
     assert(code.find("vkCmdPushConstants(cmd, blurComputePipelineLayout_")!=std::string::npos);
-    assert(code.find("blurPyramidInitialized_[currentFrameSlot_]")!=std::string::npos);
-    assert(code.find("updateBlurComputeDescriptors(readIndex, writeIndex)")!=std::string::npos);
-    const auto record=code.substr(code.find("bool VkRenderer::recordAndSubmitDraw()"));
-    assert(record.find("recordBlurPyramid(cmd, feedbackTargets_[readIndex].image") <
-           record.find("vkCmdBeginRenderPass(cmd, &feedbackBegin"));
-    assert(record.find("recordBlurPyramid(cmd, feedbackTargets_[writeIndex].image") >
-           record.find("vkCmdEndRenderPass(cmd);"));
-    assert(record.find("recordBlurPyramid(cmd, feedbackTargets_[writeIndex].image") <
-           record.find("vkCmdBeginRenderPass(cmd, &compositeBegin"));
+    assert(code.find("blurPyramidInitialized_[currentFrameSlot_]")==std::string::npos);
+    assert(code.find("if (!blurAvailable_ || blurPyramidInitialized_) return;")!=std::string::npos);
+    assert(code.find("updateBlurComputeDescriptors(readIndex)")!=std::string::npos);
+    // The refresh must occur once, after the warp/geometry render pass ends
+    // and before composite begins. Its source is the OLD feedback image.
+    const auto drawStart=code.find("bool VkRenderer::recordAndSubmitDraw()");
+    assert(drawStart!=std::string::npos);
+    const auto drawEnd=code.find("bool VkRenderer::presentImage()",drawStart);
+    assert(drawEnd!=std::string::npos);
+    const auto record=code.substr(drawStart,drawEnd-drawStart);
+    const auto init=record.find("initializeBlurPyramid(cmd);");
+    const auto warpProbe=record.find("recordBlurProbe(cmd, 0)");
+    const auto warpBegin=record.find("vkCmdBeginRenderPass(cmd, &feedbackBegin");
+    const auto warpEnd=record.find("vkCmdEndRenderPass(cmd);",warpBegin);
+    const auto refreshGuard=record.find("if (warpUsesBlur || compositeUsesBlur)");
+    const auto refresh=record.find("recordBlurPyramid(cmd, feedbackTargets_[readIndex].image)");
+    const auto compProbe=record.find("recordBlurProbe(cmd, 1)");
+    const auto compBegin=record.find("vkCmdBeginRenderPass(cmd, &compositeBegin");
+    const auto submit=record.find("vkQueueSubmit(");
+    const auto markInitialized=record.find("if (blurAvailable_) blurPyramidInitialized_ = true;");
+    for (auto pos : {init,warpProbe,warpBegin,warpEnd,refreshGuard,refresh,compProbe,
+                     compBegin,submit,markInitialized}) {
+        assert(pos!=std::string::npos);
+    }
+    assert(init<warpProbe && warpProbe<warpBegin && warpBegin<warpEnd);
+    assert(warpEnd<refreshGuard && refreshGuard<refresh && refresh<compProbe);
+    assert(compProbe<compBegin && compBegin<submit && submit<markInitialized);
+    assert(record.find("recordBlurPyramid(cmd,")==refresh);
+    assert(record.find("recordBlurPyramid(cmd,",refresh+1)==std::string::npos);
+    assert(record.find("recordBlurPyramid(cmd, feedbackTargets_[writeIndex]")==std::string::npos);
 #endif
 }
