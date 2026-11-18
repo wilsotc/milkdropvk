@@ -871,3 +871,11 @@ successful composite translation does not imply the entire preset is faithful.
 See [GEISS_SHADER_COMPATIBILITY.md](GEISS_SHADER_COMPATIBILITY.md) for the
 new matrix translation, per-preset shader clock, rotation inputs,
 regression fixtures and explicit remaining limitations.
+
+## Legacy DDS disk textures
+
+The external texture stage now accepts legacy RGB/RGBA and DXT1/3/5 DDS
+files, including DDS volumes and stored mip chains. A declared disk sampler
+used with `tex3D` receives a Vulkan 3D image; mismatched file dimensions cause
+stage fallback. See [EXTERNAL_TEXTURES.md](EXTERNAL_TEXTURES.md) for formats,
+limits and GPU verification. This does not change procedural built-in noise.

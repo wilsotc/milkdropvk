@@ -42,6 +42,22 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto diskVolume = milkdrop_shader::translate(Stage::Composite,
+        "sampler sampler_pc_grid; sampler sampler_fc_volume; float4 texsize_volume; "
+        "shader_body { ret=tex2D(sampler_pc_grid,uv).rgb+tex3D(sampler_fc_volume,float3(uv,0.5)).rgb*texsize_volume.z; }");
+    assert(diskVolume.supported && diskVolume.textures.size()==2 && diskVolume.textures[1].volume);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(diskVolume.glsl, "external_dds_mixed_dimensions");
+#endif
+#ifdef MD_DDS_FIXTURE
+    PresetScript ddsPreset;
+    std::string ddsError;
+    assert(ddsPreset.loadFile(MD_DDS_FIXTURE, ddsError));
+    assert(ddsPreset.warnings().empty() && !ddsPreset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(ddsPreset.pixelShaders().composite, "external_dds_fixture");
+#endif
+#endif
     const auto matrix = milkdrop_shader::translate(Stage::Composite, R"SHADER(
         shader_body {
             float2x2 m=float2x2(1,2,3,4);

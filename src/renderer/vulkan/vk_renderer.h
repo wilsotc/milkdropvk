@@ -311,7 +311,7 @@ private:
         VkSampler sampler = VK_NULL_HANDLE;
     };
     std::array<std::vector<ExternalImage>,2> externalImages_;
-    bool uploadExternalImage(ExternalImage&, const std::filesystem::path&, bool, bool);
+    bool uploadExternalImage(ExternalImage&, const std::filesystem::path&, bool, bool, bool);
     void destroyExternalImage(ExternalImage&);
     void destroyExternalImages();
     std::array<bool,2> loadExternalImages(const PresetPixelShaders&);

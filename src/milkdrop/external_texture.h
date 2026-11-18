@@ -15,6 +15,7 @@ struct ExternalTexture {
     std::string name;
     bool point = false;
     bool clamp = false;
+    bool volume = false;
     bool operator==(const ExternalTexture&) const = default;
 };
 inline std::string lowerTextureName(std::string s) {

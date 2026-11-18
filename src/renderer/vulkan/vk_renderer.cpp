@@ -3,6 +3,7 @@
 #include "renderer/vulkan/present_gpu_probe.h"
 #include "renderer/wave_raster_passes.h"
 #include "milkdrop/classic_composite_math.h"
+#include "milkdrop/dds_texture.h"
 #include "milkdrop/shader_beat_uniforms.h"
 #include "milkdrop/pixel_shader_blur_math.h"
 #include "renderer/wave_strip_plan.h"
@@ -2183,28 +2184,55 @@ void VkRenderer::destroyExternalImages() {
 }
 
 bool VkRenderer::uploadExternalImage(ExternalImage& out, const std::filesystem::path& path,
-                                     bool point, bool clamp) {
-    const auto extension = milkdrop_shader::lowerTextureName(path.extension().string());
-    // DDS needs explicit format/volume/mipmap handling; do not reinterpret it.
-    if (extension == ".dds") return false;
+                                     bool point, bool clamp, bool volume) {
+    using namespace milkdrop_shader;
+    const auto extension = lowerTextureName(path.extension().string());
     std::error_code ec;
     if (std::filesystem::file_size(path, ec) > 64u * 1024u * 1024u || ec) return false;
-    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)>;
-    Surface source(nullptr, SDL_FreeSurface);
+    DdsTexture decoded;
+    if (extension == ".dds") {
+        const auto file = readBinaryFile(path.c_str());
+        std::string error;
+        if (!decodeDds(std::span(reinterpret_cast<const uint8_t*>(file.data()),file.size()), decoded, error)) {
+            std::cerr << "[texture] " << path << ": " << error << '\n'; return false;
+        }
+        if (decoded.volume != volume) {
+            std::cerr << "[texture] " << path << ": sampler dimension mismatch\n"; return false;
+        }
+    } else {
+        if (volume) return false;
+        using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)>;
+        Surface source(nullptr, SDL_FreeSurface);
 #ifdef MILKDROPVK_HAVE_SDL_IMAGE
-    // TGA has no magic; select the decoder by extension for those files.
-    if (extension == ".tga") {
-        if (auto* rw = SDL_RWFromFile(path.c_str(), "rb"))
-            source.reset(IMG_LoadTyped_RW(rw, 1, "TGA"));
-    } else source.reset(IMG_Load(path.c_str()));
+        if (extension == ".tga") {
+            if (auto* rw = SDL_RWFromFile(path.c_str(), "rb"))
+                source.reset(IMG_LoadTyped_RW(rw, 1, "TGA"));
+        } else source.reset(IMG_Load(path.c_str()));
 #else
-    if (extension == ".bmp") source.reset(SDL_LoadBMP(path.c_str()));
+        if (extension == ".bmp") source.reset(SDL_LoadBMP(path.c_str()));
 #endif
-    if (!source || source->w <= 0 || source->h <= 0 || source->w > 4096 || source->h > 4096) return false;
-    Surface rgba(SDL_ConvertSurfaceFormat(source.get(), SDL_PIXELFORMAT_RGBA32, 0), SDL_FreeSurface);
-    if (!rgba) return false;
-    const auto w = static_cast<uint32_t>(rgba->w), h = static_cast<uint32_t>(rgba->h);
-    const VkDeviceSize bytes = VkDeviceSize(w) * h * 4;
+        if (!source || source->w <= 0 || source->h <= 0 || source->w > 4096 || source->h > 4096) return false;
+        Surface rgba(SDL_ConvertSurfaceFormat(source.get(), SDL_PIXELFORMAT_RGBA32, 0), SDL_FreeSurface);
+        if (!rgba) return false;
+        const auto w = static_cast<uint32_t>(rgba->w), h = static_cast<uint32_t>(rgba->h);
+        DdsMip mip{w,h,1,std::vector<uint8_t>(size_t(w)*h*4)};
+        if (SDL_LockSurface(rgba.get()) != 0) return false;
+        for (uint32_t y = 0; y < h; ++y)
+            std::memcpy(mip.rgba.data()+size_t(y)*w*4,
+                        static_cast<const char*>(rgba->pixels)+size_t(y)*rgba->pitch,size_t(w)*4);
+        SDL_UnlockSurface(rgba.get());
+        decoded.mips.push_back(std::move(mip));
+    }
+    const auto& base = decoded.mips.front();
+    VkDeviceSize bytes = 0;
+    std::vector<VkBufferImageCopy> copies;
+    for (uint32_t i=0; i<decoded.mips.size(); ++i) {
+        const auto& mip = decoded.mips[i];
+        VkBufferImageCopy copy{};
+        copy.bufferOffset=bytes; copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,i,0,1};
+        copy.imageExtent={mip.width,mip.height,mip.depth};
+        copies.push_back(copy); bytes += mip.rgba.size();
+    }
     const auto device = context_.device();
     VkBuffer staging = VK_NULL_HANDLE;
     VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
@@ -2221,16 +2249,14 @@ bool VkRenderer::uploadExternalImage(ExternalImage& out, const std::filesystem::
                       staging, stagingMemory)) return cleanup(false);
     void* mapped = nullptr;
     if (vkMapMemory(device, stagingMemory, 0, bytes, 0, &mapped) != VK_SUCCESS) return cleanup(false);
-    if (SDL_LockSurface(rgba.get()) != 0) { vkUnmapMemory(device, stagingMemory); return cleanup(false); }
-    for (uint32_t y = 0; y < h; ++y)
-        std::memcpy(static_cast<char*>(mapped) + size_t(y)*w*4,
-                    static_cast<const char*>(rgba->pixels) + size_t(y)*rgba->pitch, size_t(w)*4);
-    SDL_UnlockSurface(rgba.get());
+    for (size_t i=0;i<copies.size();++i)
+        std::memcpy(static_cast<char*>(mapped)+copies[i].bufferOffset,
+                    decoded.mips[i].rgba.data(),decoded.mips[i].rgba.size());
     vkUnmapMemory(device, stagingMemory);
     VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    image.imageType = VK_IMAGE_TYPE_2D;
+    image.imageType = volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
     image.format = VK_FORMAT_R8G8B8A8_UNORM; // original MilkDrop shader numeric colors, not sRGB decoding
-    image.extent = {w,h,1}; image.mipLevels = 1; image.arrayLayers = 1;
+    image.extent = {base.width,base.height,base.depth}; image.mipLevels = static_cast<uint32_t>(copies.size()); image.arrayLayers = 1;
     image.samples = VK_SAMPLE_COUNT_1_BIT; image.tiling = VK_IMAGE_TILING_OPTIMAL;
     image.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     image.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
@@ -2244,12 +2270,13 @@ bool VkRenderer::uploadExternalImage(ExternalImage& out, const std::filesystem::
     if (vkAllocateMemory(device, &mem, nullptr, &out.memory) != VK_SUCCESS ||
         vkBindImageMemory(device, out.image, out.memory, 0) != VK_SUCCESS) return cleanup(false);
     VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-    view.image = out.image; view.viewType = VK_IMAGE_VIEW_TYPE_2D; view.format = image.format;
-    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    view.image = out.image; view.viewType = volume ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D; view.format = image.format;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT,0,image.mipLevels,0,1};
     if (vkCreateImageView(device, &view, nullptr, &out.view) != VK_SUCCESS) return cleanup(false);
     VkSamplerCreateInfo sampler{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     sampler.magFilter = sampler.minFilter = point ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
-    sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    sampler.mipmapMode = point ? VK_SAMPLER_MIPMAP_MODE_NEAREST : VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    sampler.maxLod = static_cast<float>(image.mipLevels-1);
     sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = clamp ?
         VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     if (vkCreateSampler(device, &sampler, nullptr, &out.sampler) != VK_SUCCESS) return cleanup(false);
@@ -2270,9 +2297,8 @@ bool VkRenderer::uploadExternalImage(ExternalImage& out, const std::filesystem::
     barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                          0, 0,nullptr,0,nullptr,1,&barrier);
-    VkBufferImageCopy copy{};
-    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; copy.imageExtent = image.extent;
-    vkCmdCopyBufferToImage(cmd, staging, out.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    vkCmdCopyBufferToImage(cmd, staging, out.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           static_cast<uint32_t>(copies.size()), copies.data());
     barrier.oldLayout = barrier.newLayout; barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
@@ -2308,7 +2334,7 @@ std::array<bool,2> VkRenderer::loadExternalImages(const PresetPixelShaders& shad
             ExternalImage image;
             bool loaded = false;
             for (const auto& path : candidates) {
-                if (uploadExternalImage(image,path,request.point,request.clamp)) {
+                if (uploadExternalImage(image,path,request.point,request.clamp,request.volume)) {
                     selected[key] = path;
                     std::cerr << "[texture] " << request.sampler << " -> " << path << '\n';
                     loaded = true; break;

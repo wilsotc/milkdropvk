@@ -1,0 +1,16 @@
+[preset00]
+fDecay=0.95
+fWaveAlpha=0
+comp_1=`sampler sampler_pc_mdvk_dds_grid;
+comp_2=`sampler sampler_fc_mdvk_dds_volume;
+comp_3=`float4 texsize_mdvk_dds_grid;
+comp_4=`shader_body {
+comp_5=` float3 a=tex2D(sampler_pc_mdvk_dds_grid,float2(0.25,0.25)).rgb;
+comp_6=` float3 b=tex3D(sampler_fc_mdvk_dds_volume,float3(0.5,0.5,0.25)).rgb;
+comp_7=` float3 c=tex3D(sampler_fc_mdvk_dds_volume,float3(0.5,0.5,0.75)).rgb;
+comp_8=` float3 d=tex3D(sampler_fc_mdvk_dds_volume,float3(0.5,0.5,0.5)).rgb;
+comp_9=` float3 e=tex2D(sampler_pc_mdvk_dds_grid,uv*8192).rgb;
+comp_10=` float err=length(a-float3(1,0,0))+length(b-float3(1,0,0))+length(c-float3(0,0,1))+length(d-float3(0.5,0,0.5));
+comp_11=` err+=length(e-float3(1,0,1))+length(texsize_mdvk_dds_grid-float4(2,2,0.5,0.5));
+comp_12=` ret=err<0.03 ? float3(0,1,0) : float3(1,0,0);
+comp_13=`}

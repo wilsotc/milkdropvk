@@ -316,6 +316,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // Enforce the dimension of built-in noise samplers before GLSL generation.
     // Without this guard tex2D(volume) could silently sample the main texture
     // via md_tex2D's fallback branch, changing the preset's meaning.
+    std::map<std::string, bool> samplerDimensions;
     {
         const std::regex textureCall(R"(\b(tex2D|tex3D)\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,)");
         const std::regex anyTextureCall(R"(\b(tex2D|tex3D)\s*\()");
@@ -329,9 +330,14 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             const auto fn = (*it)[1].str(), sampler = (*it)[2].str();
             const bool volume = sampler == "sampler_noisevol_lq" ||
                                 sampler == "sampler_noisevol_hq";
-            if (fn == "tex3D" && !volume) {
-                t.error = "tex3D requires a supported volume sampler: " + sampler;
-                return t;
+            const bool wantsVolume = fn == "tex3D";
+            auto [found, inserted] = samplerDimensions.try_emplace(sampler, wantsVolume);
+            if (!inserted && found->second != wantsVolume) {
+                t.error = "sampler used with inconsistent dimensions: " + sampler; return t;
+            }
+            std::string probe, ignored;
+            if (wantsVolume && !volume && translateExpression(sampler, {}, probe, ignored)) {
+                t.error = "tex3D requires a volume sampler: " + sampler; return t;
             }
             if (fn == "tex2D" && volume) {
                 t.error = "tex2D cannot sample a 3D noise volume: " + sampler;
@@ -364,6 +370,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             std::string probe, ignored;
             if (translateExpression(name, {}, probe, ignored)) continue; // built-in
             auto texture = externalTexture(name);
+            texture.volume = samplerDimensions.contains(name) && samplerDimensions.at(name);
             if (texture.name.empty()) { t.error = "empty external texture name"; return t; }
             if (!external.insert(name).second) { t.error = "duplicate external sampler"; return t; }
             if (t.textures.size() == 64) {
@@ -710,23 +717,28 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
 #include "hdr_present.glsl"
 )GLSL";
     if (!t.textures.empty()) {
-        std::string declarations, cases;
+        std::string declarations, cases, volumeCases;
         for (unsigned i = 0; i < t.textures.size(); ++i) {
             const auto& texture = t.textures[i];
             const auto index = std::to_string(i);
             const auto image = "md_external_image_" + index;
-            declarations += "layout(set=0,binding=" + std::to_string(6+i) + ") uniform sampler2D " + image + ";\n";
+            declarations += "layout(set=0,binding=" + std::to_string(6+i) + ") uniform " + (texture.volume ? "sampler3D " : "sampler2D ") + image + ";\n";
             declarations += "const int " + texture.sampler + "=" + std::to_string(11+i) + ";\n";
-            cases += "    if (samplerId == " + texture.sampler + ") return texture(" + image + ",coord);\n";
+            (texture.volume ? volumeCases : cases) += "    if (samplerId == " + texture.sampler + ") return texture(" + image + ",coord);\n";
         }
         for (const auto& [name, slot] : sizeSlots) {
             const auto image = "md_external_image_" + std::to_string(slot);
-            if (declaredSizes.contains(name)) declarations += "#define " + name +
-                " vec4(vec2(textureSize(" + image + ",0)),1.0/vec2(textureSize(" + image + ",0)))\n";
+            if (declaredSizes.contains(name)) {
+                const auto dims = "vec2(textureSize(" + image + ",0)" + (t.textures[slot].volume ? ".xy" : "") + ")";
+                declarations += "#define " + name + " vec4(" + dims + ",1.0/" + dims + ")\n";
+            }
         }
-        const auto at = t.glsl.find("vec4 md_tex2D(int samplerId, vec2 coord) {");
+        const std::string fn3 = "vec4 md_tex3D(int samplerId, vec3 coord) {\n";
+        const std::string fn2 = "vec4 md_tex2D(int samplerId, vec2 coord) {\n";
+        const auto at = t.glsl.find(fn3);
+        t.glsl.insert(at + fn3.size(), volumeCases);
         t.glsl.insert(at, declarations);
-        t.glsl.insert(at + declarations.size() + std::string("vec4 md_tex2D(int samplerId, vec2 coord) {\n").size(), cases);
+        t.glsl.insert(t.glsl.find(fn2) + fn2.size(), cases);
     }
     t.glsl += matrixAndIntrinsicHelpers();
     t.glsl += R"GLSL(void main() {

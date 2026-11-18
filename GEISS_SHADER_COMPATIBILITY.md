@@ -70,7 +70,7 @@ use the visual test instead.
 |---|---|
 | Shader language | General typed expressions, scalar swizzle/splat, implicit conversions and integer literal division, matrix componentwise operations and lvalues, casts, helper functions, preprocessors, loops, broader control flow |
 | Automatic shader inputs | Original hue_shader and exact polar interpolation; verify original roam and rotation constants against released 2.25c source; timed progress if a timed playlist is added |
-| Texture sampling | DDS (2D and volumes), mipmap behavior, sampler prefixes for all built-in texture types, original noise generation; validate new external 2D texture support on GPU |
+| Texture sampling | Validate legacy DDS 2D and volume sampling on GPU; generate missing mip chains, additional DDS formats, sampler prefixes for all built-in texture types, original noise generation |
 | Preset behavior | Compare EEL scopes, audio and rendering against original 2.25c; authoring/debug controls, preset transitions |
 | HDR | Keep original SDR reference path; optional extended-range feedback is a separate enhancement |
 

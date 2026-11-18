@@ -35,7 +35,11 @@ int main() {
     assert(translation.glsl.find("samplerId == sampler_pc_billy) return texture(md_external_image_0,coord)") != std::string::npos);
     assert(translation.glsl.find("#define texsize_rand02 vec4(vec2(textureSize(md_external_image_1,0))") != std::string::npos);
     assert(!translate(Stage::Composite,"shader_body { ret=tex2D(sampler_billy,uv).rgb; }").supported);
-    assert(!translate(Stage::Composite,"sampler sampler_billy; shader_body { ret=tex3D(sampler_billy,float3(uv,0)).rgb; }").supported);
+    const auto volume = translate(Stage::Composite,"sampler sampler_billy; float4 texsize_billy; shader_body { ret=tex3D(sampler_billy,float3(uv,0)).rgb*texsize_billy.z; }");
+    assert(volume.supported && volume.textures.size()==1 && volume.textures[0].volume);
+    assert(volume.glsl.find("uniform sampler3D md_external_image_0") != std::string::npos);
+    assert(volume.glsl.find("textureSize(md_external_image_0,0).xy") != std::string::npos);
+    assert(!translate(Stage::Composite,"sampler sampler_billy; shader_body { ret=tex3D(sampler_billy,float3(uv,0)).rgb+tex2D(sampler_billy,uv).rgb; }").supported);
     assert(!translate(Stage::Composite,"float4 texsize_billy; shader_body { ret=texsize_billy.xyz; }").supported);
     std::string many, body;
     for (int i=0; i<9; ++i) {
