@@ -817,3 +817,8 @@ See [SHADER_LEGACY_BLOCKS.md](SHADER_LEGACY_BLOCKS.md) for supported standalone
 blocks, floating `%`, explicit sampler types, writable composite hue, and
 legacy `double` spellings translated to FP32. The original feedback and HDR
 presentation paths are unchanged.
+
+## Aggregate initializers and direct blur access
+
+See [SHADER_AGGREGATE_INITIALIZERS.md](SHADER_AGGREGATE_INITIALIZERS.md) for
+flat matrix initializers, fixed read-only arrays and direct packed blur sampling.

@@ -2090,6 +2090,23 @@
     },
     {
       "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_aggregate_initializers.milk",
+      "preset": "comp_aggregate_initializers.milk",
+      "feature": "HLSL matrix brace initializers, fixed const arrays and direct packed blur reads",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 2
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU numerical green fixture",
+      "notes": "Checks row-major matrices, constant vector array reads with loop index and raw blur range decoding."
+    },
+    {
+      "group": "pixel_shaders",
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_legacy_blocks_remainder.milk",
       "preset": "comp_legacy_blocks_remainder.milk",
       "feature": "Standalone blocks, legacy FP32 aliases, floating-point remainder and writable hue",

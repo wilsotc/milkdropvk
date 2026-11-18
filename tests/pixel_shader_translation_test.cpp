@@ -99,6 +99,32 @@ int main() {
 #endif
     }
 #endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_aggregate_initializers.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.composite.empty());
+        assert(shaders.composite.find("const vec3 md_array_weights[5]")!=std::string::npos);
+        assert(shaders.composite.find("md_array_weights[clamp(int(i),0,4)]")!=std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"aggregate_warp");
+        verifySpirv(shaders.composite,"aggregate_comp");
+#endif
+    }
+#endif
+    const auto aggregate=milkdrop_shader::translate(Stage::Warp,
+        "const float4 values[2]={1,2,3,4,5,6,7,8}; shader_body { float2x2 m={cos(q1),2,3,sin(q2)}; int i=1; ret=values[i].xyz+mul(float2(1,1),m).x; }");
+    assert(aggregate.supported);
+    const auto rawBlur=milkdrop_shader::translate(Stage::Warp,"shader_body { ret=tex2D(sampler_blur2,uv).xyz; }");
+    assert(rawBlur.supported && rawBlur.maxBlurLevel==2 && rawBlur.textures.empty());
+    for (const auto* bad : {"shader_body { float2x2 m={1,2,3}; ret=0; }",
+        "const float2 a[2]={1,2,3}; shader_body { ret=0; }",
+        "const float2 a[1]={q1,0}; shader_body { ret=0; }",
+        "const float2 a[1]={1,2}; shader_body { ret=a[1].x; }",
+        "const float2 a[1]={1,2}; shader_body { a[0]=0; ret=0; }"})
+        assert(!milkdrop_shader::translate(Stage::Composite,bad).supported);
     const auto polarComp = milkdrop_shader::translate(Stage::Composite,
         "float3 shade(float k) { return hue_shader*k; } "
         "shader_body { ret=shade(rad)+ang*aspect.x; }");

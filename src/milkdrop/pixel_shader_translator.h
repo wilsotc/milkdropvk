@@ -245,6 +245,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "true", "false",
         "sampler_main", "sampler_fw_main", "sampler_fc_main",
         "sampler_pw_main", "sampler_pc_main", "texsize",
+        "sampler_blur1", "sampler_blur2", "sampler_blur3",
         "rand_frame", "rand_preset", "progress", "roam_cos", "roam_sin", "slow_roam_cos", "slow_roam_sin",
         "_qa", "_qb", "_qc", "_qd", "_qe", "_qf", "_qg", "_qh",
         "mul", "transpose", "cross", "lum", "rsqrt",
@@ -291,7 +292,8 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                 error = "unsupported shader identifier: " + name;
                 return false;
             }
-            if (name == "tex2D" || name == "tex2d") { result += "md_tex2D"; containsMainSample = true; }
+            if (external.contains("md_array:"+name)) result += "md_array_"+name;
+            else if (name == "tex2D" || name == "tex2d") { result += "md_tex2D"; containsMainSample = true; }
             else if (name == "tex3D" || name == "tex3d") result += "md_tex3D";
             else if (name == "GetPixel" || name == "GetMain") result += "md_GetPixel";
             else if (name == "GetBlur1" || name == "GetBlur2" || name == "GetBlur3")
@@ -338,16 +340,35 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             if (--parentheses < 0) { error = "unbalanced parentheses"; return false; }
             result += ')'; ++i; continue;
         }
-        // Literal row/component indexing covers HLSL matrix rows without
-        // admitting arrays, dynamically typed indices, or arbitrary tokens.
+        // Preserve literal vector/matrix reads, plus fixed constant-array
+        // reads with a local index. No mutable or unbounded arrays.
         if (c == '[') {
             auto end = source.find(']', i + 1);
             if (end == std::string_view::npos) { error = "unterminated shader index"; return false; }
             const auto index = trim(source.substr(i + 1, end - i - 1));
-            if (index.size() != 1 || index[0] < '0' || index[0] > '3') {
-                error = "shader index must be a literal 0..3"; return false;
+            std::size_t last=i;
+            while(last>0 && std::isspace(static_cast<unsigned char>(source[last-1]))) --last;
+            auto first=last;
+            while(first>0 && identifierRest(static_cast<unsigned char>(source[first-1]))) --first;
+            const std::string base(source.substr(first,last-first));
+            const bool array=external.contains("md_array:"+base) && !locals.contains(base);
+            const bool literal=!index.empty() && index.size()<=3 && std::all_of(index.begin(),index.end(),[](unsigned char x){return std::isdigit(x);});
+            unsigned limit=4;
+            if(array) {
+                const std::string prefix="md_array_count:"+base+":";
+                auto it=external.lower_bound(prefix);
+                if(it==external.end() || !it->starts_with(prefix)) { error="missing array extent"; return false; }
+                limit=unsigned(std::stoul(it->substr(prefix.size())));
             }
-            result += '[' + index + ']'; i = end + 1; continue;
+            if (literal) {
+                const auto n=unsigned(std::stoul(index));
+                if(n>=limit) { error="shader index outside supported range"; return false; }
+                result+='['+std::to_string(n)+']';
+            } else if(array && validName(index) && locals.contains(index)) {
+                const auto alias=aliases.find(index);
+                result+="[clamp(int("+(alias==aliases.end()?index:alias->second)+"),0,"+std::to_string(limit-1)+")]";
+            } else { error="shader index must be a literal or a constant-array local index"; return false; }
+            i = end + 1; continue;
         }
         if (c == '.' ) { swizzleNext = true; result += '.'; ++i; continue; }
         if (c == '%') { result += '%'; ++i; continue; }
@@ -450,11 +471,53 @@ inline std::vector<std::string> numericDeclarators(const std::string& text) {
     return result;
 }
 
+// HLSL permits a flat row-major brace initializer. Our transposed
+// matrix representation uses the same scalar order in GLSL constructors.
+// Split only at top-level commas; reject nested aggregates for now.
+inline std::vector<std::string> flatInitializer(std::string_view text) {
+    std::vector<std::string> items;
+    int depth=0; std::size_t start=0;
+    for (std::size_t i=0;i<=text.size();++i) {
+        if (i<text.size()) {
+            if (text[i]=='(') ++depth;
+            else if (text[i]==')') --depth;
+            else if (text[i]=='{' || text[i]=='}' || text[i]==';') return {};
+            if (depth<0) return {};
+        }
+        if (i==text.size() || (text[i]==',' && depth==0)) {
+            const auto item=trim(text.substr(start,i-start));
+            if (item.empty()) return {};
+            items.push_back(item); start=i+1;
+        }
+    }
+    return depth==0?items:std::vector<std::string>{};
+}
+inline bool lowerMatrixInitializers(std::string& source, std::string& error) {
+    static const std::regex start(R"(\b((?:float|half)([234])x([234]))\s+([A-Za-z_][A-Za-z_0-9]*)\s*=\s*\{)");
+    std::string out; std::size_t cursor=0;
+    std::smatch match;
+    while (std::regex_search(source.cbegin()+cursor,source.cend(),match,start)) {
+        const auto at=cursor+std::size_t(match.position());
+        const auto begin=at+std::size_t(match.length());
+        const auto end=source.find('}',begin);
+        if (end==std::string::npos) { error="unterminated matrix initializer"; return false; }
+        const auto items=flatInitializer(std::string_view(source).substr(begin,end-begin));
+        if (items.size()!=unsigned((match[2].str()[0]-'0')*(match[3].str()[0]-'0'))) {
+            error="matrix initializer requires exactly rows*columns scalar values"; return false;
+        }
+        out+=source.substr(cursor,at-cursor)+match[1].str()+" "+match[4].str()+" = "+match[1].str()+"(";
+        for (std::size_t i=0;i<items.size();++i) { if(i) out+=","; out+="float("+items[i]+")"; }
+        out+=")"; cursor=end+1;
+    }
+    source=out+source.substr(cursor); return true;
+}
+
 inline Translation translate(Stage stage, std::string_view raw, bool mesh = false) {
     Translation t;
     if (raw.size() > 32 * 1024) { t.error = "shader exceeds 32 KiB per-stage limit"; return t; }
     std::string source;
     if (!preprocessor::process("#define M_PI 3.14159265359\n#define M_PI_2 6.28318530718\n#define M_INV_PI_2 0.159154943091895\n" + stripComments(raw), source, t.error)) return t;
+    if (!lowerMatrixInitializers(source,t.error)) return t;
     if (stage == Stage::Warp && std::regex_search(source, std::regex(R"(\bhue_shader\b)"))) {
         t.error = "hue_shader is only available in composite shaders"; return t;
     }
@@ -503,6 +566,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     struct Helper { std::string type, name, params; std::size_t start, end; };
     std::vector<Helper> helpers;
     std::vector<std::string> presetGlobals;
+    std::string presetArrayDecls;
     const std::string prelude = source.substr(0, pos);
     std::set<std::string> external;
     std::map<std::string, unsigned> sizeSlots;
@@ -517,6 +581,46 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         if (brace != std::string::npos && (semi == std::string::npos || brace < semi)) {
             static const std::regex signature(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
             const auto head = trim(prelude.substr(start,brace-start));
+            static const std::regex arrayDecl(R"(^(?:static\s+)?const\s+((?:float|half)[1-4]?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[([0-9]{1,3})\]\s*=$)");
+            if (std::regex_match(head,match,arrayDecl)) {
+                const auto type=scalarType(match[1].str()), name=match[2].str();
+                const auto width=shaderVectorWidth(match[1].str());
+                const auto count=unsigned(std::stoul(match[3].str()));
+                const auto end=prelude.find('}',brace+1);
+                std::string probe, ignored;
+                if (count<1 || count>128 || end==std::string::npos || name.starts_with("md_") || name.starts_with("gl_") ||
+                    name=="main" || name=="ubo" || name=="previousFrame" || name=="outColor" || name=="vUV" || name=="vUVOffset" ||
+                    translateExpression(name,{},probe,ignored,external)) {
+                    t.error="invalid constant array declaration: "+name; return t;
+                }
+                const auto items=flatInitializer(std::string_view(prelude).substr(brace+1,end-brace-1));
+                if (items.size()!=count*width || semi==std::string::npos || semi<end || !trim(prelude.substr(end+1,semi-end-1)).empty()) {
+                    t.error="constant array requires exactly length*width scalar values: "+name; return t;
+                }
+                // Restrict initializers to numeric constant expressions, not
+                // uniforms, functions, or arbitrary global GLSL operations.
+                static const std::regex arithmetic(R"(^[0-9eEfF.\s+*/()\-]+$)");
+                std::string values;
+                for (unsigned j=0;j<count;++j) {
+                    if(j) values+=",";
+                    values+=type+"(";
+                    for(unsigned k=0;k<width;++k) {
+                        if(k) values+=",";
+                        const auto& expr=items[j*width+k];
+                        std::string value;
+                        if (!std::regex_match(expr,arithmetic) || !translateExpression(expr,{},value,t.error)) {
+                            t.error="unsupported constant array initializer: "+name; return t;
+                        }
+                        values+=value;
+                    }
+                    values+=")";
+                }
+                // Use a generated identifier to avoid GLSL reserved words.
+                presetArrayDecls+="const "+type+" md_array_"+name+"["+std::to_string(count)+"] = "+type+"["+std::to_string(count)+"]("+values+");\n";
+                external.insert(name); external.insert("md_array:"+name);
+                external.insert("md_array_count:"+name+":"+std::to_string(count));
+                start=semi+1; continue;
+            }
             if (!std::regex_match(head,match,signature) || helpers.size()==32) {
                 t.error="unsupported helper signature or limit"; return t;
             }
@@ -738,7 +842,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             // can refer to the outer variable of the same name.
             if (match[4].matched && !translateExpression(match[4].str(), locals, converted, t.error, external,
                                                          !returnType.empty(), type=="int", aliases)) return false;
-            if (builtin || locals.contains(name)) aliases[name]="md_local_"+std::to_string(++aliasSerial);
+            if (builtin || locals.contains(name) || name=="output" || name=="input" || name=="sample") aliases[name]="md_local_"+std::to_string(++aliasSerial);
             else aliases.erase(name);
             if (isConst) constants.insert(name); else constants.erase(name);
             scopeNames.insert(name);
@@ -1014,7 +1118,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // source code that actually calls a blur function (not the helper body).
     for (int level = 1; level <= 3; ++level) {
         const std::regex invocation("\\bGetBlur" + std::to_string(level) + "\\s*\\(");
-        if (std::regex_search(body, invocation)) t.maxBlurLevel = level;
+        if (std::regex_search(body, invocation) || used("sampler_blur"+std::to_string(level))) t.maxBlurLevel = level;
     }
     // All output stages reuse the established GlobalUniforms layout/binding.
     // Main texture in warp samples last frame; main texture in composite
@@ -1037,6 +1141,9 @@ const int sampler_fw_main=1;
 const int sampler_fc_main=2;
 const int sampler_pw_main=3;
 const int sampler_pc_main=4;
+const int sampler_blur1=5;
+const int sampler_blur2=6;
+const int sampler_blur3=7;
 // Hash retained for frame random uniforms. Built-in noise uses image samplers.
 uint md_noiseHash(uint x) {
     x ^= x >> 16u;
@@ -1087,6 +1194,10 @@ vec2 md_saturate(vec2 x) { return clamp(x,0.0,1.0); }
 vec3 md_saturate(vec3 x) { return clamp(x,0.0,1.0); }
 vec4 md_saturate(vec4 x) { return clamp(x,0.0,1.0); }
 vec4 md_tex2D(int samplerId, vec2 coord) {
+    // Direct blur reads intentionally return packed texels, unlike GetBlurN.
+    if (samplerId == sampler_blur1) return texture(md_blur1, coord);
+    if (samplerId == sampler_blur2) return texture(md_blur2, coord);
+    if (samplerId == sampler_blur3) return texture(md_blur3, coord);
     // Point samplers bypass the image's linear VkSampler. Each texel is
     // addressed explicitly so wrap and clamp coexist in one descriptor set.
     // Normalized coordinate u selects texel floor(u*N); exactly u=1 wraps
@@ -1134,6 +1245,7 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
         t.glsl.insert(t.glsl.find(fn2) + fn2.size(), cases);
     }
     t.glsl += matrixAndIntrinsicHelpers();
+    t.glsl += presetArrayDecls;
     if (usesLoops) t.glsl += "int md_loop_budget;\n";
     // Original include.fx aliases q1..q32 to the packed registers. The
     // backing vectors are invocation-local, so both spellings stay in sync.
