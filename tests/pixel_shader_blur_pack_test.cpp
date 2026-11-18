@@ -59,28 +59,29 @@ int main() {
     const std::string source((std::istreambuf_iterator<char>(stream)),{});
     assert(source.find("layout(rgba8,set=0,binding=1) writeonly uniform image2D")!=std::string::npos);
     assert(source.find("color *= edgeFactor(uv,p.settings.x);")!=std::string::npos);
-    assert(source.find("floor(clamp((color-vec3(p.ranges.z))/span")!=std::string::npos);
+    assert(source.find("floor(clamp(color,0.0,1.0)")!=std::string::npos);
     std::ifstream renderFile(root/"src/renderer/vulkan/vk_renderer.cpp");
     assert(renderFile);
     const std::string render((std::istreambuf_iterator<char>(renderFile)),{});
     // The images are shared, but the descriptor sets are still allocated
     // per frame slot so descriptor updates cannot race prior submissions.
     assert(render.find("frame.blurComputeSets[stageIndex][level]")==std::string::npos);
-    assert(render.find("frames_[frame].blurComputeSets[level] = sets[frame*3 + level]")!=std::string::npos);
+    assert(render.find("frames_[frame].blurComputeSets[pass] = sets[frame*6 + pass]")!=std::string::npos);
     const auto descriptorsStart=render.find("void VkRenderer::updateBlurComputeDescriptors(");
     const auto descriptorsEnd=render.find("void VkRenderer::initializeBlurPyramid(",descriptorsStart);
     assert(descriptorsStart!=std::string::npos && descriptorsEnd!=std::string::npos);
     const auto descriptors=render.substr(descriptorsStart,descriptorsEnd-descriptorsStart);
     assert(descriptors.find("auto& frame = frames_[currentFrameSlot_]")!=std::string::npos);
-    assert(descriptors.find("write.dstSet = frame.blurComputeSets[level]")!=std::string::npos);
+    assert(descriptors.find("write.dstSet = frame.blurComputeSets[pass]")!=std::string::npos);
     assert(descriptors.find("level == 0 ? feedbackTargets_[readIndex].view : blurTargets_[level-1].view")!=std::string::npos);
-    assert(descriptors.find("images[level*2+1].imageView = blurTargets_[level].view")!=std::string::npos);
+    assert(descriptors.find(": blurScratch_[level].view")!=std::string::npos);
+    assert(descriptors.find("images[pass*2+1].imageView = target.view")!=std::string::npos);
     assert(render.find("blurImages[index].imageView = blurTargets_[level].view")!=std::string::npos);
     const auto packStart=render.find("void VkRenderer::recordBlurPyramid(");
     const auto packEnd=render.find("bool VkRenderer::initializeFeedbackImages(",packStart);
     assert(packStart!=std::string::npos && packEnd!=std::string::npos);
     const auto pack=render.substr(packStart,packEnd-packStart);
-    assert(pack.find("&frame.blurComputeSets[level]")!=std::string::npos);
+    assert(pack.find("&frame.blurComputeSets[pass]")!=std::string::npos);
     // New shared-image synchronization contract: all prior reads and writes
     // are ordered before storage writes, which are then made available for
     // both compute (next blur level) and fragment sampling.
@@ -100,8 +101,9 @@ int main() {
     assert(header);
     const std::string h((std::istreambuf_iterator<char>(header)),{});
     assert(h.find("std::array<BlurTarget, 3> blurTargets_")!=std::string::npos);
+    assert(h.find("std::array<BlurTarget, 3> blurScratch_")!=std::string::npos);
     assert(h.find("bool blurPyramidInitialized_ = false")!=std::string::npos);
-    assert(h.find("std::array<VkDescriptorSet, 3> blurComputeSets")!=std::string::npos);
+    assert(h.find("std::array<VkDescriptorSet, 6> blurComputeSets")!=std::string::npos);
     assert(h.find("std::array<std::array<BlurTarget, 3>, kMaxFramesInFlight>")==std::string::npos);
 #endif
 }

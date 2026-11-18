@@ -77,7 +77,7 @@ int main() {
     assert(clipSample(0.9f,normal)==0.8f);
     assert(edgeFactor(0.5f,0.5f,1.f)==1.f);
     assert(std::abs(edgeFactor(0.f,0.5f,0.5f)-0.5f)<1e-6f);
-    assert(edgeFactor(0.1f,0.5f,0.5f)>edgeFactor(0.f,0.5f,0.5f));
+    assert(edgeFactor(0.01f,0.5f,0.5f)>edgeFactor(0.f,0.5f,0.5f));
     // Parsing the functions must request the correct highest blur level.
     for (int level=1;level<=3;++level) {
         const std::string source="shader_body { ret=GetBlur"+std::to_string(level)+"(uv); }";
@@ -104,7 +104,7 @@ int main() {
     std::ifstream stream(root/"src/renderer/vulkan/vk_renderer.cpp");
     assert(stream);
     const std::string code((std::istreambuf_iterator<char>(stream)),{});
-    assert(code.find("const auto divisor = level == 0 ? 4u : 2u;")!=std::string::npos);
+    assert(code.find("const auto divisor = (pass % 2 == 0 || pass == 1) ? 2u : 1u;")!=std::string::npos);
     assert(code.find("VK_IMAGE_USAGE_STORAGE_BIT")!=std::string::npos);
     assert(code.find("vkCmdDispatch(cmd,")!=std::string::npos);
     assert(code.find("vkCmdPushConstants(cmd, blurComputePipelineLayout_")!=std::string::npos);

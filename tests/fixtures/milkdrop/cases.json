@@ -3804,6 +3804,22 @@
         }
       },
       "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/blur_reference_kernel.milk",
+      "preset": "blur_reference_kernel.milk",
+      "feature": "Reference separable blur kernel",
+      "notes": "RGB step and gradient source, nested ranges and edge fade; compare raw captures with blur_reference_capture.",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 3
+        }
+      },
+      "rendering_status": "not_verified"
     }
   ],
   "semantic_schema_version": 1,

@@ -93,13 +93,12 @@ at least one pixel darkens without significant brightening elsewhere. It
 requires equal effective packed ranges. See `PROGRAMMABLE_SHADERS.md` for
 ROI selection and the distinction from reference-renderer fidelity.
 
-### Binomial GPU blur kernel (Stage 13)
+### Reference-weighted separable GPU blur
 
-The GPU blur compute shader now uses nine bilinear samples to implement a
-separable five-tap binomial low-pass approximation, with a matching CPU
-reference and `pixel_shader_blur_filter` CTest. Stage 12 deterministic PPM
-captures are useful as pre-change controls. See `PROGRAMMABLE_SHADERS.md` for
-the repeatability, same-range edge-darkening and pre/post filter comparisons.
+The blur generator uses a long horizontal pass followed by a shorter vertical
+pass for each level, with RGBA8 range packing in between. The original
+binomial approximation has been superseded. See `REFERENCE_BLUR_KERNEL.md`
+for the CPU model and raw GPU capture regression procedure.
 
 **Stage 14 programmable shader q registers:** `q1`–`q32` are available as
 invocation-local copies of preset EEL scalars in both warp and composite shaders.

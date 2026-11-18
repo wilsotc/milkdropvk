@@ -1,54 +1,56 @@
 #version 450
-// Stage 9: range-encoded RGBA8 compute downsample pyramid. The input to
-// level 0 is unencoded feedback; inputs to levels 1/2 are normalized packed
-// images from the preceding level. Affine decoding commutes with filtering.
+// Two separable passes per level, using the MilkDrop 2 blur kernel.
+// Horizontal: filter, convert to the requested range, store RGBA8.
+// Vertical: filter the packed intermediate, apply level-1 edge fade.
 layout(local_size_x=8, local_size_y=8, local_size_z=1) in;
 layout(set=0,binding=0) uniform sampler2D sourceImage;
 layout(rgba8,set=0,binding=1) writeonly uniform image2D packedOutput;
 layout(push_constant) uniform BlurParameters {
     vec4 ranges;   // src_min,src_max,dst_min,dst_max
-    vec4 settings; // level1_edge_darken, level, reserved, reserved
+    vec4 settings; // level1_edge_darken, level, vertical, reserved
 } p;
 
 float edgeFactor(vec2 uv, float strength) {
-    float nearEdge = min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y));
-    float edge = clamp((0.2-nearEdge)/0.2,0.0,1.0);
-    return 1.0 - clamp(strength,0.0,1.0)*edge;
+    float distanceToEdge = min(min(uv.x, 1.0-uv.x), min(uv.y, 1.0-uv.y));
+    return mix(1.0, clamp(5.0*sqrt(max(0.0,distanceToEdge)),0.0,1.0),
+               clamp(strength,0.0,1.0));
 }
-
+vec3 sampleClamped(vec2 uv, vec2 invSize) {
+    return textureLod(sourceImage,clamp(uv,0.5*invSize,vec2(1.0)-0.5*invSize),0.0).rgb;
+}
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     ivec2 dimensions = imageSize(packedOutput);
     if (any(greaterThanEqual(pixel,dimensions))) return;
     vec2 uv = (vec2(pixel)+0.5)/vec2(dimensions);
-    // Stage 13: a separable five-tap binomial low-pass [1,4,6,4,1]/16
-    // along each axis, evaluated in just 3x3 bilinear samples. Pairing the
-    // outer texels at +/-1.2 source texels with weight 5 reproduces the
-    // binomial weights around the source-space center. All weights are
-    // positive and sum to one; darkening remains monotone across levels.
-    //
-    // Blur 1 downsamples by 4 and Blur 2/3 by 2, so derive offsets from
-    // the *source* image size, not the output image size.
-    const float offsets[3] = float[3](-1.2, 0.0, 1.2);
-    const float weights[3] = float[3](5.0, 6.0, 5.0);
-    vec2 invSourceSize = 1.0/vec2(textureSize(sourceImage,0));
-    vec2 sourceHalfTexel = 0.5*invSourceSize;
+    vec2 invSize = 1.0/vec2(textureSize(sourceImage,0));
     vec3 color = vec3(0.0);
-    for (int y=0; y<3; ++y) {
-        for (int x=0; x<3; ++x) {
-            vec2 sampleUV = clamp(uv+vec2(offsets[x],offsets[y])*invSourceSize,
-                                   sourceHalfTexel,vec2(1.0)-sourceHalfTexel);
-            color += textureLod(sourceImage,sampleUV,0.0).rgb *
-                     (weights[x]*weights[y]/256.0);
+    if (p.settings.z < 0.5) {
+        // Four pairs of bilinear samples, derived from the eight reference weights.
+        const float weights[4] = float[4](7.8,6.4,3.1,1.0);
+        const float offsets[4] = float[4](2.0*3.8/7.8,2.0+2.0*2.9/6.4,
+                                        4.0+2.0*1.2/3.1,6.0+2.0*0.3);
+        vec2 center = uv + invSize;
+        for (int i=0; i<4; ++i) {
+            vec2 delta = vec2(offsets[i]*invSize.x,0.0);
+            color += (sampleClamped(center+delta,invSize)+sampleClamped(center-delta,invSize))*weights[i];
         }
-    }
-    if (p.settings.y > 0.5)
-        color = vec3(p.ranges.x) + color*(p.ranges.y-p.ranges.x);
-    else
+        color /= 36.6;
+        if (p.settings.y > 0.5)
+            color = vec3(p.ranges.x) + color*(p.ranges.y-p.ranges.x);
+        float span = max(p.ranges.w-p.ranges.z,0.000001);
+        color = (color-vec3(p.ranges.z))/span;
+    } else {
+        const float weights[2] = float[2](14.2,4.1);
+        const float offsets[2] = float[2](2.0*6.4/14.2,2.0+2.0/4.1);
+        vec2 center = uv + vec2(invSize.x,0.0);
+        for (int i=0; i<2; ++i) {
+            vec2 delta = vec2(0.0,offsets[i]*invSize.y);
+            color += (sampleClamped(center+delta,invSize)+sampleClamped(center-delta,invSize))*weights[i];
+        }
+        color /= 36.6;
         color *= edgeFactor(uv,p.settings.x);
-    // Explicitly round to RGBA8 before storage; imageStore adds no further
-    // quantization beyond this exact 0..255 normalized representation.
-    float span = max(p.ranges.w-p.ranges.z,0.000001);
-    vec3 encoded = floor(clamp((color-vec3(p.ranges.z))/span,0.0,1.0)*255.0+0.5)/255.0;
+    }
+    vec3 encoded = floor(clamp(color,0.0,1.0)*255.0+0.5)/255.0;
     imageStore(packedOutput,pixel,vec4(encoded,1.0));
 }

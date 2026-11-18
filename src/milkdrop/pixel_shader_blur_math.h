@@ -1,7 +1,7 @@
 #pragma once
 // CPU reference for the Stage 9 Vulkan compute blur encoding and decoding.
-// It models range quantization, nesting, and pre-downsample edge treatment;
-// the spatial filter is intentionally simpler than the original renderer.
+// Range quantization, nesting and reference edge fade. The spatial passes
+// are modeled in pixel_shader_blur_filter.h.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -68,16 +68,14 @@ inline float decodeNormalized(float packed, Range range) {
     range = safeRange(range.min, range.max);
     return range.min + (range.max - range.min) * std::clamp(packed, 0.f, 1.f);
 }
-// Edge darkening is now performed during level-1 generation, so it feeds
-// into levels 2/3. The radial curve remains an approximation of MilkDrop.
+// Reference level-1 edge fade operates on the packed vertical result.
 inline float edgeFactor(float u, float v, float edgeDarken) {
-    const float nearestEdge = std::min({u, 1.f-u, v, 1.f-v});
-    const float edge = std::clamp((0.2f-nearestEdge)/0.2f, 0.f, 1.f);
-    return 1.f - std::clamp(edgeDarken, 0.f, 1.f) * edge;
+    const float nearestEdge = std::max(0.f, std::min({u, 1.f-u, v, 1.f-v}));
+    const float fade = std::min(1.f, 5.f * std::sqrt(nearestEdge));
+    return 1.f - std::clamp(edgeDarken, 0.f, 1.f) * (1.f-fade);
 }
-// Stage 9's range-encoded intermediate contract.
 inline float packLevel1(float color, float u, float v, Range one, float edgeDarken) {
-    return normalizedByte(color * edgeFactor(u, v, edgeDarken), one);
+    return normalizedByte(normalizedByte(color, one) * edgeFactor(u, v, edgeDarken), {});
 }
 inline float repackLevel(float previousPacked, Range previous, Range current) {
     return normalizedByte(decodeNormalized(previousPacked, previous), current);

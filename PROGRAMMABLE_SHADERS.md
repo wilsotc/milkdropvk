@@ -413,7 +413,10 @@ semantic invariant for a controlled pair, **not** image MAE or a reference
 renderer fidelity metric. No `.milk` semantics or blur kernels change, so
 162 CPU fixtures remain the expected count; one new Python CTest is added.
 
-## Stage 13 — binomial blur filtering (approximate kernel)
+## Stage 13 — binomial blur filtering (historical, superseded)
+
+**Current implementation:** see `REFERENCE_BLUR_KERNEL.md` for the separable
+reference-weighted replacement, including intermediate RGBA8 storage.
 
 The Stage 9 GPU blur generator previously averaged four bilinear samples.
 Stage 13 uses a separable five-tap binomial `[1,4,6,4,1]/16` low-pass filter

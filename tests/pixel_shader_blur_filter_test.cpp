@@ -5,87 +5,75 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <numeric>
 #include <string>
 #include <vector>
 
 int main() {
     using namespace milkdrop_shader::blur;
-    const float weightSum = kBinomialTapWeights[0] + kBinomialTapWeights[1] +
-                            kBinomialTapWeights[2];
-    assert(weightSum == 16.f);
-    assert(kBinomialTapOffsets[0] == -1.2f && kBinomialTapOffsets[2] == 1.2f);
-    const auto close = [](float a, float b, float e = 0.00002f) {
-        return std::abs(a - b) < e;
-    };
-    // Bilinear sample identity at source texel centers, plus edge clamping.
-    const Size small{2, 2};
-    const std::vector<float> matrix{0.f, 1.f, 2.f, 3.f};
-    assert(close(bilinearClamped(matrix, small, 0.25f, 0.25f), 0.f));
-    assert(close(bilinearClamped(matrix, small, 0.75f, 0.25f), 1.f));
-    assert(close(bilinearClamped(matrix, small, 0.5f, 0.5f), 1.5f));
-    assert(close(bilinearClamped(matrix, small, -1.f, -1.f), 0.f));
-    assert(close(bilinearClamped(matrix, small, 2.f, 2.f), 3.f));
-
-    // Constant preservation must hold for 4x, 2x, and odd-sized sources.
-    for (const auto dims : {Size{64, 64}, Size{23, 17}, Size{1, 1}}) {
-        const std::vector<float> constant(static_cast<std::size_t>(dims.width) * dims.height, 0.6f);
-        const auto dst = firstBlurSize(dims);
-        const auto blurred = binomialDownsample(constant, dims, dst);
-        assert(blurred.size() == static_cast<std::size_t>(dst.width) * dst.height);
-        assert(std::all_of(blurred.begin(), blurred.end(),
-            [&](float value) { return close(value, 0.6f); }));
+    const auto close = [](float a, float b, float e=0.00002f) { return std::abs(a-b)<e; };
+    assert(close(std::accumulate(kHorizontalWeights.begin(),kHorizontalWeights.end(),0.f),18.3f));
+    assert(close(std::accumulate(kVerticalWeights.begin(),kVerticalWeights.end(),0.f),18.3f));
+    assert(close(kHorizontalOffsets[3],6.6f));
+    assert(close(kVerticalOffsets[1],2.f+2.f/4.1f));
+    const Size small{2,2};
+    const std::vector<float> matrix{0.f,1.f,2.f,3.f};
+    assert(close(bilinearClamped(matrix,small,.25f,.25f),0.f));
+    assert(close(bilinearClamped(matrix,small,.5f,.5f),1.5f));
+    assert(close(bilinearClamped(matrix,small,2.f,2.f),3.f));
+    // Uniform input stays uniform through both quantized passes, even on odd dimensions.
+    for (const auto dims : {Size{64,64},Size{23,17},Size{1,1}}) {
+        std::vector<float> constant(static_cast<std::size_t>(dims.width)*dims.height,.6f);
+        const auto dst=firstBlurSize(dims);
+        const auto blurred=referenceBlurLevel(constant,dims,dst,true);
+        assert(blurred.size()==static_cast<std::size_t>(dst.width)*dst.height);
+        for (float v:blurred) assert(close(v,.6f));
     }
-    // Rapid alternating changes should be attenuated to their mean.
-    const Size source{64, 64};
-    std::vector<float> stripes(source.width * source.height);
-    for (std::uint32_t y = 0; y != source.height; ++y)
-        for (std::uint32_t x = 0; x != source.width; ++x)
-            stripes[y * source.width + x] = static_cast<float>(x & 1u);
-    for (const float sample : binomialDownsample(stripes, source, {16, 16}))
-        assert(close(sample, 0.5f));
-
-    // Step boundary stays bounded and monotone (positive kernel weights).
-    std::vector<float> step(source.width * source.height);
-    for (std::uint32_t y = 0; y != source.height; ++y)
-        for (std::uint32_t x = 0; x != source.width; ++x)
-            step[y * source.width + x] = x >= 32 ? 1.f : 0.f;
-    const auto smoothStep = binomialDownsample(step, source, {16, 16});
-    for (unsigned y = 0; y != 16; ++y) {
-        for (unsigned x = 0; x != 16; ++x) {
-            const float v = smoothStep[y * 16 + x];
-            assert(v >= 0.f && v <= 1.f);
-            if (x) assert(v + 0.000001f >= smoothStep[y * 16 + x - 1]);
-        }
-    }
-    // A stronger input never produces a darker result at any pixel.
-    auto stepBrighter = step;
-    for (auto& v : stepBrighter) v = 0.25f + 0.75f * v;
-    const auto smoothBrighter = binomialDownsample(stepBrighter, source, {16, 16});
-    assert(smoothBrighter.size() == smoothStep.size());
-    for (std::size_t i = 0; i != smoothStep.size(); ++i)
-        assert(smoothBrighter[i] >= smoothStep[i] - 0.000001f);
-
-    // A single impulse spreads into fractional values without overshoot.
-    std::vector<float> impulse(source.width * source.height, 0.f);
-    impulse[32 * source.width + 32] = 1.f;
-    const auto result = binomialDownsample(impulse, source, {16, 16});
-    const auto maximum = *std::max_element(result.begin(), result.end());
-    assert(maximum > 0.f && maximum < 1.f);
-    assert(!binomialDownsample({}, source, {16, 16}).size());
-    assert(!binomialDownsample({1.f}, {0, 1}, {1, 1}).size());
-
+    const Size source{64,64};
+    std::vector<float> step(source.width*source.height);
+    for (unsigned y=0;y<64;++y)
+        for (unsigned x=0;x<64;++x) step[y*64+x]=x>=32?1.f:0.f;
+    const auto result=referenceBlurLevel(step,source,{16,16},true);
+    assert(close(result[0],0.f) && close(result[15],1.f));
+    // Fixed independently calculated reference profile for the centered step.
+    const auto horizontal=filterPass(step,source,{32,32},true);
+    assert(horizontal[12]>0.f && horizontal[12]<.1f);
+    assert(horizontal[15]>0.5f && horizontal[15]<0.8f);
+    for (unsigned y=0;y<16;++y)
+        for (unsigned x=1;x<16;++x) assert(result[y*16+x]>=result[y*16+x-1]);
+    auto brighter=step;
+    for (auto& v:brighter) v=.25f+.75f*v;
+    const auto brightResult=referenceBlurLevel(brighter,source,{16,16},true);
+    for (std::size_t i=0;i<result.size();++i) assert(brightResult[i]>=result[i]);
+    std::vector<float> impulse(64*64);
+    impulse[32*64+32]=1.f;
+    const auto spread=referenceBlurLevel(impulse,source,{16,16},true);
+    assert(*std::max_element(spread.begin(),spread.end())>0.f);
+    assert(*std::max_element(spread.begin(),spread.end())<1.f);
+    assert(std::count_if(spread.begin(),spread.end(),[](float v){return v>0.f;})>1);
+    // An intermediate saturates before vertical filtering, not after it.
+    std::vector<float> bands(64*64);
+    for (unsigned y=0;y<64;++y)
+        for (unsigned x=0;x<64;++x) bands[y*64+x]=y>=32?1.f:0.f;
+    const auto scratch=filterPass(bands,source,{32,32},true,{}, {.25f,.75f});
+    const auto packed=filterPass(scratch,{32,32},{16,16},false);
+    assert(packed[7*16]>0.f && packed[7*16]<1.f);
+    const auto direct=referenceBlurLevel(bands,source,{16,16},true,{}, {.25f,.75f});
+    assert(packed==direct);
+    assert(close(edgeFactor(.01f,.5f,.8f),.6f));
+    assert(close(edgeFactor(.04f,.5f,.8f),1.f));
+    const auto dark=referenceBlurLevel(std::vector<float>(64*64,.6f),source,{16,16},true,{}, {},1.f);
+    assert(dark[0]<dark[8*16+8]);
+    assert(close(dark[8*16+8],.6f));
+    assert(referenceBlurLevel({},source,{16,16},true).empty());
 #ifdef MD_SOURCE_ROOT
-    // Ensure the GPU filter still uses the same source-relative offsets and
-    // weights as the CPU reference; this is NOT a substitute for GPU testing.
-    const auto path = std::filesystem::path(MD_SOURCE_ROOT) / "shaders/blur_pack.comp";
-    std::ifstream file(path);
+    std::ifstream file(std::filesystem::path(MD_SOURCE_ROOT)/"shaders/blur_pack.comp");
     assert(file);
-    const std::string shader((std::istreambuf_iterator<char>(file)), {});
-    assert(shader.find("float[3](-1.2, 0.0, 1.2)") != std::string::npos);
-    assert(shader.find("float[3](5.0, 6.0, 5.0)") != std::string::npos);
-    assert(shader.find("weights[x]*weights[y]/256.0") != std::string::npos);
-    assert(shader.find("vec2(textureSize(sourceImage,0))") != std::string::npos);
-    assert(shader.find("color *= edgeFactor(uv,p.settings.x);") != std::string::npos);
-    assert(shader.find("imageStore(packedOutput,pixel,vec4(encoded,1.0));") != std::string::npos);
+    const std::string shader((std::istreambuf_iterator<char>(file)),{});
+    assert(shader.find("float[4](7.8,6.4,3.1,1.0)")!=std::string::npos);
+    assert(shader.find("float[2](14.2,4.1)")!=std::string::npos);
+    assert(shader.find("color /= 36.6;")!=std::string::npos);
+    assert(shader.find("p.settings.z < 0.5")!=std::string::npos);
+    assert(shader.find("color *= edgeFactor(uv,p.settings.x);")!=std::string::npos);
 #endif
 }

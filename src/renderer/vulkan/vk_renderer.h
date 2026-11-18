@@ -148,9 +148,9 @@ private:
         VkDescriptorSet warpDescriptorSet = VK_NULL_HANDLE;
         VkDescriptorSet compositeDescriptorSet = VK_NULL_HANDLE;
         VkDescriptorSet shapeDescriptorSet = VK_NULL_HANDLE; // previous feedback + repeat sampler
-        // Separate warp/composite sets: descriptor writes must be complete
-        // before either dispatch is recorded or the command buffer is submitted.
-        std::array<VkDescriptorSet, 3> blurComputeSets{};
+        // One descriptor set per horizontal/vertical pass in this frame slot.
+        // In-flight sets are not modified until their fence completes.
+        std::array<VkDescriptorSet, 6> blurComputeSets{};
         float blurRanges[3][2] = {{0.f,1.f},{0.f,1.f},{0.f,1.f}};
         float blurEdgeDarken = 0.25f;
         // Optional transfer-to-CPU of exactly one blur image at a known frame.
@@ -337,6 +337,7 @@ private:
     };
     // Queue-ordered image barriers protect this shared pyramid across submissions.
     std::array<BlurTarget, 3> blurTargets_{};
+    std::array<BlurTarget, 3> blurScratch_{};
     bool blurPyramidInitialized_ = false;
     VkDescriptorSetLayout blurComputeLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool blurComputePool_ = VK_NULL_HANDLE;

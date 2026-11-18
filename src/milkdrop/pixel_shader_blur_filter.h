@@ -1,9 +1,5 @@
 #pragma once
-// Stage 13: CPU reference for the Vulkan blur_pack.comp 9-linear-tap
-// binomial low-pass filter. This is not the original MilkDrop 2 blur kernel.
-// The 3 positions (-1.2, 0, +1.2) in source-texel units with weights
-// (5, 6, 5) exactly combine the 5-tap [1, 4, 6, 4, 1] binomial kernel
-// when the input is sampled bilinearly at texel centers.
+// CPU model of the reference-weighted two-pass RGBA8 blur.
 #include "milkdrop/pixel_shader_blur_math.h"
 #include <algorithm>
 #include <array>
@@ -12,8 +8,11 @@
 #include <vector>
 
 namespace milkdrop_shader::blur {
-inline constexpr std::array<float, 3> kBinomialTapOffsets{-1.2f, 0.f, 1.2f};
-inline constexpr std::array<float, 3> kBinomialTapWeights{5.f, 6.f, 5.f};
+inline constexpr std::array<float, 4> kHorizontalWeights{7.8f, 6.4f, 3.1f, 1.f};
+inline constexpr std::array<float, 4> kHorizontalOffsets{2.f*3.8f/7.8f,
+    2.f+2.f*2.9f/6.4f, 4.f+2.f*1.2f/3.1f, 6.6f};
+inline constexpr std::array<float, 2> kVerticalWeights{14.2f, 4.1f};
+inline constexpr std::array<float, 2> kVerticalOffsets{2.f*6.4f/14.2f, 2.f+2.f/4.1f};
 
 inline float bilinearClamped(const std::vector<float>& data, Size source,
                              float u, float v) {
@@ -37,8 +36,9 @@ inline float bilinearClamped(const std::vector<float>& data, Size source,
     return top * (1.f - ty) + bottom * ty;
 }
 
-inline std::vector<float> binomialDownsample(const std::vector<float>& input,
-                                             Size source, Size output) {
+inline std::vector<float> filterPass(const std::vector<float>& input,
+    Size source, Size output, bool horizontal, Range previous = {}, Range current = {},
+    float edgeDarken = 0.f) {
     if (!source.width || !source.height || !output.width || !output.height ||
         input.size() != static_cast<std::size_t>(source.width) * source.height)
         return {};
@@ -47,18 +47,29 @@ inline std::vector<float> binomialDownsample(const std::vector<float>& input,
         for (std::uint32_t x = 0; x < output.width; ++x) {
             const float u = (static_cast<float>(x) + 0.5f) / output.width;
             const float v = (static_cast<float>(y) + 0.5f) / output.height;
+            const float centerU = u + 1.f/source.width;
+            const float centerV = v + (horizontal ? 1.f/source.height : 0.f);
             float color = 0.f;
-            for (unsigned j = 0; j != 3; ++j) {
-                for (unsigned i = 0; i != 3; ++i) {
-                    const float sampleU = u + kBinomialTapOffsets[i] / source.width;
-                    const float sampleV = v + kBinomialTapOffsets[j] / source.height;
-                    color += bilinearClamped(input, source, sampleU, sampleV) *
-                             (kBinomialTapWeights[i] * kBinomialTapWeights[j] / 256.f);
-                }
+            for (unsigned i = 0; i < (horizontal ? 4u : 2u); ++i) {
+                const auto weight = horizontal ? kHorizontalWeights[i] : kVerticalWeights[i];
+                const float du = horizontal ? kHorizontalOffsets[i]/source.width : 0.f;
+                const float dv = horizontal ? 0.f : kVerticalOffsets[i]/source.height;
+                color += weight * (bilinearClamped(input, source, centerU+du, centerV+dv) +
+                                    bilinearClamped(input, source, centerU-du, centerV-dv));
             }
-            result[static_cast<std::size_t>(y) * output.width + x] = color;
+            color /= 36.6f;
+            result[static_cast<std::size_t>(y)*output.width+x] = horizontal
+                ? normalizedByte(decodeNormalized(color, previous), current)
+                : normalizedByte(color * edgeFactor(u,v,edgeDarken), {});
         }
     }
     return result;
+}
+inline std::vector<float> referenceBlurLevel(const std::vector<float>& input,
+    Size source, Size output, bool first, Range previous = {}, Range current = {},
+    float edgeDarken = 0.f) {
+    const auto scratch = first ? nextSize(source) : output;
+    return filterPass(filterPass(input, source, scratch, true, previous, current),
+                      scratch, output, false, {}, {}, first ? edgeDarken : 0.f);
 }
 }  // namespace milkdrop_shader::blur

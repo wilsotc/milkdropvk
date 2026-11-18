@@ -108,6 +108,20 @@ int main() {
 #endif
     }
 #endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset; std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"blur_reference_kernel.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() && !shaders.composite.empty());
+        assert(shaders.blurComposite==3);
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"reference_blur_warp");
+        verifySpirv(shaders.warpMesh,"reference_blur_mesh");
+        verifySpirv(shaders.composite,"reference_blur_comp");
+#endif
+    }
+#endif
     const auto integerVectors=milkdrop_shader::translate(Stage::Composite,R"(
         int2 getPair(int2 p) { return p%3; }
         float touch(float x) { q1=x; return x; }

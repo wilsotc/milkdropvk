@@ -1873,9 +1873,10 @@ bool VkRenderer::createBlurTargets() {
     {
         auto width = swapchain_.extent().width;
         auto height = swapchain_.extent().height;
-        for (std::size_t level = 0; level < blurTargets_.size(); ++level) {
-            auto& target = blurTargets_[level];
-            const auto divisor = level == 0 ? 4u : 2u;
+        for (std::size_t pass = 0; pass < 6; ++pass) {
+            const auto level = pass / 2;
+            auto& target = (pass % 2 == 0) ? blurScratch_[level] : blurTargets_[level];
+            const auto divisor = (pass % 2 == 0 || pass == 1) ? 2u : 1u;
             width = std::max(1u, width / divisor);
             height = std::max(1u, height / divisor);
             target.extent = {width, height};
@@ -1921,24 +1922,26 @@ bool VkRenderer::createBlurTargets() {
 
 void VkRenderer::destroyBlurTargets() {
     if (context_.device() != VK_NULL_HANDLE) {
-        for (auto& target : blurTargets_) {
-            if (target.view != VK_NULL_HANDLE)
-                vkDestroyImageView(context_.device(), target.view, nullptr);
-            if (target.image != VK_NULL_HANDLE)
-                vkDestroyImage(context_.device(), target.image, nullptr);
-            if (target.memory != VK_NULL_HANDLE)
-                vkFreeMemory(context_.device(), target.memory, nullptr);
+        for (auto* images : {&blurTargets_, &blurScratch_}) {
+            for (auto& target : *images) {
+                if (target.view != VK_NULL_HANDLE)
+                    vkDestroyImageView(context_.device(), target.view, nullptr);
+                if (target.image != VK_NULL_HANDLE)
+                    vkDestroyImage(context_.device(), target.image, nullptr);
+                if (target.memory != VK_NULL_HANDLE)
+                    vkFreeMemory(context_.device(), target.memory, nullptr);
+            }
         }
     }
     blurTargets_ = {};
+    blurScratch_ = {};
     blurPyramidInitialized_ = false;
     blurAvailable_ = false;
 }
 
-// The fixed-format compute shader writes a normalized 8-bit representation
-// of each clamped brightness range; it decodes the previous level before
-// building the next level. Descriptor sets are unique per in-flight slot
-// and level, while the image contents persist across frame slots.
+// The two-pass compute shader packs the range before vertical filtering.
+// Each level consumes the preceding packed level. Descriptor sets are unique
+// per in-flight slot and pass, while image contents persist across slots.
 bool VkRenderer::createBlurComputeResources() {
     if (!blurAvailable_) return true;
     const auto failure = [&]() {
@@ -1961,7 +1964,7 @@ bool VkRenderer::createBlurComputeResources() {
     setLayout.pBindings = bindings.data();
     if (vkCreateDescriptorSetLayout(context_.device(), &setLayout, nullptr,
                                     &blurComputeLayout_) != VK_SUCCESS) return failure();
-    constexpr std::uint32_t setCount = kMaxFramesInFlight * 3;
+    constexpr std::uint32_t setCount = kMaxFramesInFlight * 6;
     std::array<VkDescriptorPoolSize, 2> poolSizes{};
     poolSizes[0] = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, setCount};
     poolSizes[1] = {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, setCount};
@@ -1981,8 +1984,8 @@ bool VkRenderer::createBlurComputeResources() {
     if (vkAllocateDescriptorSets(context_.device(), &setInfo, sets.data()) != VK_SUCCESS)
         return failure();
     for (std::size_t frame = 0; frame < frames_.size(); ++frame)
-        for (std::size_t level = 0; level < 3; ++level)
-            frames_[frame].blurComputeSets[level] = sets[frame*3 + level];
+        for (std::size_t pass = 0; pass < 6; ++pass)
+            frames_[frame].blurComputeSets[pass] = sets[frame*6 + pass];
 
     struct PushConstants { float ranges[4]; float settings[4]; };
     VkPushConstantRange push{};
@@ -2010,7 +2013,7 @@ bool VkRenderer::createBlurComputeResources() {
                                                       1, &pipeline, nullptr, &blurComputePipeline_);
     vkDestroyShaderModule(context_.device(), module, nullptr);
     if (result != VK_SUCCESS) return failure();
-    std::cerr << "[blur] RGBA8 compute-range encoder ready (persistent previous-canvas pyramid)\n";
+    std::cerr << "[blur] RGBA8 separable blur ready (persistent previous-canvas pyramid)\n";
     return true;
 }
 
@@ -2035,23 +2038,28 @@ void VkRenderer::destroyBlurComputeResources() {
 void VkRenderer::updateBlurComputeDescriptors(std::uint32_t readIndex) {
     if (!blurAvailable_ || blurComputePipeline_ == VK_NULL_HANDLE) return;
     auto& frame = frames_[currentFrameSlot_];
-    std::array<VkDescriptorImageInfo, 6> images{};
-    std::array<VkWriteDescriptorSet, 6> writes{};
-    for (std::size_t level = 0; level < blurTargets_.size(); ++level) {
-        images[level*2].sampler = feedbackSampler_;
-        images[level*2].imageView = level == 0 ? feedbackTargets_[readIndex].view : blurTargets_[level-1].view;
-        images[level*2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        images[level*2+1].imageView = blurTargets_[level].view;
-        images[level*2+1].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    std::array<VkDescriptorImageInfo, 12> images{};
+    std::array<VkWriteDescriptorSet, 12> writes{};
+    for (std::size_t pass = 0; pass < 6; ++pass) {
+        const auto level = pass / 2;
+        const bool horizontal = pass % 2 == 0;
+        const auto& target = horizontal ? blurScratch_[level] : blurTargets_[level];
+        images[pass*2].sampler = feedbackSampler_;
+        images[pass*2].imageView = horizontal
+            ? (level == 0 ? feedbackTargets_[readIndex].view : blurTargets_[level-1].view)
+            : blurScratch_[level].view;
+        images[pass*2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        images[pass*2+1].imageView = target.view;
+        images[pass*2+1].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
         for (std::size_t binding = 0; binding < 2; ++binding) {
-            auto& write = writes[level*2 + binding];
+            auto& write = writes[pass*2 + binding];
             write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            write.dstSet = frame.blurComputeSets[level];
+            write.dstSet = frame.blurComputeSets[pass];
             write.dstBinding = static_cast<std::uint32_t>(binding);
             write.descriptorCount = 1;
             write.descriptorType = binding == 0 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
                                                 : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-            write.pImageInfo = &images[level*2 + binding];
+            write.pImageInfo = &images[pass*2 + binding];
         }
     }
     vkUpdateDescriptorSets(context_.device(), static_cast<std::uint32_t>(writes.size()),
@@ -2063,33 +2071,34 @@ void VkRenderer::updateBlurComputeDescriptors(std::uint32_t readIndex) {
 void VkRenderer::initializeBlurPyramid(VkCommandBuffer cmd) {
     if (!blurAvailable_ || blurPyramidInitialized_) return;
     const VkClearColorValue black{{0.f, 0.f, 0.f, 1.f}};
-    for (const auto& target : blurTargets_) {
-        VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.image = target.image;
-        barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                             VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-        vkCmdClearColorImage(cmd, target.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                             &black, 1, &barrier.subresourceRange);
-        barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             0, 0, nullptr, 0, nullptr, 1, &barrier);
+    for (const auto* images : {&blurTargets_, &blurScratch_}) {
+        for (const auto& target : *images) {
+            VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+            barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            barrier.image = target.image;
+            barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+            barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+            vkCmdClearColorImage(cmd, target.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                 &black, 1, &barrier.subresourceRange);
+            barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 0, 0, nullptr, 0, nullptr, 1, &barrier);
+        }
     }
 }
 
 void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source) {
     if (!blurAvailable_ || blurComputePipeline_ == VK_NULL_HANDLE) return;
     auto& frame = frames_[currentFrameSlot_];
-    auto& targets = blurTargets_;
     const auto transition = [&](VkImage image, VkImageLayout oldLayout,
                                 VkImageLayout newLayout, VkAccessFlags srcAccess,
                                 VkAccessFlags dstAccess, VkPipelineStageFlags srcStage,
@@ -2118,8 +2127,10 @@ void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source) {
                    VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, blurComputePipeline_);
-    for (std::size_t level = 0; level < targets.size(); ++level) {
-        const auto& target = targets[level];
+    for (std::size_t pass = 0; pass < 6; ++pass) {
+        const auto level = pass / 2;
+        const bool horizontal = pass % 2 == 0;
+        const auto& target = horizontal ? blurScratch_[level] : blurTargets_[level];
         // The previous composite and this frame's warp may both have read
         // this image. Queue order alone is not a memory dependency. Also
         // include optional transfer probes and the first-frame clear.
@@ -2138,9 +2149,10 @@ void VkRenderer::recordBlurPyramid(VkCommandBuffer cmd, VkImage source) {
         push.ranges[3] = current[1];
         push.settings[0] = level == 0 ? frame.blurEdgeDarken : 0.f;
         push.settings[1] = static_cast<float>(level);
+        push.settings[2] = horizontal ? 0.f : 1.f;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
                                 blurComputePipelineLayout_, 0, 1,
-                                &frame.blurComputeSets[level], 0, nullptr);
+                                &frame.blurComputeSets[pass], 0, nullptr);
         vkCmdPushConstants(cmd, blurComputePipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT,
                            0, sizeof(push), &push);
         vkCmdDispatch(cmd, (target.extent.width + 7u) / 8u,
