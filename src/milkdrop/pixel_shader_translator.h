@@ -137,7 +137,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                                 std::string& result, std::string& error,
                                 const std::set<std::string>& external = {}, bool helperScope = false) {
     static const std::set<std::string> allowed{
-        "ret", "uv", "uv_orig", "rad", "ang", "time", "pi",
+        "ret", "uv", "uv_orig", "rad", "ang", "time", "pi", "hue_shader",
         "fps", "frame", "aspect", "pixelsx", "pixelsy",
         "bass", "mid", "treb", "vol", "bass_att", "mid_att", "treb_att", "vol_att",
         "true", "false",
@@ -338,6 +338,9 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     if (raw.size() > 32 * 1024) { t.error = "shader exceeds 32 KiB per-stage limit"; return t; }
     std::string source;
     if (!preprocessor::process(stripComments(raw), source, t.error)) return t;
+    if (stage == Stage::Warp && std::regex_search(source, std::regex(R"(\bhue_shader\b)"))) {
+        t.error = "hue_shader is only available in composite shaders"; return t;
+    }
     // Enforce the dimension of built-in noise samplers before GLSL generation.
     // Without this guard tex2D(volume) could silently sample the main texture
     // via md_tex2D's fallback branch, changing the preset's meaning.
@@ -860,9 +863,7 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
     } else {
         t.glsl += "    vec2 uv = vUV;\n";
     }
-    t.glsl += R"GLSL(    float rad = length((uv_orig-vec2(0.5))*2.0);
-    float ang = atan(uv_orig.y-0.5,uv_orig.x-0.5);
-    float time = ubo.shaderPreset.x;
+    t.glsl += R"GLSL(    float time = ubo.shaderPreset.x;
     float progress = ubo.shaderPreset.y;
     vec4 rand_preset = ubo.shaderRandPreset;
     vec4 slow_roam_cos = 0.5 + 0.5*cos(time*vec4(0.005,0.008,0.013,0.022));
@@ -873,10 +874,19 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
     float frame = ubo.shaderTiming.y;
     vec4 aspect = vec4(1.0, 1.0, 1.0, 1.0);
     float aspectRatio = ubo.resolution.x / max(ubo.resolution.y, 1.0);
-    aspect.xy = aspectRatio > 1.0 ? vec2(1.0 / aspectRatio, 1.0)
-                                  : vec2(1.0, aspectRatio);
+    aspect.xy = aspectRatio > 1.0 ? vec2(1.0, 1.0 / aspectRatio)
+                                  : vec2(aspectRatio, 1.0);
     aspect.zw = 1.0 / aspect.xy;
-    float pixelsx = ubo.resolution.x;
+    vec2 md_polar = (uv_orig*2.0-1.0)*aspect.xy;
+    float rad = length(md_polar)/length(aspect.xy);
+    float ang = md_polar.x == 0.0 ? (md_polar.y > 0.0 ? 0.5*pi : (md_polar.y < 0.0 ? 1.5*pi : 0.0))
+                                 : atan(md_polar.y,md_polar.x);
+    ang = ang < 0.0 ? ang + 2.0*pi : ang;
+)GLSL";
+    if (stage == Stage::Composite) t.glsl += R"GLSL(    vec3 hue_shader = mix(mix(ubo.shaderHueCorners[1].rgb,ubo.shaderHueCorners[0].rgb,uv_orig.x),
+                          mix(ubo.shaderHueCorners[3].rgb,ubo.shaderHueCorners[2].rgb,uv_orig.x),uv_orig.y);
+)GLSL";
+    t.glsl += R"GLSL(    float pixelsx = ubo.resolution.x;
     float pixelsy = ubo.resolution.y;
     float bass = ubo.shaderAudio.x, mid = ubo.shaderAudio.y;
     float treb = ubo.shaderAudio.z, vol = ubo.shaderAudio.w;

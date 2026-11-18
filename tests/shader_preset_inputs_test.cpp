@@ -3,6 +3,16 @@
 #include <cmath>
 int main() {
     using namespace milkdrop_shader;
+    const auto h0=hueCorners(0.0), h1=hueCorners(2.0);
+    assert(h0==hueCorners(0.0) && h0!=h1);
+    assert(h0[0]!=h0[1] && h0[2]!=h0[3]);
+    for (const auto& corners : {h0,h1,hueCorners(10000.0)}) {
+        for (const auto& c : corners) {
+            assert(c[3]==1.f);
+            assert(std::abs(std::max({c[0],c[1],c[2]})-1.f)<1e-6f);
+            for(unsigned i=0;i<3;++i) assert(c[i]>=2.f/3.f-1e-6f && c[i]<=1.f);
+        }
+    }
     PresetInputClock clock;
     clock.reload();
     const auto a=clock.update(123.0,80), b=clock.update(125.0,81);

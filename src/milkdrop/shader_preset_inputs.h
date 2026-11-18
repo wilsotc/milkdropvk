@@ -23,6 +23,30 @@ inline std::uint32_t presetHash(std::uint32_t x) {
 inline float presetRandom(std::uint32_t x) {
     return float(presetHash(x) & 0xffffffu) / 16777216.f;
 }
+// Four animated corner colors, in screen UV order TR, TL, BR, BL.
+// Original MilkDrop uses session-wide random phases and the global clock,
+// not the preset-relative shader time. Fixed hash phases make replay stable.
+using HueCorners = std::array<std::array<float,4>,4>;
+inline HueCorners hueCorners(double now) {
+    constexpr double tau = 6.283185307179586;
+    constexpr std::array<double,3> rates{0.429, 0.321, 0.387};
+    constexpr std::array<double,3> base{3., 1., 6.};
+    constexpr std::array<double,3> stride{21., 13., 9.};
+    constexpr std::array<unsigned,3> phaseIndex{3,1,2};
+    HueCorners colors{};
+    for (unsigned i=0; i<4; ++i) {
+        auto& c = colors[i];
+        for (unsigned j=0; j<3; ++j) {
+            const double phase = tau*presetRandom(0x6a152u+phaseIndex[j]);
+            c[j] = static_cast<float>(0.6+0.3*std::sin(now*rates[j]+base[j]+i*stride[j]+phase));
+        }
+        const float peak = std::max({c[0],c[1],c[2]});
+        for (unsigned j=0; j<3; ++j) c[j] = 0.5f+0.5f*c[j]/peak;
+        c[3]=1.f;
+    }
+    return colors;
+}
+
 class PresetInputClock {
 public:
     void reload() { ++generation_; pending_ = true; }

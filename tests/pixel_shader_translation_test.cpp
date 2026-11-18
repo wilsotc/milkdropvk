@@ -42,6 +42,39 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto polarComp = milkdrop_shader::translate(Stage::Composite,
+        "float3 shade(float k) { return hue_shader*k; } "
+        "shader_body { ret=shade(rad)+ang*aspect.x; }");
+    assert(polarComp.supported);
+    assert(polarComp.glsl.find("vec3 hue_shader;") != std::string::npos);
+    assert(polarComp.glsl.find("hue_shader = mix(mix(ubo.shaderHueCorners[1].rgb") != std::string::npos);
+    const auto polarWarp = milkdrop_shader::translate(Stage::Warp,
+        "shader_body { ret=float3(rad,ang/(2*pi),aspect.y); }", true);
+    assert(polarWarp.supported);
+    for (const auto& t : {polarComp,polarWarp}) {
+        assert(t.glsl.find("aspectRatio > 1.0 ? vec2(1.0, 1.0 / aspectRatio)") != std::string::npos);
+        assert(t.glsl.find("(uv_orig*2.0-1.0)*aspect.xy") != std::string::npos);
+        assert(t.glsl.find("length(md_polar)/length(aspect.xy)") != std::string::npos);
+        assert(t.glsl.find("ang = ang < 0.0 ? ang + 2.0*pi : ang") != std::string::npos);
+    }
+    assert(!milkdrop_shader::translate(Stage::Warp,"shader_body { ret=hue_shader; }").supported);
+    assert(!milkdrop_shader::translate(Stage::Composite,"shader_body { hue_shader=0; }").supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(polarComp.glsl,"hue_polar_helper");
+    verifySpirv(polarWarp.glsl,"warp_polar");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    for (const auto* name : {"comp_hue_polar_checks.milk", "comp_hue_polar_visual.milk"}) {
+        PresetScript preset;
+        std::string error;
+        const auto path=std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/name;
+        assert(preset.loadFile(path.string(),error));
+        assert(!preset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(preset.pixelShaders().composite,name);
+#endif
+    }
+#endif
     const auto conversions = milkdrop_shader::translate(Stage::Composite,
         "shader_body { float a=1/5; float b=1f/4F; float2 uv2=q1.xx; "
         "float3 c=tex2D(sampler_main,uv); float x=c; ret=q1; ret.gb+=a; "

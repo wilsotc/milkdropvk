@@ -1014,6 +1014,9 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
         for (unsigned r=0; r<4; ++r)
             for (unsigned c=0; c<4; ++c)
                 ubo.shaderRotations[m][r][c] = shaderInputs_.rotations[m][r][c];
+    const auto hue = milkdrop_shader::hueCorners(frame.timeSeconds);
+    for (unsigned i=0; i<4; ++i)
+        for (unsigned c=0; c<4; ++c) ubo.shaderHueCorners[i][c] = hue[i][c];
     if (presetFeedbackActive_) {
         const auto ranges = milkdrop_shader::blur::nestedRanges(
             {presetFeedback_.blur1Min, presetFeedback_.blur1Max},

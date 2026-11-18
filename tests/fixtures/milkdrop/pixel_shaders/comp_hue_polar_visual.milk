@@ -1,0 +1,7 @@
+[preset00]
+fDecay=0
+fWaveAlpha=0
+comp_1=`shader_body {
+comp_2=` ret=hue_shader;
+comp_3=` if(uv.y>0.5) { ret=float3(rad,ang/(2*pi),0); }
+comp_4=`}

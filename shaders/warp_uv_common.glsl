@@ -21,6 +21,7 @@ layout(std140, set = 0, binding = 0) uniform GlobalUniforms {
     vec4 shaderPreset;
     vec4 shaderRandPreset;
     mat4x3 shaderRotations[24];
+    vec4 shaderHueCorners[4];
 } ubo;
 
 vec2 globalWarpUV(vec2 uv) {
