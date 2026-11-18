@@ -56,7 +56,8 @@ bool App::initialize() {
 
     performanceEnabled_ = performanceReportingEnabled();
     const char* replay = std::getenv("MILKDROPVK_DIAGNOSTIC_REPLAY");
-    deterministicReplay_ = replay && std::strcmp(replay, "1") == 0;
+    deterministicReplay_ = auditFrames_ || (replay && std::strcmp(replay, "1") == 0);
+    renderer_.setRuntimeAuditEnabled(auditFrames_ != 0);
     if (deterministicReplay_)
         std::cerr << "[capture] deterministic replay enabled (fixed time, silent audio)\n";
     renderer_.setGpuTimingEnabled(performanceEnabled_);
@@ -79,7 +80,10 @@ bool App::initialize() {
     host_.setMeshResolution(meshCols_, meshRows_);
     renderer_.setWarpGridDimensions(meshCols_, meshRows_);
     if (!initialPreset_.empty()) {
-        host_.loadPreset(initialPreset_); // Nonfatal; preserve Vulkan demo on error.
+        if (!host_.loadPreset(initialPreset_) && auditFrames_) {
+            shutdown();
+            return false;
+        } // Nonfatal outside audit; preserve Vulkan demo on error.
     }
 
 	// Audio is optional: a missing PipeWire server must never prevent the
@@ -114,7 +118,10 @@ void App::run() {
 	while (running_) {
         const auto frameStartWall = performanceEnabled_ ? Clock::now() : Clock::time_point{};
 		platform_.pumpEvents(running_);
+        if (auditFrames_ && !running_) break;
 
+        // Audit the chosen preset without keyboard/reload/drop changes.
+        if (!auditFrames_) {
 		switch (platform_.consumeDebugModeKey()) {
 			case DebugModeKey::RawWaveform:
 				host_.setDebugWaveMode(DebugWaveMode::RawWaveform);
@@ -146,6 +153,7 @@ void App::run() {
             renderer_.toggleUvCpuDiagnostics();
         }
         if (actions & WarpCycleUvStage) renderer_.cycleUvDiagnosticMode();
+        }
 
 		const std::uint32_t width = platform_.drawableWidth();
 		const std::uint32_t height = platform_.drawableHeight();
@@ -181,7 +189,7 @@ void App::run() {
         const float zoomDelta = (int(keys[SDL_SCANCODE_E] != 0) - int(keys[SDL_SCANCODE_Q] != 0)) * 0.015f * dt;
         const float rotationDelta = (int(keys[SDL_SCANCODE_D] != 0) - int(keys[SDL_SCANCODE_A] != 0)) * 0.025f * dt;
         const float decayDelta = (int(keys[SDL_SCANCODE_X] != 0) - int(keys[SDL_SCANCODE_Z] != 0)) * 0.08f * dt;
-        renderer_.adjustFeedback(zoomDelta, rotationDelta, decayDelta);
+        if (!auditFrames_) renderer_.adjustFeedback(zoomDelta, rotationDelta, decayDelta);
 
         if (deterministicReplay_) {
             host_.update(SoundInfo{}, frame);
@@ -193,6 +201,10 @@ void App::run() {
 		renderer_.beginFrame(frame);
 		host_.render();
         renderer_.endFrame();
+        if (auditFrames_ && frameIndex >= auditFrames_) {
+            std::cerr << "[runtime-audit] complete frames=" << frameIndex << '\n';
+            break;
+        }
 
         // Wall time spent on this frame includes any acquire/present waiting.
         // It is not CPU time, nor is it a substitute for GPU timestamps.

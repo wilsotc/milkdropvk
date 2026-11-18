@@ -287,6 +287,9 @@ if(BUILD_TESTING)
         add_test(NAME fixture_compatibility_harness
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixture_compatibility_test.py" -q)
+        add_test(NAME runtime_preset_audit_harness
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_preset_audit_test.py")
         add_test(NAME spirv_preset_audit_harness
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/spirv_preset_audit_test.py"

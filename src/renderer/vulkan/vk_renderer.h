@@ -43,6 +43,9 @@ public:
     void setPresetShaderInputs(const milkdrop_shader::PresetInputs& inputs) override { shaderInputs_ = inputs; }
     void setPresetShaderQRegisters(const std::array<float, 32>& values) override;
 
+    // Opt-in runtime audit; report actual selected draw pipelines after GPU completion.
+    void setRuntimeAuditEnabled(bool enabled) { runtimeAuditEnabled_ = enabled; }
+
     // Demo controls: Q/E zoom, A/D rotation, Z/X persistence.
     void adjustFeedback(float zoomDelta, float rotationDelta, float decayDelta);
     void setWarpGridDimensions(unsigned cols, unsigned rows);
@@ -346,6 +349,9 @@ private:
     unsigned blurProbeLevel_ = 1;
     std::uint64_t blurProbeAtFrame_ = 60;
     std::uint64_t framesSubmitted_ = 0;
+    bool runtimeAuditEnabled_ = false;
+    bool auditWarp_ = false, auditComposite_ = false;
+    const char* auditMesh_ = "none";
     std::string blurProbeOutputPath_;
     bool presentProbeEnabled_ = false;
     bool presentProbeRecorded_ = false;

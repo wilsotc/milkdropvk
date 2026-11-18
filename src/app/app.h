@@ -15,6 +15,7 @@ public:
         meshCols_ = cols; meshRows_ = rows;
     }
     void setFpsLimit(unsigned fps) { fpsLimitOverride_ = fps; }
+    void setAuditFrames(unsigned frames) { auditFrames_ = frames; }
     bool initialize();
     void run();
     void shutdown();
@@ -27,6 +28,7 @@ private:
     bool running_ = true;
     bool performanceEnabled_ = false;
     bool deterministicReplay_ = false;
+    unsigned auditFrames_ = 0;
     std::string initialPreset_;
     unsigned meshCols_ = 64;
     unsigned meshRows_ = 48;

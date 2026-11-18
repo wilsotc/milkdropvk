@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
 
         std::string presetPath;
         unsigned meshCols = 64, meshRows = 48;
+        unsigned auditFrames = 0;
         std::optional<unsigned> fpsLimitOverride;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
@@ -21,6 +22,7 @@ int main(int argc, char** argv) {
                 std::cout << "Usage: milkdropvk [--preset path/to/file.milk] [--mesh 64x48] [--fps 60]\n"
                           << "  --fps N   Frame-rate cap (0 = uncapped, 1..360 = FPS; default: 60).\n"
                           << "            Overrides MILKDROPVK_MAX_FPS when both are supplied.\n"
+                          << "  --audit-frames N   Render N silent fixed-step frames, log selected pipelines, exit.\n"
                           << "Drop .milk files onto the window or press R to reload.\n";
                 return 0;
             }
@@ -43,6 +45,13 @@ int main(int argc, char** argv) {
                     return 2;
                 }
                 fpsLimitOverride = fps;
+            } else if (arg == "--audit-frames") {
+                if (++i >= argc) { std::cerr << "--audit-frames requires 1..10000\n"; return 2; }
+                const std::string_view spec = argv[i];
+                const auto [end, err] = std::from_chars(spec.data(), spec.data()+spec.size(), auditFrames);
+                if (err != std::errc{} || end != spec.data()+spec.size() || auditFrames < 1 || auditFrames > 10000) {
+                    std::cerr << "--audit-frames requires 1..10000\n"; return 2;
+                }
             } else if (arg == "--mesh") {
                 if (++i >= argc) {
                     std::cerr << "--mesh requires COLSxROWS (2..128 x 2..96)\n";
@@ -77,7 +86,9 @@ int main(int argc, char** argv) {
                 presetPath = arg;
             }
         }
+        if (auditFrames && presetPath.empty()) { std::cerr << "--audit-frames requires --preset\n"; return 2; }
         App app;
+        app.setAuditFrames(auditFrames);
         app.setInitialPreset(presetPath);
         app.setMeshResolution(meshCols, meshRows);
         if (fpsLimitOverride) app.setFpsLimit(*fpsLimitOverride);

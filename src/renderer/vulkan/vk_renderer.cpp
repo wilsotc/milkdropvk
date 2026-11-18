@@ -415,6 +415,9 @@ void VkRenderer::beginFrame(const FrameInfo& frame) {
 }
 
 void VkRenderer::endFrame() {
+    bool submitted = false, presented = false;
+    auditWarp_ = auditComposite_ = false;
+    auditMesh_ = "none";
 	if (frameActive_) {
 		updateUniforms(currentFrame_);
 		updateWaveBuffer(currentFrame_);
@@ -422,11 +425,17 @@ void VkRenderer::endFrame() {
         updateWarpMeshBuffer();
         updateGpuMeshUniforms();
 
-		if (recordAndSubmitDraw()) {
-			presentImage();
-		}
+        submitted = recordAndSubmitDraw();
+        if (submitted) presented = presentImage();
 	}
 
+    if (runtimeAuditEnabled_) {
+        const bool completed = submitted && presented &&
+            vkDeviceWaitIdle(context_.device()) == VK_SUCCESS;
+        std::cerr << "[runtime-audit] frame=" << currentFrame_.frameIndex
+                  << " completed=" << completed << " warp=" << auditWarp_
+                  << " composite=" << auditComposite_ << " mesh=" << auditMesh_ << '\n';
+    }
 	framegraph_.endFrame();
 	frameActive_ = false;
 	currentFrameSlot_ = (currentFrameSlot_ + 1) % kMaxFramesInFlight;
@@ -3024,6 +3033,12 @@ bool VkRenderer::recordAndSubmitDraw() {
         : (meshActive
            ? (presetWarpMesh_ != VK_NULL_HANDLE ? presetWarpMesh_ : meshWarpPipeline_)
            : (presetWarpFullscreen_ != VK_NULL_HANDLE ? presetWarpFullscreen_ : graphicsPipeline_));
+    if (runtimeAuditEnabled_) {
+        auditMesh_ = gpuMesh ? "gpu" : (meshActive ? "cpu" : "fullscreen");
+        auditWarp_ = warpPipeline != VK_NULL_HANDLE &&
+            warpPipeline == (gpuMesh ? presetWarpGpuMesh_ :
+                             (meshActive ? presetWarpMesh_ : presetWarpFullscreen_));
+    }
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, warpPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.warpDescriptorSet, 0, nullptr);
@@ -3154,6 +3169,8 @@ bool VkRenderer::recordAndSubmitDraw() {
     VkPipeline presentPipeline = diagnostic
         ? (drawDiagnosticMesh ? (gpuMesh ? gpuMeshUvPipeline_ : meshUvDiagnosticPipeline_) : uvDiagnosticPipeline_)
         : (presetComposite_ != VK_NULL_HANDLE ? presetComposite_ : compositePipeline_);
+    if (runtimeAuditEnabled_)
+        auditComposite_ = !diagnostic && presetComposite_ != VK_NULL_HANDLE && presentPipeline == presetComposite_;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, presentPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             0, 1, &frame.compositeDescriptorSet, 0, nullptr);
@@ -3215,7 +3232,9 @@ bool VkRenderer::presentImage() {
 	const VkResult result = vkQueuePresentKHR(context_.presentQueue(), &presentInfo);
 
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
-		return recreateSwapchain(width_, height_);
+        const bool recreated = recreateSwapchain(width_, height_);
+        // OUT_OF_DATE is not a successful present, even if recovery succeeds.
+        return recreated && (!runtimeAuditEnabled_ || result == VK_SUBOPTIMAL_KHR);
 	}
 
 	return result == VK_SUCCESS;
