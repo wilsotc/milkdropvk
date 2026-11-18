@@ -104,13 +104,14 @@ constant, so it tests addressing independently of filtering.
 
 ## Stage 3 — bounded conditional expressions and live inputs
 
-`if (scalar_boolean) { ... } else { ... }` supports braced blocks up to four
+`if (scalar_boolean) { ... } else { ... }` supports blocks up to four
 levels deep. Scalar comparisons, logical operators, bool locals, and `?:`
-ternary expressions are supported. Loops, switch, array indexing, unbraced
-branches, user-defined functions, and arbitrary declarations before
-`shader_body` still trigger stage-local fallback. Generated GLSL uses the
-existing shader compiler validation; parser support does not imply universal
-HLSL syntax compatibility.
+ternary expressions are supported. Later updates add user-defined helpers,
+preprocessing, single-statement branches, and bounded `for`/`while` loops
+with scalar integer counters and `break`/`continue` (see [SHADER_LOOPS.md](SHADER_LOOPS.md)).
+Switch, arrays and arbitrary global declarations remain unsupported. Generated
+GLSL uses compiler validation; parser support does not imply universal HLSL
+syntax compatibility.
 
 Additional uniforms: `fps`, `frame`, `pixelsx`, `pixelsy`, `aspect.xyzw`, and
 `bass`, `mid`, `treb`, `vol` with their attenuated `_att` counterparts. The
@@ -121,7 +122,8 @@ unit maximum axis and inverse components `.zw`.
 
 The `comp_branch_off/on` and `comp_ternary_off/on` fixtures isolate the
 branch and ternary effects; `comp_audio_runtime` tests variable acceptance,
-and `comp_unsupported_loop` checks stage-local fallback. Live screenshot
+`comp_for_loop` checks integer for-loop acceptance, and
+`comp_unsupported_do_while` checks stage-local fallback. Live screenshot
 appearance is not an automated GPU correctness claim.
 
 ## Stage 4 — built-in 2D procedural noise samplers

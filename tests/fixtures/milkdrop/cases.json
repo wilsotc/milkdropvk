@@ -2090,9 +2090,35 @@
     },
     {
       "group": "pixel_shaders",
-      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_unsupported_loop.milk",
-      "preset": "comp_unsupported_loop.milk",
-      "feature": "Conditional programmable composite: comp_unsupported_loop.milk",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_for_loop.milk",
+      "preset": "comp_for_loop.milk",
+      "feature": "Programmable composite: supported integer for loop",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_loop_control_flow.milk",
+      "preset": "comp_loop_control_flow.milk",
+      "feature": "Programmable composite: nested loops, helper calls and loop arithmetic",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": false,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_unsupported_do_while.milk",
+      "preset": "comp_unsupported_do_while.milk",
+      "feature": "Programmable composite: unsupported do/while retains stage-local fallback",
       "semantic_expectations": {
         "probe": {
           "customShaderWarp": false,

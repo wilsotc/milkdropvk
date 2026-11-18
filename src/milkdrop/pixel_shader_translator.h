@@ -67,7 +67,7 @@ inline std::string scalarType(const std::string& type) {
         type[4] <= '4' && type[5] == 'x' && type[6] >= '2' && type[6] <= '4')
         return matrixType(type[4] - '0', type[6] - '0');
     if (type == "float" || type == "half") return "float";
-    if (type == "bool") return "bool";
+    if (type == "bool" || type == "int") return type;
     if (type == "float2" || type == "half2") return "vec2";
     if (type == "float3" || type == "half3") return "vec3";
     if (type == "float4" || type == "half4") return "vec4";
@@ -135,7 +135,7 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
 // promised; GLSL compiler validation is still required at runtime.
 inline bool translateExpression(std::string_view source, const std::set<std::string>& locals,
                                 std::string& result, std::string& error,
-                                const std::set<std::string>& external = {}, bool helperScope = false) {
+                                const std::set<std::string>& external = {}, bool helperScope = false, bool integerLiterals = false) {
     static const std::set<std::string> allowed{
         "ret", "uv", "uv_orig", "rad", "ang", "time", "pi", "hue_shader",
         "fps", "frame", "aspect", "pixelsx", "pixelsy",
@@ -218,10 +218,10 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         }
         if (std::isdigit(c) || (c == '.' && i + 1 < source.size() &&
                                  std::isdigit(static_cast<unsigned char>(source[i + 1])))) {
-            // The MilkDrop shader profile is floating-point (including bare
-            // decimal constants). Promote before evaluating arithmetic, not
-            // after it: float(1/5) is already too late in GLSL. Literal matrix
-            // indices are handled separately below and remain integers.
+            // The default MilkDrop shader profile promotes bare decimal
+            // constants before floating arithmetic (float(1/5) is too late).
+            // Explicit integer targets and simple integer conditions keep
+            // integer tokens; literal matrix indices are handled separately.
             const std::size_t begin = i;
             while (i < source.size() && std::isdigit(static_cast<unsigned char>(source[i]))) ++i;
             if (i < source.size() && source[i] == '.') {
@@ -235,7 +235,8 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             }
             const auto literal = source.substr(begin, i - begin);
             result.append(literal);
-            if (literal.find_first_of(".eE") == std::string_view::npos) result += ".0";
+            const bool floatSuffix = i < source.size() && (source[i] == 'f' || source[i] == 'F');
+            if ((!integerLiterals || floatSuffix) && literal.find_first_of(".eE") == std::string_view::npos) result += ".0";
             if (i < source.size() && (source[i] == 'f' || source[i] == 'F')) ++i;
             continue;
         }
@@ -256,8 +257,12 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             result += '[' + index + ']'; i = end + 1; continue;
         }
         if (c == '.' ) { swizzleNext = true; result += '.'; ++i; continue; }
+        if (c == '%' && integerLiterals) { result += '%'; ++i; continue; }
         if (c == '%') {
             error = "shader remainder operator % is not translated; use fmod"; return false;
+        }
+        if ((c == '+' || c == '-') && i + 1 < source.size() && source[i+1] == c) {
+            error = "increment/decrement requires a standalone statement"; return false;
         }
         if (std::string_view("+-*/,?:<>=!&|").find(static_cast<char>(c)) != std::string_view::npos) {
             if ((c == '&' || c == '|') &&
@@ -397,7 +402,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         const auto brace = prelude.find('{', start);
         std::smatch match;
         if (brace != std::string::npos && (semi == std::string::npos || brace < semi)) {
-            static const std::regex signature(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
+            static const std::regex signature(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
             const auto head = trim(prelude.substr(start,brace-start));
             if (!std::regex_match(head,match,signature) || helpers.size()==32) {
                 t.error="unsupported helper signature or limit"; return t;
@@ -459,6 +464,9 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     }
     std::set<std::string> locals;
     std::map<std::string, unsigned> localWidths;
+    std::map<std::string, std::string> localTypes;
+    bool usesLoops = false;
+    unsigned loopDepth = 0;
     std::string glslStatements, glslHelpers, returnType;
     // Helpers are emitted in declaration order. Forward calls and recursion
     // are rejected by the identifier validator; no arbitrary GLSL injection.
@@ -467,7 +475,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
     // lines into one body, and valid HLSL expressions often span several lines.
     // Match their full RHS while the semicolon-aware parser still bounds it.
-    static const std::regex declaration(R"(^\s*((?:float|half)(?:[234](?:x[234])?)?|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex declaration(R"(^\s*((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
@@ -479,20 +487,63 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             (cursor + word.size() >= source.size() ||
              !identifierRest(static_cast<unsigned char>(source[cursor + word.size()])));
     };
+    const auto coerceLocal = [&](const std::string& name, unsigned width, const std::string& value) {
+        if (auto it=localTypes.find(name); it!=localTypes.end() && (it->second=="int" || it->second=="bool"))
+            return it->second+"("+value+")";
+        return coerceShaderValue(width,value);
+    };
+    const auto isInt = [&](const std::string& name) {
+        auto it=localTypes.find(name); return it!=localTypes.end() && it->second=="int";
+    };
+    // Preserve integer comparison/remainder semantics for conditions built
+    // solely from integer locals and decimal integer literals. Mixed typed
+    // subexpressions still need a full HLSL type checker.
+    const auto integerCondition = [&](std::string_view expression) {
+        bool hasInteger=false;
+        for (std::size_t i=0;i<expression.size();) {
+            const unsigned char c=expression[i];
+            if (std::isspace(c)) { ++i; continue; }
+            if (identifierStart(c)) {
+                const auto begin=i++;
+                while(i<expression.size() && identifierRest(static_cast<unsigned char>(expression[i]))) ++i;
+                const std::string name(expression.substr(begin,i-begin));
+                if (name=="true" || name=="false") continue;
+                if (!isInt(name)) return false;
+                hasInteger=true;
+            } else if (std::isdigit(c)) {
+                while(i<expression.size() && std::isdigit(static_cast<unsigned char>(expression[i]))) ++i;
+                if(i<expression.size() && (identifierStart(static_cast<unsigned char>(expression[i])) || expression[i]=='.')) return false;
+            } else if (std::string_view("()+-*/%<>=!&|?:").find(c)!=std::string_view::npos) ++i;
+            else return false;
+        }
+        return hasInteger;
+    };
+    static const std::set<std::string> controlKeywords{"if","else","for","while","do","break","continue","return","switch","case","default","discard","const","int","bool","void"};
+    static const std::regex increment(R"(^(?:([A-Za-z_][A-Za-z0-9_]*)\s*(\+\+|--)|(\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*))$)");
     const auto emitStatement = [&](const std::string& statement, std::string& result,
                                    unsigned level) -> bool {
         std::smatch match;
         std::string converted;
         const std::string indent(level * 4, ' ');
-        if (!returnType.empty() && statement.starts_with("return") &&
+        if (statement == "break" || statement == "continue") {
+            if (!loopDepth) { t.error=statement+" outside shader loop"; return false; }
+            result += indent + statement + ";\n";
+        } else if (std::regex_match(statement,match,increment)) {
+            const std::string name=match[1].matched ? match[1].str() : match[4].str();
+            const std::string op=match[1].matched ? match[2].str() : match[3].str();
+            if (!locals.contains(name) || (localTypes.at(name)!="int" && localTypes.at(name)!="float")) {
+                t.error="increment requires numeric scalar local: "+name; return false;
+            }
+            result += indent + name + op + ";\n";
+        } else if (!returnType.empty() && statement.starts_with("return") &&
             statement.size()>6 && !identifierRest(static_cast<unsigned char>(statement[6]))) {
-            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true)) return false;
+            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true,returnType=="int")) return false;
             if (converted.empty()) { t.error="helper return requires a value"; return false; }
             result += indent + "return " + returnType + "(" + converted + ");\n";
             hasReturn=true;
         } else if (std::regex_match(statement, match, declaration)) {
             const std::string name = match[2];
-            if (!validName(name) || name == "ret" || name.starts_with("md_") || locals.contains(name)) {
+            if (!validName(name) || name == "ret" || name.starts_with("md_") || locals.contains(name) || controlKeywords.contains(name)) {
                 t.error = "reserved or duplicate local name: " + name; return false;
             }
             // Every built-in, helper, constructor, and reserved identifier is protected.
@@ -502,11 +553,11 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             }
             locals.insert(name);
             localWidths[name] = shaderVectorWidth(match[1].str());
+            localTypes[name] = scalarType(match[1].str());
             result += indent + scalarType(match[1]) + " " + name;
             if (match[3].matched) {
-                if (!translateExpression(match[3].str(), locals, converted, t.error, external, !returnType.empty())) return false;
-                result += " = " + (match[1].str() == "bool" ? "bool(" + converted + ")" :
-                    coerceShaderValue(localWidths[name], converted));
+                if (!translateExpression(match[3].str(), locals, converted, t.error, external, !returnType.empty(), isInt(name))) return false;
+                result += " = " + coerceLocal(name,localWidths[name],converted);
             }
             result += ";\n";
         } else if (std::regex_match(statement, match, assignment)) {
@@ -516,32 +567,42 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             }
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
                                       target, t.error)) return false;
-            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty())) return false;
+            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(match[1].str()))) return false;
             const auto name = match[1].str();
             const unsigned width = match[2].matched ? unsigned(match[2].length()) :
                 (locals.contains(name) ? localWidths.at(name) : (name == "uv" ? 2u : 3u));
             result += indent + target + " " + match[3].str() + " " +
-                coerceShaderValue(width, converted) + ";\n";
+                coerceLocal(name,width,converted) + ";\n";
         } else {
             t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
         }
         return true;
     };
-    // A bounded recursive parser admits braced if/else but not loops or
-    // arbitrary statements. Local declarations follow GLSL
-    // lexical scope; invalid identifiers do not escape branch blocks.
-    std::function<bool(std::string&, unsigned)> parseBlock;
-    parseBlock = [&](std::string& output, unsigned depth) -> bool {
+    // A bounded recursive parser admits braced and single-statement control flow. A shared
+    // per-fragment iteration budget limits total loop-body entries across
+    // nested loops and helper calls. For-loop steps retain native GLSL
+    // continue semantics; they are not moved into the loop body.
+    std::function<bool(std::string&, unsigned, bool)> parseBlock;
+    parseBlock = [&](std::string& output, unsigned depth, bool single) -> bool {
         if (depth > 4) { t.error = "shader branch nesting exceeds four levels"; return false; }
         while (true) {
             skipWhitespace();
             if (cursor >= source.size()) {
                 t.error = "unterminated shader_body block"; return false;
             }
-            if (source[cursor] == '}') { ++cursor; return true; }
+            if (source[cursor] == '}') {
+                if (single) { t.error="missing shader control-flow body"; return false; }
+                ++cursor; return true;
+            }
             if (++statementCount > 128) {
                 t.error = "more than 128 shader statements"; return false;
             }
+            const auto parseBody=[&](std::string& code) {
+                skipWhitespace();
+                const bool braced=cursor<source.size() && source[cursor]=='{';
+                if (braced) ++cursor;
+                return parseBlock(code,depth+1,!braced);
+            };
             if (hasKeyword("if")) {
                 cursor += 2;
                 skipWhitespace();
@@ -556,35 +617,86 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 }
                 if (parentheses != 0) { t.error = "unterminated if condition"; return false; }
                 std::string condition;
-                if (!translateExpression(source.substr(start, cursor - start - 1),
-                                         locals, condition, t.error, external, !returnType.empty())) return false;
-                skipWhitespace();
-                if (cursor >= source.size() || source[cursor] != '{') {
-                    t.error = "if requires a braced body"; return false;
-                }
-                ++cursor;
+                const auto rawCondition=source.substr(start,cursor-start-1);
+                if (trim(rawCondition).empty()) { t.error="empty if condition"; return false; }
+                if (!translateExpression(rawCondition, locals, condition, t.error, external,
+                                         !returnType.empty(),integerCondition(rawCondition))) return false;
                 const auto saved = locals;
                 const auto savedWidths = localWidths;
+                const auto savedTypes = localTypes;
                 std::string thenBlock;
-                if (!parseBlock(thenBlock, depth + 1)) return false;
+                if (!parseBody(thenBlock)) return false;
                 locals = saved;
                 localWidths = savedWidths;
+                localTypes = savedTypes;
                 const std::string indent(depth * 4, ' ');
                 output += indent + "if (" + condition + ") {\n" + thenBlock + indent + "}\n";
                 skipWhitespace();
                 if (hasKeyword("else")) {
                     cursor += 4;
-                    skipWhitespace();
-                    if (cursor >= source.size() || source[cursor] != '{') {
-                        t.error = "else requires a braced body"; return false;
-                    }
-                    ++cursor;
                     std::string elseBlock;
-                    if (!parseBlock(elseBlock, depth + 1)) return false;
+                    if (!parseBody(elseBlock)) return false;
                     locals = saved;
                     localWidths = savedWidths;
+                    localTypes = savedTypes;
                     output += indent + "else {\n" + elseBlock + indent + "}\n";
                 }
+            } else if (hasKeyword("for") || hasKeyword("while")) {
+                const bool isFor=hasKeyword("for");
+                cursor += isFor ? 3 : 5;
+                skipWhitespace();
+                if (cursor>=source.size() || source[cursor]!='(') {
+                    t.error="expected loop header"; return false;
+                }
+                const auto start=++cursor;
+                int parens=1;
+                std::vector<std::string> clauses;
+                auto clauseStart=start;
+                for (;cursor<source.size() && parens>0;++cursor) {
+                    const char c=source[cursor];
+                    if (c=='(') ++parens;
+                    else if (c==')') --parens;
+                    if ((c==';' && parens==1) || (c==')' && parens==0)) {
+                        clauses.push_back(trim(source.substr(clauseStart,cursor-clauseStart)));
+                        clauseStart=cursor+1;
+                    }
+                }
+                if (parens || clauses.size()!=(isFor?3u:1u)) {
+                    t.error="malformed shader loop header"; return false;
+                }
+                const auto saved=locals;
+                const auto savedWidths=localWidths;
+                const auto savedTypes=localTypes;
+                const auto translateClause=[&](const std::string& rawClause, bool allowDeclaration, std::string& out) {
+                    if (rawClause.empty()) return true;
+                    std::smatch m;
+                    if (!std::regex_match(rawClause,m,assignment) && !std::regex_match(rawClause,m,increment) &&
+                        !(allowDeclaration && std::regex_match(rawClause,m,declaration))) {
+                        t.error="unsupported shader loop initializer or step"; return false;
+                    }
+                    if (!emitStatement(rawClause,out,0)) return false;
+                    out=trim(out);
+                    out.pop_back(); // remove the statement's terminating semicolon
+                    return true;
+                };
+                std::string init,condition,step;
+                if (isFor && !translateClause(clauses[0],true,init)) return false;
+                const auto& rawCondition=clauses[isFor?1:0];
+                if (rawCondition.empty()) {
+                    if (!isFor) { t.error="empty while condition"; return false; }
+                    condition="true";
+                } else if (!translateExpression(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition))) return false;
+                if (isFor && !translateClause(clauses[2],false,step)) return false;
+                usesLoops=true;
+                ++loopDepth;
+                std::string loopBody;
+                if (!parseBody(loopBody)) return false;
+                --loopDepth;
+                locals=saved; localWidths=savedWidths; localTypes=savedTypes;
+                const std::string indent(depth*4,' ');
+                const std::string guard="md_loop_budget > 0 && bool("+condition+") && md_loop_budget > 0";
+                output+=indent+(isFor ? "for ("+init+"; "+guard+"; "+step+")" : "while ("+guard+")")+" {\n";
+                output+=indent+"    --md_loop_budget;\n"+loopBody+indent+"}\n";
             } else {
                 // Split on a top-level semicolon, respecting constructor and
                 // function argument parentheses, but never accepting braces.
@@ -606,6 +718,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 ++cursor;
                 if (!statement.empty() && !emitStatement(statement, output, depth)) return false;
             }
+            if (single) return true;
         }
     };
     // Stage inputs are normally locals in main. For shaders with helpers,
@@ -613,18 +726,18 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // before any preset statement executes (see the emission step below).
     for (const auto& h : helpers) {
         std::string probe, ignored;
-        if (h.name.starts_with("md_") || h.name=="main" || h.name=="aspectRatio" ||
+        if (h.name.starts_with("md_") || controlKeywords.contains(h.name) || h.name=="main" || h.name=="aspectRatio" ||
             translateExpression(h.name,{},probe,ignored,external) || !helperNames.insert(h.name).second) {
             t.error="reserved or duplicate helper name: "+h.name; return t;
         }
-        locals.clear(); localWidths.clear();
+        locals.clear(); localWidths.clear(); localTypes.clear();
         std::string args, params=trim(h.params);
-        static const std::regex parameter(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
+        static const std::regex parameter(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
         while (!params.empty()) {
             const auto comma=params.find(',');
             const auto p=trim(params.substr(0,comma)); std::smatch match;
             if (!std::regex_match(p,match,parameter) || std::string(match[2]).starts_with("md_") ||
-                match[2].str()==h.name || !locals.insert(match[2]).second || locals.size()>16) {
+                match[2].str()==h.name || controlKeywords.contains(match[2].str()) || !locals.insert(match[2]).second || locals.size()>16) {
                 t.error="unsupported helper parameter: "+p; return t;
             }
             // Permit normal HLSL parameters such as uv, but don't permit
@@ -635,6 +748,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 t.error="helper parameter shadows a function: "+paramName; return t;
             }
             localWidths[paramName]=shaderVectorWidth(match[1].str());
+            localTypes[paramName]=scalarType(match[1].str());
             if (!args.empty()) args+=", ";
             args+=scalarType(match[1].str())+" "+paramName;
             if(comma==std::string::npos) break;
@@ -643,15 +757,15 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         cursor=h.start; returnType=scalarType(h.type); hasReturn=false;
         std::string code;
-        if (!parseBlock(code,1) || cursor!=h.end || !hasReturn) {
+        if (!parseBlock(code,1,false) || cursor!=h.end || !hasReturn) {
             if(t.error.empty()) t.error="helper missing return: "+h.name;
             return t;
         }
         glslHelpers+=returnType+" "+h.name+"("+args+") {\n"+code+"}\n";
         external.insert(h.name);
     }
-    locals.clear(); localWidths.clear(); returnType.clear(); cursor=open+1;
-    if (!parseBlock(glslStatements, 1) || !trim(source.substr(cursor)).empty()) {
+    locals.clear(); localWidths.clear(); localTypes.clear(); returnType.clear(); cursor=open+1;
+    if (!parseBlock(glslStatements, 1,false) || !trim(source.substr(cursor)).empty()) {
         if (t.error.empty()) t.error = "unexpected shader code after shader_body";
         return t;
     }
@@ -852,6 +966,7 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
         t.glsl.insert(t.glsl.find(fn2) + fn2.size(), cases);
     }
     t.glsl += matrixAndIntrinsicHelpers();
+    if (usesLoops) t.glsl += "int md_loop_budget;\n";
     const auto mainOffset=t.glsl.size();
     t.glsl += R"GLSL(void main() {
     vec2 uv_orig = vUV;
@@ -1007,6 +1122,7 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
         t.glsl.resize(mainOffset);
         t.glsl+=globals+glslHelpers+"void main() {\n"+initialization;
     }
+    if (usesLoops) t.glsl += "    md_loop_budget = 1024;\n";
     t.glsl += glslStatements;
     if (stage == Stage::Composite)
         t.glsl += "    outColor=vec4(mdPresentColor(ret),1.0);\n}\n";

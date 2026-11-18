@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Regression checks for the data-driven functional-compatibility harness."""
 import sys
+import contextlib
+import io
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
@@ -10,6 +13,20 @@ import fixture_compatibility as compat
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
+    def test_quiet_mode_reports_failures(self):
+        report = {'summary': {'total': 1, 'cpu_passed': 0, 'failed': 1},
+                  'failures': ['fixture: expected True, got False']}
+        output = io.StringIO()
+        with patch.object(compat, 'analyze', return_value=report), contextlib.redirect_stdout(output):
+            self.assertEqual(1, compat.main(['--probe', 'unused', '--quiet']))
+        self.assertIn('FAIL fixture: expected True, got False', output.getvalue())
+        report['summary'].update(cpu_passed=1, failed=0)
+        report['failures'] = []
+        output = io.StringIO()
+        with patch.object(compat, 'analyze', return_value=report), contextlib.redirect_stdout(output):
+            self.assertEqual(0, compat.main(['--probe', 'unused', '--quiet']))
+        self.assertEqual('', output.getvalue())
+
     def test_manifest_pairs_change_only_the_target_property(self):
         import json
         cases = json.loads((ROOT / 'tests/fixtures/milkdrop/cases.json').read_text())['selected']

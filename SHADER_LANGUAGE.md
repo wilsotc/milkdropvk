@@ -17,7 +17,7 @@ from the DDS texture patch. It does not change the renderer or HDR path.
   Scalar/vector/rectangular matrix return and argument types use the existing
   translator types. Helpers may call earlier helpers, read frame inputs,
   sample named textures and use GetBlur1/2/3. The shader body can call them.
-- Existing local declarations, assignments, braced if/else and return
+- Existing local declarations, assignments, if/else and return
   expressions work within helpers. Frame inputs remain read-only; helper
   parameters are copied, not inout arguments.
 - Texture and blur dependency discovery includes helper bodies so the renderer
@@ -36,9 +36,10 @@ This is not a complete HLSL compiler or C preprocessor. Remaining gaps include
 integer arithmetic/bitwise/ternary in #if, hexadecimal/octal and suffixed
 preprocessor integers, variadic macros, macro alias rescanning across expansion
 boundaries, overloaded/forward-declared/recursive helpers, global user-defined
-variables, in/out parameters, void helpers, loops, arrays, conversions in
-mixed-width subexpressions and helper call arguments, integer types and
-operators, matrix componentwise arithmetic and scalar swizzle writes. See
+variables, in/out parameters, void helpers, arrays, conversions in
+mixed-width subexpressions and helper call arguments, broader integer types and
+operators, matrix componentwise arithmetic and scalar swizzle writes. Bounded
+for/while loops and scalar int support are documented in [SHADER_LOOPS.md](SHADER_LOOPS.md). See
 [SHADER_TYPE_CONVERSIONS.md](SHADER_TYPE_CONVERSIONS.md) for explicit assignment
 conversions, scalar swizzle reads and floating-point decimal literal arithmetic. The GLSL compiler
 still validates argument/return types and control flow; successful translation

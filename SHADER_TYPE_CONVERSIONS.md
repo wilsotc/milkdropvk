@@ -10,7 +10,8 @@ renderer, preset equations, texture resources or HDR presentation.
   before arithmetic, including constants inside macro expansions and helpers.
   `1/5` therefore evaluates to 0.2, not integer zero. Scientific notation and
   float suffixes are preserved/normalized. Literal matrix/vector indexing
-  remains integral. Preprocessor conditional arithmetic is unchanged.
+  remains integral. Explicit integer contexts now have separate handling; see
+  [SHADER_LOOPS.md](SHADER_LOOPS.md). Preprocessor conditional arithmetic is unchanged.
 - Floating-point scalar swizzle reads are native GLSL 4.50 operations. The
   regression shader checks both `q1.xxx` and `(a+b).rrrr`.
 - Typed float/half scalar and vector declarations and assignments (including
@@ -21,10 +22,11 @@ renderer, preset equations, texture resources or HDR presentation.
   compilation; no arbitrary components are invented. Matrices retain the
   existing representation and arithmetic limitations. Boolean initialization
   uses a bool constructor; general boolean conversion is not implemented.
-- Integer variables, bitwise operations, `%`, mixed-width RHS subexpressions,
+- Scalar `int` locals and limited integer arithmetic are now supported by the
+  loop increment. Bitwise operations, general typed RHS subexpressions,
   implicit conversion of helper/intrinsic arguments and scalar swizzle writes
-  are not supported by this increment. Use `fmod` instead of `%` for floating
-  remainder. Full expression typing remains future work.
+  remain unsupported. Use `fmod` for floating remainder. Full expression
+  typing remains future work.
 
 ## Validation
 

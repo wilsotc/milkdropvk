@@ -1,0 +1,27 @@
+[preset00]
+fDecay=0.95
+fWaveAlpha=0
+per_frame_init_1=q1=4;
+comp_1=`float sumOdd(float n) {
+comp_2=` float s=0;
+comp_3=` for(int j=0;j<int(n);++j) { if(j%2==0) continue; s+=float(j); }
+comp_4=` return s;
+comp_5=`}
+comp_6=`shader_body {
+comp_7=` float a=0;
+comp_8=` for(int i=0;i<6;i++) { if(i==2) continue; if(i==5) break; a+=float(i); }
+comp_9=` int k=0;
+comp_10=` float b=0;
+comp_11=` while(k<4) { ++k; if(k==2) continue; b+=float(k); }
+comp_12=` float c=0;
+comp_13=` for(int i=0;i<3;++i) for(int j=0;j<3;j++) { if(j==1) break; c+=float(i+1); }
+comp_14=` float d=sumOdd(q1+2);
+comp_15=` int r=17%5;
+comp_16=` int t=9/2;
+comp_17=` float f=0;
+comp_18=` for(;k>0;--k) f+=0.5;
+comp_19=` float g=0;
+comp_20=` for(float x=0.0;x<0.75;x+=0.25) g+=x;
+comp_21=` float e=abs(a-8)+abs(b-8)+abs(c-6)+abs(d-9)+abs(float(r)-2)+abs(float(t)-4)+abs(f-2)+abs(g-0.75);
+comp_22=` if(e<0.001) ret=float3(0,1,0); else ret=float3(1,0,0);
+comp_23=`}

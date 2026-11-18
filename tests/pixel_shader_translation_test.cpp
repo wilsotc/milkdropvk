@@ -372,8 +372,24 @@ int main() {
 #endif
     assert(!milkdrop_shader::translate(Stage::Composite,
         "float3 helper(float2 x) { return helper(x); } shader_body { ret=helper(uv); }").supported);
-    assert(!milkdrop_shader::translate(Stage::Composite,
-        "shader_body { for(int i=0;i<10;i++) ret+=1; }").supported);
+    const auto loopWarp=milkdrop_shader::translate(Stage::Warp,
+        "shader_body { for(int i=0;i<4;i++) uv+=float2(0.01,0.02); ret=tex2D(sampler_main,uv); }",true);
+    assert(loopWarp.supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(loopWarp.glsl,"warp_loop");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        const auto path=std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_loop_control_flow.milk";
+        assert(preset.loadFile(path.string(),error));
+        assert(!preset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(preset.pixelShaders().composite,"loop_control_fixture");
+#endif
+    }
+#endif
     assert(milkdrop_shader::translate(Stage::Composite,
         "shader_body { uv=uv+0.1; ret=tex2D(sampler_main,uv).xyz; }").supported);
     assert(!milkdrop_shader::translate(Stage::Composite,

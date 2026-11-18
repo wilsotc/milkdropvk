@@ -258,7 +258,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + '\n')
-    if not args.quiet:
+    # Quiet mode suppresses successful runs, never the reason for a failure.
+    if not args.quiet or report['summary']['failed']:
         s = report['summary']
         print(f'[functional] {s.get("cpu_passed", 0)}/{s["total"]} CPU fixture checks passed; '
               f'{s["failed"]} failures')
