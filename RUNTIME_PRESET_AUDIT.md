@@ -52,3 +52,30 @@ filenames in the build tree.
 The mock-renderer CTest verifies classification, timeout isolation, missing
 stage detection and report generation without a GPU. Real Vulkan validation
 must be run in the graphical session on the target system.
+
+## Retesting missing assets
+
+The original preset pack excludes its companion texture pack. Obtain it from
+https://github.com/projectM-visualizer/presets-milkdrop-texture-pack and set
+`--texture-dir` to its `textures` directory (not the repository root).
+The audit reports missing/unsupported sampler names and affected stages in
+`texture_failures` and aggregates them in `texture_failure_counts`. A texture
+failure still fails the authored-stage check; it is not silently treated as
+success. The diagnostic does not distinguish missing files from decoder or
+upload failures. Fix the assets and rerun the failed subset:
+
+```sh
+python3 scripts/runtime_preset_audit.py \
+  --spirv-report ~/Downloads/milkdrop-geiss-spirv-v10.json \
+  --retry-report ~/Downloads/milkdrop-runtime-v1.json \
+  --texture-dir ~/presets-milkdrop-texture-pack/textures \
+  --json ~/Downloads/milkdrop-runtime-v2-retry.json \
+  --logs ~/Downloads/milkdrop-runtime-v2-retry-logs \
+  --frames 8 --timeout 60
+```
+
+The retry JSON contains **only** the retested records, not merged prior
+results. It records the source report path and candidate count. Pass a
+fresh output path and log directory to retain the earlier evidence. For a
+single uniform-config collection-wide result, follow a successful retry
+with a full audit using the same texture directory and other options.

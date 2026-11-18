@@ -16,6 +16,7 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+TEXTURE_FAILURE = re.compile(r'^\[texture\] (\S+) missing or unsupported; using classic (warp|composite)$', re.M)
 FRAME = re.compile(r'^\[runtime-audit\] frame=(\d+) completed=([01]) warp=([01]) composite=([01]) mesh=(none|gpu|cpu|fullscreen)$', re.M)
 
 
@@ -40,7 +41,9 @@ def classify(log, returncode, expected, frames):
     diagnostic = [line for line in log.splitlines()
                   if line.startswith(('[shader]', '[texture]', '[mesh]', '[preset] limitation:', '[preset] failed'))]
     return {'status': 'failed' if issues else 'passed', 'issues': issues,
-            'frames': rows, 'diagnostics': diagnostic, 'returncode': returncode}
+            'frames': rows, 'diagnostics': diagnostic, 'returncode': returncode,
+            'texture_failures': [{'sampler': name, 'stage': stage}
+                                 for name, stage in TEXTURE_FAILURE.findall(log)]}
 
 
 def run_preset(binary, path, expected, frames, timeout, log_path, env):
@@ -85,6 +88,8 @@ def main():
     parser.add_argument('--shader-only', action='store_true')
     parser.add_argument('--limit', type=int, help='Only test the first N selected presets')
     parser.add_argument('--texture-dir', type=Path)
+    parser.add_argument('--retry-report', type=Path,
+                        help='Retest only non-passing, parsed presets in a previous runtime report')
     parser.add_argument('--force-cpu-mesh', action='store_true')
     parser.add_argument('--hdr', action='store_true')
     args = parser.parse_args()
@@ -92,11 +97,27 @@ def main():
     if (not binary.is_file() or not os.access(binary, os.X_OK) or not 1 <= args.frames <= 10000
             or not math.isfinite(args.timeout) or args.timeout <= 0 or (args.limit is not None and args.limit < 1)):
         parser.error('Require executable renderer, frames 1..10000, positive finite timeout and limit')
+    if args.json.resolve() == args.spirv_report.resolve() or (args.retry_report and args.json.resolve() == args.retry_report.resolve()):
+        parser.error('--json must not overwrite an input report')
     if args.logs.exists():
         parser.error('--logs must name a new directory')
     data = json.loads(args.spirv_report.read_text())
     if data.get('schema_version') != 1 or not isinstance(data.get('presets'), list):
         parser.error('Expected schema version 1 SPIR-V audit JSON')
+    retry_paths = None
+    if args.retry_report:
+        previous = json.loads(args.retry_report.read_text())
+        if previous.get('schema_version') != 1 or 'frames_requested' not in previous or not isinstance(previous.get('presets'), list):
+            parser.error('Expected schema version 1 runtime audit JSON for --retry-report')
+        retry_paths = {r['path'] for r in previous['presets']
+                       if r['status'] not in ('passed', 'not_parsed')}
+        parsed_paths = {r['path'] for r in data['presets'] if r['parsed']}
+        if not retry_paths <= parsed_paths:
+            parser.error('Retry paths are absent or unparsed in the SPIR-V report')
+        if not retry_paths:
+            parser.error('No failed parsed presets to retry')
+    if args.texture_dir and not args.texture_dir.is_dir():
+        parser.error('--texture-dir must be an existing directory')
     args.logs.mkdir(parents=True)
     args.json.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -115,16 +136,22 @@ def main():
     selected = 0
     def checkpoint():
         counts = Counter(r['status'] for r in records)
+        textures = Counter(t['sampler'] for r in records for t in r.get('texture_failures', []))
         result = {'schema_version': 1, 'note': 'Vulkan runtime smoke test; not visual fidelity or audio validation',
                   'frames_requested': args.frames, 'shader_only': args.shader_only,
                   'force_cpu_mesh': args.force_cpu_mesh, 'hdr_requested': args.hdr,
                   'limited_to': args.limit, 'texture_dir': env.get('MILKDROPVK_TEXTURE_DIR'),
-                  'counts': dict(counts), 'presets': records}
+                  'counts': dict(counts), 'texture_failure_counts': dict(textures.most_common()),
+                  'retry_report': str(args.retry_report.resolve()) if args.retry_report else None,
+                  'retry_candidates': len(retry_paths) if retry_paths is not None else None,
+                  'presets': records}
         tmp = args.json.with_name(args.json.name + '.tmp')
         tmp.write_text(json.dumps(result, indent=2, ensure_ascii=False)+'\n')
         tmp.replace(args.json)
         return counts
     for index, item in enumerate(data['presets']):
+        if retry_paths is not None and item['path'] not in retry_paths:
+            continue
         path = Path(item['path'])
         if args.shader_only and not item['stages'] and item['parsed']:
             continue
@@ -144,6 +171,8 @@ def main():
         checkpoint()
     counts = checkpoint()
     print(f'[runtime-audit] {dict(counts)}; report: {args.json}')
+    for sampler, count in Counter(t['sampler'] for r in records for t in r.get('texture_failures', [])).most_common():
+        print(f'[runtime-audit] texture_failure count={count} sampler={sampler}')
     return 1 if not selected or any(r['status'] not in ('passed','not_parsed') for r in records) else 0
 
 
