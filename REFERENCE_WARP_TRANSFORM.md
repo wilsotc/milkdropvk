@@ -20,9 +20,18 @@ Reference: https://github.com/projectM-visualizer/milkdrop2/blob/f05b0d811a87a17
 This is a bounded implementation, not complete D3D9 raster equivalence. The
 existing positive-zoom and transform safety bounds remain, with effective zoom
 bounded to [0.0001,10000], zoomexp to [0.01,100], and signed warp to [-10,10].
-The mesh interpolates local offsets and evaluates the global map per fragment,
-not the entire reference UV at vertices. Negative zoom, wide rotation ranges,
-exact D3D9 texel alignment, and original mesh traversal remain future work.
+The mesh now evaluates global and local UV at vertices and interpolates both across
+the same triangles. Global-only presets use a procedural GPU grid with no EEL
+inputs, with a zero-offset CPU mesh fallback. M disables local EEL, not the grid.
+Wide rotation ranges, exact D3D9 texel alignment, and shader rad/ang vertex
+interpolation remain separate work.
+
+For coarse-grid validation, capture the same two fixtures with `--mesh 4x3`,
+with and without `MILKDROPVK_FORCE_CPU_MESH=1`. Name the captures
+`warp_grid_{global_gpu,global_cpu,local_gpu,local_cpu}_{1,61}.ppm` and run
+`python3 scripts/check_warp_grid.py reports/fidelity`. The checker uses
+triangle barycentric interpolation of unclamped vertex UVs, and rejects the
+previous analytic per-fragment mapping.
 
 ## GPU validation
 

@@ -14,9 +14,37 @@ import check_augmentation_order as augmentation
 import check_center_darkening as center_darkening
 import check_motion_field as motion_field
 import check_blur_schedule as blur_schedule
+import check_warp_grid as warp_grid
+import check_reference_warp as reference_warp
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
+    def test_full_warp_grid_interpolation(self):
+        # Keep the vertex and fragment interfaces aligned with the generated shader.
+        vert = (ROOT / 'shaders/mesh_warp.vert').read_text()
+        frag = (ROOT / 'shaders/mesh_feedback.frag').read_text()
+        gpu = (ROOT / 'src/milkdrop/preset_gpu_warp.cpp').read_text()
+        runtime = (ROOT / 'src/milkdrop/runtime.cpp').read_text()
+        self.assertIn('vGlobalUV = globalWarpUV(vUV);', vert)
+        self.assertIn('vGlobalUV + vUVOffset', frag)
+        self.assertNotIn('globalWarpUV(vUV)', frag)
+        self.assertIn('vGlobalUV=globalWarpUV(uv);', gpu)
+        self.assertIn('vGlobalUV=globalWarpUV(vUV);', gpu)
+        self.assertIn('!useLocal || preset_.hasGpuWarp()', runtime)
+        # The new coarse-grid test must reject the previous analytic mapping.
+        w, h = 80, 45
+        for local in (False, True):
+            for frame in (1, 61):
+                def capture(fn):
+                    return w,h,bytes(c for y in range(h) for x in range(w)
+                                     for c in fn((x+.5)/w,(y+.5)/h,w,h,(frame-1)/60,local))
+                maxerr,mean,analytic = warp_grid.check(capture(warp_grid.grid_uv),frame,local)
+                self.assertEqual((0,0), (maxerr,mean))
+                self.assertGreaterEqual(analytic, 5)
+                maxerr,mean,analytic = warp_grid.check(capture(reference_warp.reference),frame,local)
+                self.assertGreater(maxerr, 3)
+                self.assertEqual(0, analytic)
+
     def test_persistent_blur_schedule(self):
         renderer = (ROOT / 'src/renderer/vulkan/vk_renderer.cpp').read_text()
         draw = renderer[renderer.index('bool VkRenderer::recordAndSubmitDraw()'):]

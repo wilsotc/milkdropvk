@@ -80,8 +80,8 @@ struct GpuWarpProgram {
 };
 
 // CPU-generated per-pixel deviation from the preset's uniform warp. The
-// Vulkan mesh shader interpolates offset UVs and adds them to the standard
-// feedback transform. This preserves the manual Q/E and A/D controls.
+// Vulkan vertex shader evaluates the global transform at the same grid nodes;
+// interpolation of global UV and local offsets preserves manual Q/E, A/D.
 struct WarpMeshVertex {
     float x = 0.0f; // clip-space destination x
     float y = 0.0f; // clip-space destination y

@@ -34,13 +34,14 @@ public:
     const PresetFeedback& feedback() const { return feedback_; }
     bool hasPerPixel() const { return !perPixel_.empty(); }
     // cols/rows are grid cells; 64x48 yields 65x49 evaluated vertices and
-    // 18432 triangle vertices. Empty unless per_pixel_N is present.
+    // 18432 triangle vertices. Global-only grids have zero local offsets.
     std::vector<WarpMeshVertex> buildWarpMesh(const FrameInfo& frame,
         const SoundInfo& sound, unsigned cols = 64, unsigned rows = 48,
-        WarpMeshDiagnostics* diagnostics = nullptr, float maxOffset = 4.0f) const;
+        WarpMeshDiagnostics* diagnostics = nullptr, float maxOffset = 4.0f,
+        bool globalOnly = false) const;
     bool hasGpuWarp() const { return !gpuSource_.empty(); }
     GpuWarpProgram gpuWarpProgram(const SoundInfo& sound, unsigned cols,
-                                  unsigned rows, float maxOffset) const;
+                                  unsigned rows, float maxOffset, bool globalOnly = false) const;
     const std::vector<std::string>& warnings() const { return warnings_; }
     const PresetPixelShaders& pixelShaders() const { return pixelShaders_; }
     double variable(const std::string& name) const;

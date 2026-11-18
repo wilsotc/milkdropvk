@@ -503,7 +503,7 @@ bool VkRenderer::drawGpuWarpMesh(const GpuWarpProgram& program) {
         gpuMeshSource_ = program.vertexSource;
         gpuMeshSpirvPath_ = spirv;
         failedGpuMeshSource_.clear();
-        std::cerr << "[mesh] GPU vertex EEL active (shader compiled once)\n";
+        std::cerr << "[mesh] GPU vertex grid active (shader compiled once)\n";
     }
     gpuFrameProgram_ = program;
     warpGridCols_ = program.columns;
@@ -1123,7 +1123,7 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
 
 void VkRenderer::reportEffectiveUvMapping(const GlobalUniforms& ubo) const {
     if (gpuMeshActive_) {
-        std::cerr << "[warp-uv] GPU per-pixel mesh active; exact final mapping "
+        std::cerr << "[warp-uv] GPU vertex grid active; exact final mapping "
                   << "is evaluated on the GPU. Use N=5 for out-of-range UVs "
                   << "or enable CPU reference sampling with H.\n";
         return;

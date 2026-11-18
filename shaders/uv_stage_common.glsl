@@ -6,8 +6,7 @@ bool uvInvalid(vec2 p) { return any(isnan(p)) || any(isinf(p)); }
 bool uvOutside(vec2 p) {
     return any(lessThan(p, vec2(0.0))) || any(greaterThan(p, vec2(1.0)));
 }
-vec4 uvStageColor(vec2 baseUV, vec2 delta) {
-    vec2 globalUV = globalWarpUV(baseUV);
+vec4 uvStageColor(vec2 baseUV, vec2 globalUV, vec2 delta) {
     vec2 finalUV = globalUV + delta;
     int mode = int(ubo.uvDiagnostic.x + 0.5);
     vec3 color = vec3(0.0);

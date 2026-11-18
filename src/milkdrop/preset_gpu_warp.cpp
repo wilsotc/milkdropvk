@@ -5,15 +5,33 @@
 #include <sstream>
 
 GpuWarpProgram PresetScript::gpuWarpProgram(const SoundInfo& sound,
-        unsigned cols, unsigned rows, float maxOffset) const {
+        unsigned cols, unsigned rows, float maxOffset, bool globalOnly) const {
     GpuWarpProgram result{};
-    if (!loaded_ || gpuSource_.empty()) return result;
-    result.vertexSource = gpuSource_;
+    if (!loaded_) return result;
+    const bool global = globalOnly || perPixel_.empty();
+    if (!global && gpuSource_.empty()) return result;
+    // Global presets need the same vertex interpolation, but no EEL inputs.
+    // Reuse a single procedural grid shader rather than uploading a CPU mesh.
+    static const std::string globalSource = R"GLSL(#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "warp_uv_common.glsl"
+layout(location=0) out vec2 vUV;
+layout(location=1) out vec2 vUVOffset;
+layout(location=2) out vec2 vGlobalUV;
+void main() {
+    vUV=mdGridDestination(gl_VertexIndex);
+    gl_Position=vec4(vUV*2.0-1.0,0.0,1.0);
+    vUVOffset=vec2(0.0);
+    vGlobalUV=globalWarpUV(vUV);
+}
+)GLSL";
+    result.vertexSource = global ? globalSource : gpuSource_;
     result.columns = std::clamp(cols, 2u, 128u);
     result.rows = std::clamp(rows, 2u, 96u);
     result.maxOffset = std::clamp(maxOffset, 0.001f, 4.0f);
     result.audioBass = std::clamp(2.5f * (sound.avg[0][0] + sound.avg[1][0]), 0.0f, 1.0f);
     result.audioMid = std::clamp(2.5f * (sound.avg[0][1] + sound.avg[1][1]), 0.0f, 1.0f);
+    if (global) return result;
     for (std::size_t i = 0; i < gpuInputs_.size(); ++i) {
         const auto& name = gpuInputs_[i];
         const auto it = variables_.find(name);
@@ -42,6 +60,7 @@ layout(std140,set=0,binding=2) uniform MeshInputs {
 } mesh;
 layout(location=0) out vec2 vUV;
 layout(location=1) out vec2 vUVOffset;
+layout(location=2) out vec2 vGlobalUV;
 float mdBool(bool x) { return x ? 1.0 : 0.0; }
 float mdDiv(float x,float y) { return y==0.0 ? 0.0 : x/y; }
 float mdMod(float x,float y) { return y==0.0 ? 0.0 : x-y*trunc(x/y); }
@@ -60,17 +79,10 @@ vec2 mdPresetUV(vec2 uv, float zoom,float rot,float dx,float dy,
         clamp(vec2(mdClean(cx),mdClean(cy)),vec2(0),vec2(1)),clamp(vec2(mdClean(sx),mdClean(sy)),vec2(0.1),vec2(10)),clamp(mdClean(warp),-10.0,10.0));
 }
 void main() {
-    int cols=max(2,int(ubo.meshDebug.x+0.5));
-    int rows=max(2,int(ubo.meshDebug.y+0.5));
-    int cell=gl_VertexIndex/6;
-    int corner=gl_VertexIndex%6;
-    int ix=cell%cols;
-    int iy=cell/cols;
-    if(corner==1 || corner==4 || corner==5) ++ix;
-    if(corner==2 || corner==3 || corner==5) ++iy;
-    vec2 uv=vec2(float(ix)/float(cols), float(iy)/float(rows));
+    vec2 uv=mdGridDestination(gl_VertexIndex);
     gl_Position=vec4(uv*2.0-1.0,0.0,1.0);
     vUV=uv;
+    vGlobalUV=globalWarpUV(uv);
 )GLSL";
     const char* params[] = {"zoom","rot","dx","dy","cx","cy","sx","sy","warp","zoomexp"};
     code << "    vec2 baseline=mdPresetUV(uv,";

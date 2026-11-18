@@ -64,26 +64,29 @@ void MilkdropRuntime::render(IRenderer& renderer) {
         renderer.setPresetPixelShaders(activePixelShaders_);
         renderer.setPresetShaderInputs(shaderInputs_);
         renderer.setPresetShaderQRegisters(preset_.shaderQRegisters());
-        if (meshEnabled_ && preset_.hasPerPixel()) {
+        {
+            // Even a preset without EEL uses the global warp vertex grid.
+            // Disabling per-pixel EEL disables only the local displacement.
+            const bool useLocal = meshEnabled_ && preset_.hasPerPixel();
             // GPU vertex shader is the normal fast path: no per-node CPU
             // variable maps or triangle vertex uploads each frame.
             bool gpuSubmitted = false;
             const bool needsMotionMesh = classic_overlay::motionVisible(preset_.feedback(), currentFrame_);
             // Force a CPU reference run for A/B comparisons and debugging.
             const bool forceCpu = std::getenv("MILKDROPVK_FORCE_CPU_MESH") != nullptr;
-            if (!forceCpu && preset_.hasGpuWarp()) {
+            if (!forceCpu && (!useLocal || preset_.hasGpuWarp())) {
                 const auto gpu = preset_.gpuWarpProgram(currentSound_, meshCols_,
-                                                        meshRows_, meshOffsetLimit_);
+                                                        meshRows_, meshOffsetLimit_, !useLocal);
                 if (renderer.drawGpuWarpMesh(gpu)) {
                     gpuSubmitted = true;
                     // Motion vectors need the local field even on the GPU path.
                     // Evaluate once and reuse for optional diagnostics.
                     const bool diagnosticFrame = meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0;
-                    if (needsMotionMesh || diagnosticFrame) {
+                    if ((needsMotionMesh && useLocal) || diagnosticFrame) {
                         WarpMeshDiagnostics stats;
                         const auto begin = std::chrono::steady_clock::now();
                         auto mesh = preset_.buildWarpMesh(currentFrame_, currentSound_,
-                            meshCols_, meshRows_, diagnosticFrame ? &stats : nullptr, meshOffsetLimit_);
+                            meshCols_, meshRows_, diagnosticFrame ? &stats : nullptr, meshOffsetLimit_, !useLocal);
                         if (needsMotionMesh) motionMesh = std::move(mesh);
                         const auto ms = std::chrono::duration<double, std::milli>(
                             std::chrono::steady_clock::now() - begin).count();
@@ -100,7 +103,7 @@ void MilkdropRuntime::render(IRenderer& renderer) {
                 const auto begin = std::chrono::steady_clock::now();
                 auto mesh = preset_.buildWarpMesh(currentFrame_, currentSound_,
                     meshCols_, meshRows_, meshDiagnostics_ ? &stats : nullptr,
-                    meshOffsetLimit_);
+                    meshOffsetLimit_, !useLocal);
                 const auto end = std::chrono::steady_clock::now();
                 if (meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0) {
                     const double ms = std::chrono::duration<double, std::milli>(

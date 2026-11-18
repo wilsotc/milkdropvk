@@ -624,7 +624,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto end=prelude.find('}',brace+1);
                 std::string probe, ignored;
                 if (count<1 || count>128 || end==std::string::npos || name.starts_with("md_") || name.starts_with("gl_") ||
-                    name=="main" || name=="ubo" || name=="previousFrame" || name=="outColor" || name=="vUV" || name=="vUVOffset" ||
+                    name=="main" || name=="ubo" || name=="previousFrame" || name=="outColor" || name=="vUV" || name=="vUVOffset" || name=="vGlobalUV" ||
                     translateExpression(name,{},probe,ignored,external)) {
                     t.error="invalid constant array declaration: "+name; return t;
                 }
@@ -1151,7 +1151,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             t.error="unsupported global declaration: "+decl.substr(0,80); return t;
         }
         const auto name=match[3].str(), type=scalarType(match[2].str());
-        if (name=="main" || name=="ubo" || name=="outColor" || name=="vUV" || name=="vUVOffset" ||
+        if (name=="main" || name=="ubo" || name=="outColor" || name=="vUV" || name=="vUVOffset" || name=="vGlobalUV" ||
             name=="aspectRatio" || name=="previousFrame" || name.starts_with("gl_")) {
             t.error="reserved global name: "+name; return t;
         }
@@ -1240,7 +1240,7 @@ layout(set=0, binding=5) uniform sampler2D md_blur3;
 layout(location=0) in vec2 vUV;
 )GLSL";
     t.glsl = header;
-    if (stage == Stage::Warp && mesh) t.glsl += "layout(location=1) in vec2 vUVOffset;\n";
+    if (stage == Stage::Warp && mesh) t.glsl += "layout(location=1) in vec2 vUVOffset;\nlayout(location=2) in vec2 vGlobalUV;\n";
     t.glsl += R"GLSL(layout(location=0) out vec4 outColor;
 const int sampler_main=0;
 const int sampler_fw_main=1;
@@ -1372,9 +1372,8 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
     vec2 uv_orig = vUV;
 )GLSL";
     if (stage == Stage::Warp) {
-        t.glsl += "    vec2 uv = globalWarpUV(vUV)";
-        if (mesh) t.glsl += " + vUVOffset";
-        t.glsl += ";\n";
+        t.glsl += mesh ? "    vec2 uv = vGlobalUV + vUVOffset;\n" :
+                         "    vec2 uv = globalWarpUV(vUV);\n";
     } else {
         t.glsl += "    vec2 uv = vUV;\n";
     }

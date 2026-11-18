@@ -40,9 +40,10 @@ Point sampleUV(const Vars& v, double u, double w, const FrameInfo& frame,
 
 std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
     const FrameInfo& frame, const SoundInfo& sound,
-    unsigned cols, unsigned rows, WarpMeshDiagnostics* diagnostics, float maxOffset) const {
+    unsigned cols, unsigned rows, WarpMeshDiagnostics* diagnostics, float maxOffset, bool globalOnly) const {
     if (diagnostics) *diagnostics = {};
-    if (!loaded_ || perPixel_.empty()) return {};
+    if (!loaded_) return {};
+    const bool localEnabled = !globalOnly && !perPixel_.empty();
     // Fixed maximum matches the renderer's bounded per-frame upload buffer.
     cols = std::clamp(cols, 2u, 128u);
     rows = std::clamp(rows, 2u, 96u);
@@ -61,6 +62,16 @@ std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
         const double y = double(j) / double(rows);
         for (unsigned i = 0; i <= cols; ++i) {
             const double x = double(i) / double(cols);
+            const std::size_t idx = std::size_t(j) * width + i;
+            if (!localEnabled) {
+                nodes[idx] = {float(2*x-1),float(2*y-1),0,0};
+                if (diagnostics) {
+                    const auto uv = sampleUV(variables_,x,y,frame,feedback_);
+                    sampled[idx] = uv;
+                    if (uv.u<0 || uv.u>1 || uv.v<0 || uv.v>1) ++diagnostics->outsideUvNodes;
+                }
+                continue;
+            }
             Vars local = variables_;
             const auto pos=warpMathPosition({x,y},aspect);
             local["x"] = pos.u; local["y"] = pos.v;
@@ -89,7 +100,6 @@ std::vector<WarpMeshVertex> PresetScript::buildWarpMesh(
                 const double length = std::hypot(du, dv);
                 if (length > limit) { du *= limit / length; dv *= limit / length; }
             }
-            const std::size_t idx = std::size_t(j) * width + i;
             nodes[idx] = WarpMeshVertex{
                 float(2.0 * x - 1.0), float(2.0 * y - 1.0), float(du), float(dv)};
             if (diagnostics) {

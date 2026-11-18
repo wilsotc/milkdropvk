@@ -6,7 +6,7 @@ from pathlib import Path
 from check_augmentation_order import read_ppm
 
 
-def reference(u, v, width, height, t, local):
+def reference(u, v, width, height, t, local, raw=False):
     ax, ay = min(1, width/height), min(1, height/width)
     x, y = u*2-1, 1-v*2
     r = math.hypot(x*ax, y*ay) / math.hypot(ax, ay)
@@ -26,6 +26,8 @@ def reference(u, v, width, height, t, local):
     cs, sn = math.cos(.23), math.sin(.23)
     su = ((s-.39)*cs-(q-.57)*sn+.39-dx-.5)/ax+.5
     sv = ((s-.39)*sn+(q-.57)*cs+.57+.03-.5)/ay+.5
+    if raw:
+        return su,sv,0
     return tuple(round(max(0,min(1,k))*255) for k in (su,sv,0))
 
 

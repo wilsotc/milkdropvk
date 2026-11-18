@@ -464,7 +464,7 @@ int main() {
         "shader_body { float3 c = tex2D(sampler_main, uv).xyz; ret = c * 0.95; }", true);
     assert(warp.supported && warp.error.empty());
     assert(warp.glsl.find("layout(location=1) in vec2 vUVOffset;") != std::string::npos);
-    assert(warp.glsl.find("globalWarpUV(vUV) + vUVOffset") != std::string::npos);
+    assert(warp.glsl.find("vGlobalUV + vUVOffset") != std::string::npos);
     assert(warp.glsl.find("vec3 c = vec3(md_tex2D(sampler_main, uv).xyz)") != std::string::npos);
     assert(warp.glsl.find("outColor=vec4(clamp(ret") != std::string::npos);
     // Geiss documents composite-only overbrightening (ret *= 1.8), whereas

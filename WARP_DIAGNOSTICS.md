@@ -28,7 +28,7 @@ Baseline: MilkDropVK per-pixel mesh patch, preserving PipeWire and Vulkan feedba
 ### A/B test
 
 1. Load `--preset presets/starter-mesh.milk --mesh 64x48`.
-2. Use `M` to disable the mesh and compare to global warp; trail history may require a few seconds to settle.
+2. Use `M` to disable local EEL and compare to the global-only mesh; trail history may require a few seconds to settle.
 3. Use `B` to distinguish UV out-of-range black borders from stretching or wrapping. Black areas may also be genuine zero-valued feedback; they do not automatically indicate failed rendering.
 4. Use `L` to test whether smaller per-pixel displacement reduces foldovers and black regions.
 5. Use `V` for output mesh-cell diagnostics and `H` for source-UV foldover statistics.

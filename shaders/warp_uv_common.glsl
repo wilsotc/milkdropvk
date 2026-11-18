@@ -67,6 +67,19 @@ vec2 globalWarpUV(vec2 uv) {
     return rotation * (p * distortion / zoom) + center + ubo.motion.xy;
 }
 
+// Destination for a row-major triangle list (two triangles per grid cell).
+// Passed an explicit vertex index so this include is valid in fragment stages.
+vec2 mdGridDestination(int vertexIndex) {
+    int cols=max(2,int(ubo.meshDebug.x+0.5));
+    int rows=max(2,int(ubo.meshDebug.y+0.5));
+    int cell=vertexIndex/6;
+    int corner=vertexIndex%6;
+    int ix=cell%cols, iy=cell/cols;
+    if(corner==1 || corner==4 || corner==5) ++ix;
+    if(corner==2 || corner==3 || corner==5) ++iy;
+    return vec2(float(ix)/float(cols),float(iy)/float(rows));
+}
+
 // The EEL mesh supplies an *offset*, relative to a preset-only global map;
 // adding it to the live global warp preserves manual Q/E, A/D adjustments.
 vec2 finalWarpUV(vec2 uv, vec2 meshOffset) {

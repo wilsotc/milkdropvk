@@ -4,6 +4,7 @@
 layout(set = 0, binding = 1) uniform sampler2D previousFrame;
 layout(location = 0) in vec2 vUV;
 layout(location = 1) in vec2 vUVOffset;
+layout(location = 2) in vec2 vGlobalUV;
 layout(location = 0) out vec4 outColor;
 
 void main() {
@@ -11,7 +12,7 @@ void main() {
     vec2 p = (vUV - center) / max(ubo.style.xy, vec2(0.1));
     float radius = length(p);
     float theta = atan(p.y, p.x);
-    vec2 prevUV = globalWarpUV(vUV) + vUVOffset;
+    vec2 prevUV = vGlobalUV + vUVOffset;
     // Original black-border mode, clamped-edge mode, or true repeat-sampling.
     // Repeat uses the renderer's repeat sampler; border/clamp use border sampler.
     if (ubo.meshDebug.w > 0.5 && ubo.meshDebug.w < 1.5) {

@@ -21,7 +21,11 @@ int main() {
     assert(noPixel.loadText("[preset00]\nzoom=1.0\n", error));
     noPixel.update(frame, sound);
     assert(!noPixel.hasPerPixel());
-    assert(noPixel.buildWarpMesh(frame,sound).empty());
+    const auto globalGrid=noPixel.buildWarpMesh(frame,sound,4,3);
+    assert(globalGrid.size()==4*3*6);
+    for(const auto& v:globalGrid) assert(v.du==0 && v.dv==0);
+    assert(!noPixel.hasGpuWarp()); // still measures authored EEL eligibility
+    assert(!noPixel.gpuWarpProgram(sound,4,3,4).vertexSource.empty());
 
     PresetScript pixel;
     assert(pixel.loadText("[preset00]\nzoom=1.0\nrot=0.0\nwarp=0.0\n"
@@ -29,6 +33,9 @@ int main() {
     pixel.update(frame, sound);
     const auto mesh = pixel.buildWarpMesh(frame, sound, 4, 4);
     assert(mesh.size() == 4 * 4 * 6);
+    const auto bypass=pixel.buildWarpMesh(frame,sound,4,4,nullptr,4,true);
+    assert(bypass.size()==mesh.size());
+    for(const auto& v:bypass) assert(v.du==0 && v.dv==0);
     const auto& p = at(mesh, 4, 3, 2); // x=.75 y=.5
     assert(near(p.x, .5) && near(p.y, 0));
     assert(near(p.du, -0.125) && near(p.dv, 0));

@@ -53,7 +53,7 @@ shader_body { ret=tint(uv); }
     assert(helper.glsl.find("_qa = ubo.shaderQ[0];")!=std::string::npos);
     assert(helper.glsl.find("vec3 sampleGrid(vec2 uv)") < helper.glsl.find("vec3 tint(vec2 p)"));
     assert(helper.glsl.find("vec3 tint(vec2 p)") < helper.glsl.find("void main()"));
-    assert(helper.glsl.find("uv = globalWarpUV(vUV) + vUVOffset;")!=std::string::npos);
+    assert(helper.glsl.find("uv = vGlobalUV + vUVOffset;")!=std::string::npos);
     if(auto* path=std::getenv("MD_DUMP_HELPER")) { std::ofstream out(path); out<<helper.glsl; }
     const auto globals=translate(Stage::Composite,R"(
         float3 scratch, expected=float3(0.2,0.4,0.6);
