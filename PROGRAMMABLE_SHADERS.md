@@ -104,8 +104,8 @@ constant, so it tests addressing independently of filtering.
 
 ## Stage 3 — bounded conditional expressions and live inputs
 
-`if (scalar_boolean) { ... } else { ... }` supports blocks up to four
-levels deep. Scalar comparisons, logical operators, bool locals, and `?:`
+`if (scalar_boolean) { ... } else { ... }` supports blocks up to sixteen
+levels deep, including standalone scoped blocks. Scalar comparisons, logical operators, bool locals, and `?:`
 ternary expressions are supported. Later updates add user-defined helpers,
 preprocessing, single-statement branches, and bounded `for`/`while` loops
 with scalar integer counters and `break`/`continue` (see [SHADER_LOOPS.md](SHADER_LOOPS.md)).
@@ -810,3 +810,10 @@ files, including DDS volumes and stored mip chains. A declared disk sampler
 used with `tex3D` receives a Vulkan 3D image; mismatched file dimensions cause
 stage fallback. See [EXTERNAL_TEXTURES.md](EXTERNAL_TEXTURES.md) for formats,
 limits and GPU verification. Built-in noise is separately documented in BUILTIN_NOISE.md.
+
+## Audit v5 follow-up: legacy blocks and remainder
+
+See [SHADER_LEGACY_BLOCKS.md](SHADER_LEGACY_BLOCKS.md) for supported standalone
+blocks, floating `%`, explicit sampler types, writable composite hue, and
+legacy `double` spellings translated to FP32. The original feedback and HDR
+presentation paths are unchanged.

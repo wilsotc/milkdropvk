@@ -17,7 +17,7 @@ feedback precision, shader model metadata, or HDR presentation.
   conversions and explicit `int(...)` casts. Integer conditions composed of
   integer locals and unsuffixed decimal integers preserve integer literals.
   Nonnegative integer remainder `%` works in these simple conditions and
-  integer targets. Use `fmod` for floating-point remainder.
+  integer targets. The subsequent legacy blocks/remainder update lowers floating-point `%` to `md_fmod` outside integer contexts.
 - Local declarations in a loop initializer or body do not escape its scope.
   Invalid statements, assignment in a condition, break/continue outside a
   loop and writes to the preset inputs are rejected. Locals still cannot
@@ -33,8 +33,8 @@ requirement. It bounds iterations but does not guarantee real-time performance
 or prevent every possible GPU timeout; expensive loop bodies still cost GPU
 time. Shaders without loops do not get the budget variable or checks.
 
-The existing four-level recursive control-flow and 128-statement limits
-remain. This is not a full HLSL type checker: mixed int/float subexpressions,
+The recursive control-flow limit is now sixteen levels; the 128-statement
+limit remains. Standalone blocks are supported. This is not a full HLSL type checker: mixed int/float subexpressions,
 negative integer remainder, overflow, integer vectors/unsigned types,
 bitwise operations, dynamic indexing, arrays, do/while, switch, loop attributes
 and multiple for initializers/steps are not fully supported. Integer literals

@@ -104,6 +104,30 @@ shader_body { ret=tint(uv); }
     assert(scoped.glsl.find("ret = vec3(md_local_2+md_local_1+md_local_4);")!=std::string::npos);
     reject("shader_body { float a=0; float a=1; ret=a; }");
     reject("shader_body { if(true){float a=0;} ret=a; }");
+    const auto blocks=translate(Stage::Composite,R"(
+        ; double3 a;
+        double1 f(double2 x) { { double a=x.x; return a; } }
+        shader_body { float a=0.25; { float a=0.5; hue_shader=a; }
+            if(true) { if(true) { if(true) { if(true) { if(true) { a+=0.25; } } } } }
+            ret=hue_shader+f(double2(a,0)); }
+    )");
+    if(!blocks.supported) std::cerr<<blocks.error<<'\n';
+    assert(blocks.supported);
+    assert(blocks.glsl.find("float f(vec2 x)")!=std::string::npos);
+    assert(blocks.glsl.find("hue_shader = vec3(md_local_")!=std::string::npos);
+    reject("shader_body { { float hidden=1; } ret=hidden; }");
+    reject("shader_body { { const float a=1; a=2; } }");
+    reject("shader_body { { float a=1; }");
+    const auto explicitSampler=translate(Stage::Composite,R"(
+        sampler2D sampler_pc_grid;
+        sampler3D sampler_fc_volume;
+        shader_body { ret=tex2D(sampler_pc_grid,uv).rgb+tex3D(sampler_fc_volume,float3(uv,0)).rgb; }
+    )");
+    assert(explicitSampler.supported && explicitSampler.textures.size()==2);
+    assert(!explicitSampler.textures[0].volume && explicitSampler.textures[1].volume);
+    reject("sampler2D sampler_foo; shader_body { ret=tex3D(sampler_foo,float3(uv,0)); }");
+    reject("sampler3D sampler_noise_lq; shader_body { ret=0; }");
+    reject("sampler3D sampler_main; shader_body { ret=0; }");
     if(auto* path=std::getenv("MD_DUMP_GLOBALS")) { std::ofstream out(path); out<<globals.glsl; }
     std::cout<<"shader preprocessor and helper tests passed\n";
 }

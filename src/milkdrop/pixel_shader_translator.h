@@ -61,6 +61,12 @@ inline std::string matrixType(unsigned rows, unsigned cols) {
     return "mat" + std::to_string(rows) + "x" + std::to_string(cols);
 }
 inline std::string scalarType(const std::string& type) {
+    if (type.starts_with("double")) {
+        const auto suffix=type.substr(6);
+        if (suffix.empty() || (suffix.size()==1 && suffix[0]>='1' && suffix[0]<='4'))
+            return scalarType("float"+suffix);
+        return {};
+    }
     if (type.size() == 8 && type.starts_with("float") &&
         type[5] >= '2' && type[5] <= '4' && type[6] == 'x' && type[7] >= '2' && type[7] <= '4')
         return matrixType(type[5] - '0', type[7] - '0');
@@ -92,11 +98,17 @@ inline unsigned mutableInputWidth(std::string_view name) {
     if (name=="rand_preset" || name=="rand_frame" ||
         (name.size()==3 && name.starts_with("_q") && name[2]>='a' && name[2]<='h')) return 4;
     if (name=="uv") return 2;
-    if (name=="ret") return 3;
+    if (name=="ret" || name=="hue_shader") return 3;
     return 0;
 }
 
 inline unsigned shaderVectorWidth(std::string_view type) {
+    if (type.starts_with("double")) {
+        const auto suffix=type.substr(6);
+        if (suffix.empty()) return 1;
+        if (suffix.size()==1 && suffix[0]>='1' && suffix[0]<='4') return suffix[0]-'0';
+        return 0;
+    }
     if (type == "float" || type == "half" || type == "float1" || type == "half1") return 1;
     if (type == "float2" || type == "half2") return 2;
     if (type == "float3" || type == "half3") return 3;
@@ -138,6 +150,83 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
     }
     target = std::string(name);
     if (!member.empty()) target += "." + std::string(member);
+    return true;
+}
+
+// GLSL has no floating-point % operator. Lower it at multiplicative
+// precedence, preserving nesting, calls, swizzles, unary signs and ternaries.
+// Run only on already validated expressions containing a floating remainder.
+inline bool lowerFloatRemainder(std::string& expression, std::string& error) {
+    static const std::regex token(R"([A-Za-z_][A-Za-z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|==|!=|<=|>=|&&|\|\||[^\s])");
+    std::vector<std::string> tokens;
+    for (auto i=std::sregex_iterator(expression.begin(),expression.end(),token); i!=std::sregex_iterator{}; ++i)
+        tokens.push_back(i->str());
+    if (tokens.size()>4096) { error="remainder expression token limit exceeded"; return false; }
+    std::size_t pos=0;
+    unsigned depth=0;
+    bool ok=true;
+    const auto peek=[&]() -> std::string { return pos<tokens.size()?tokens[pos]:""; };
+    const auto take=[&](std::string_view value) { if(peek()!=value) return false; ++pos; return true; };
+    const auto require=[&](std::string_view value) { if(!take(value)) ok=false; };
+    const auto precedence=[](std::string_view op) {
+        if(op=="||") return 1;
+        if(op=="&&") return 2;
+        if(op=="==" || op=="!=") return 3;
+        if(op=="<" || op==">" || op=="<=" || op==">=") return 4;
+        if(op=="+" || op=="-") return 5;
+        if(op=="*" || op=="/" || op=="%") return 6;
+        return 0;
+    };
+    std::function<std::string(int)> parse;
+    std::function<std::string()> unary;
+    unary=[&]() -> std::string {
+        if(++depth>64) { ok=false; --depth; return {}; }
+        std::string value, op=peek();
+        if(op=="+" || op=="-" || op=="!") { ++pos; value="("+op+unary()+")"; }
+        else {
+            if(take("(")) { value="("+parse(1)+")"; require(")"); }
+            else if(!op.empty() && (identifierStart(op[0]) || std::isdigit(static_cast<unsigned char>(op[0])) || (op.size()>1 && op[0]=='.'))) { value=op; ++pos; }
+            else ok=false;
+            while(ok) {
+                if(take("(")) {
+                    value+="(";
+                    if(!take(")")) {
+                        value+=parse(1);
+                        while(ok && take(",")) value+=","+parse(1);
+                        require(")");
+                    }
+                    value+=")";
+                } else if(take("[")) { value+="["+parse(1)+"]"; require("]"); }
+                else if(take(".")) {
+                    const auto member=peek();
+                    if(member.empty() || !identifierStart(member[0])) { ok=false; break; }
+                    value+="."+member; ++pos;
+                } else break;
+            }
+        }
+        --depth;
+        return value;
+    };
+    parse=[&](int minPrecedence) -> std::string {
+        if(++depth>64) { ok=false; --depth; return {}; }
+        auto lhs=unary();
+        while(ok) {
+            const auto op=peek(); const auto prec=precedence(op);
+            if(prec<minPrecedence) break;
+            ++pos;
+            const auto rhs=parse(prec+1);
+            lhs=op=="%" ? "md_fmod("+lhs+","+rhs+")" : "("+lhs+op+rhs+")";
+        }
+        if(ok && minPrecedence==1 && take("?")) {
+            const auto yes=parse(1); require(":"); const auto no=parse(1);
+            lhs="("+lhs+"?"+yes+":"+no+")";
+        }
+        --depth;
+        return lhs;
+    };
+    auto lowered=parse(1);
+    if(!ok || pos!=tokens.size()) { error="unsupported floating remainder expression"; return false; }
+    expression=std::move(lowered);
     return true;
 }
 
@@ -261,10 +350,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             result += '[' + index + ']'; i = end + 1; continue;
         }
         if (c == '.' ) { swizzleNext = true; result += '.'; ++i; continue; }
-        if (c == '%' && integerLiterals) { result += '%'; ++i; continue; }
-        if (c == '%') {
-            error = "shader remainder operator % is not translated; use fmod"; return false;
-        }
+        if (c == '%') { result += '%'; ++i; continue; }
         if ((c == '+' || c == '-') && i + 1 < source.size() && source[i+1] == c) {
             error = "increment/decrement requires a standalone statement"; return false;
         }
@@ -289,6 +375,8 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
     if (parentheses || swizzleNext) { error = "incomplete shader expression"; return false; }
     // A shader can be a constant; this flag is only here to prevent unused warnings.
     (void)containsMainSample;
+    if (!integerLiterals && result.find('%')!=std::string::npos)
+        return lowerFloatRemainder(result,error);
     return true;
 }
 
@@ -345,7 +433,7 @@ float md_pow(float a, float b) { return pow(a,b); }
 // Split only commas at declarator depth zero; constructor/function arguments
 // and literal indices stay part of their initializer expression.
 inline std::vector<std::string> numericDeclarators(const std::string& text) {
-    static const std::regex prefix(R"(^\s*((?:const\s+)?(?:float|half)(?:1|[234](?:x[234])?)?|(?:const\s+)?(?:bool|int))\s+([\s\S]+)$)");
+    static const std::regex prefix(R"(^\s*((?:const\s+)?(?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|(?:const\s+)?(?:bool|int))\s+([\s\S]+)$)");
     std::smatch match;
     if (!std::regex_match(text,match,prefix)) return {};
     const auto type=match[1].str(), items=match[2].str();
@@ -419,7 +507,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     std::set<std::string> external;
     std::map<std::string, unsigned> sizeSlots;
     std::set<std::string> declaredSizes;
-    static const std::regex samplerDecl(R"(^sampler\s+(sampler_[A-Za-z0-9_]+)$)");
+    static const std::regex samplerDecl(R"(^(sampler|sampler2D|sampler3D)\s+(sampler_[A-Za-z0-9_]+)$)");
     static const std::regex sizeDecl(R"(^(?:float4|half4)\s+(texsize_[A-Za-z0-9_]+)$)");
     for (std::size_t start = 0; start < prelude.size();) {
         if (trim(prelude.substr(start)).empty()) break;
@@ -427,7 +515,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         const auto brace = prelude.find('{', start);
         std::smatch match;
         if (brace != std::string::npos && (semi == std::string::npos || brace < semi)) {
-            static const std::regex signature(R"(^((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
+            static const std::regex signature(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
             const auto head = trim(prelude.substr(start,brace-start));
             if (!std::regex_match(head,match,signature) || helpers.size()==32) {
                 t.error="unsupported helper signature or limit"; return t;
@@ -444,13 +532,25 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         if (semi == std::string::npos) { t.error = "missing declaration semicolon"; return t; }
         const auto decl = trim(prelude.substr(start, semi-start));
         start = semi+1;
+        if (decl.empty()) continue;
         if (std::regex_match(decl, match, samplerDecl)) {
-            const auto name = match[1].str();
+            const auto kind=match[1].str(), name=match[2].str();
+            if (kind!="sampler" && samplerDimensions.contains(name) &&
+                samplerDimensions.at(name)!=(kind=="sampler3D")) {
+                t.error="sampler declaration dimension mismatch: "+name; return t;
+            }
+            const auto* declaredNoise=noise::spec(externalTexture(name).name);
+            if (kind!="sampler" && declaredNoise && declaredNoise->volume()!=(kind=="sampler3D")) {
+                t.error="sampler declaration dimension mismatch: "+name; return t;
+            }
             std::string probe, ignored;
-            if (translateExpression(name, {}, probe, ignored)) continue; // built-in
+            if (translateExpression(name, {}, probe, ignored)) {
+                if (kind=="sampler3D") { t.error="3D declaration for 2D built-in: "+name; return t; }
+                continue; // built-in
+            }
             auto texture = externalTexture(name);
             const auto* builtin = noise::spec(texture.name);
-            texture.volume = builtin ? builtin->volume() : (samplerDimensions.contains(name) && samplerDimensions.at(name));
+            texture.volume = builtin ? builtin->volume() : (kind=="sampler3D" || (samplerDimensions.contains(name) && samplerDimensions.at(name)));
             if (texture.name.empty()) { t.error = "empty external texture name"; return t; }
             if (!external.insert(name).second) { t.error = "duplicate external sampler"; return t; }
             if (t.textures.size() == 64) {
@@ -540,7 +640,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
     // lines into one body, and valid HLSL expressions often span several lines.
     // Match their full RHS while the semicolon-aware parser still bounds it.
-    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
@@ -652,7 +752,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             std::string target;
             if (constants.contains(match[1].str())) { t.error="cannot modify const local: "+match[1].str(); return false; }
             if (!returnType.empty() && !locals.contains(match[1].str()) &&
-                !validShaderQ(match[1].str()) && mutableInputWidth(match[1].str())!=4) {
+                !validShaderQ(match[1].str()) && mutableInputWidth(match[1].str())!=4 && match[1].str()!="hue_shader") {
                 t.error="helper assignment requires a local or parameter"; return false;
             }
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
@@ -674,7 +774,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // continue semantics; they are not moved into the loop body.
     std::function<bool(std::string&, unsigned, bool)> parseBlock;
     parseBlock = [&](std::string& output, unsigned depth, bool single) -> bool {
-        if (depth > 4) { t.error = "shader branch nesting exceeds four levels"; return false; }
+        if (depth > 16) { t.error = "shader branch nesting exceeds sixteen levels"; return false; }
         while (true) {
             skipWhitespace();
             if (cursor >= source.size()) {
@@ -694,7 +794,17 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 scopeNames.clear();
                 return parseBlock(code,depth+1,!braced);
             };
-            if (hasKeyword("if")) {
+            if (source[cursor]=='{') {
+                const auto saved=locals, savedConstants=constants, savedScope=scopeNames;
+                const auto savedWidths=localWidths;
+                const auto savedTypes=localTypes, savedAliases=aliases;
+                std::string block;
+                if (!parseBody(block)) return false;
+                locals=saved; constants=savedConstants; scopeNames=savedScope;
+                localWidths=savedWidths; localTypes=savedTypes; aliases=savedAliases;
+                const std::string indent(depth*4,' ');
+                output+=indent+"{\n"+block+indent+"}\n";
+            } else if (hasKeyword("if")) {
                 cursor += 2;
                 skipWhitespace();
                 if (cursor >= source.size() || source[cursor] != '(') {
@@ -862,7 +972,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; aliases=globalAliases; scopeNames.clear();
         std::string args, params=trim(h.params);
-        static const std::regex parameter(R"(^((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
+        static const std::regex parameter(R"(^((?:(?:float|half)(?:1|[234](?:x[234])?)?|double[1-4]?)|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
         while (!params.empty()) {
             const auto comma=params.find(',');
             const auto p=trim(params.substr(0,comma)); std::smatch match;

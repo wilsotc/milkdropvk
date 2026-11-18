@@ -86,6 +86,19 @@ int main() {
 #endif
     }
 #endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_legacy_blocks_remainder.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"legacy_blocks_warp");
+        verifySpirv(shaders.composite,"legacy_blocks_comp");
+#endif
+    }
+#endif
     const auto polarComp = milkdrop_shader::translate(Stage::Composite,
         "float3 shade(float k) { return hue_shader*k; } "
         "shader_body { ret=shade(rad)+ang*aspect.x; }");
@@ -102,7 +115,7 @@ int main() {
         assert(t.glsl.find("ang = ang < 0.0 ? ang + 2.0*pi : ang") != std::string::npos);
     }
     assert(!milkdrop_shader::translate(Stage::Warp,"shader_body { ret=hue_shader; }").supported);
-    assert(!milkdrop_shader::translate(Stage::Composite,"shader_body { hue_shader=0; }").supported);
+    assert(milkdrop_shader::translate(Stage::Composite,"shader_body { hue_shader=0; }").supported);
 #ifdef MD_PIXEL_GLSLC
     verifySpirv(polarComp.glsl,"hue_polar_helper");
     verifySpirv(polarWarp.glsl,"warp_polar");
@@ -129,8 +142,18 @@ int main() {
     assert(warpConversions.supported);
     assert(warpConversions.glsl.find("uv = vec2(0.5);") != std::string::npos);
     assert(warpConversions.glsl.find("uv += vec2(1.0/10.0);") != std::string::npos);
-    assert(!milkdrop_shader::translate(Stage::Composite,
-        "shader_body { ret=1%2; }").supported);
+    const auto modulo=milkdrop_shader::translate(Stage::Composite,R"(
+        shader_body { float a=2+3*4%5; float b=(-2.5)%1;
+            float2 v=float2(2.5,3.5)%2; float c=(a>0?b%2:1%2);
+            ret=float3(a,b,c)+v.x; }
+    )");
+    assert(modulo.supported);
+    assert(modulo.glsl.find("md_fmod((3.0*4.0),5.0)")!=std::string::npos);
+    assert(modulo.glsl.find("md_fmod(vec2(2.5,3.5),2.0)")!=std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(modulo.glsl,"floating_remainder");
+#endif
+    assert(!milkdrop_shader::translate(Stage::Composite,"shader_body { ret=1%; }").supported);
     assert(conversions.glsl.find("float a = float(1.0/5.0);") != std::string::npos);
     assert(conversions.glsl.find("float b = float(1.0/4.0);") != std::string::npos);
     assert(conversions.glsl.find("vec2 uv2 = vec2(q1.xx);") != std::string::npos);

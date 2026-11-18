@@ -2090,6 +2090,19 @@
     },
     {
       "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_legacy_blocks_remainder.milk",
+      "preset": "comp_legacy_blocks_remainder.milk",
+      "feature": "Standalone blocks, legacy FP32 aliases, floating-point remainder and writable hue",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "pixel_shaders",
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_shader_local_scope.milk",
       "preset": "comp_shader_local_scope.milk",
       "feature": "Private q-register aliases, random input writes and scoped shader locals",

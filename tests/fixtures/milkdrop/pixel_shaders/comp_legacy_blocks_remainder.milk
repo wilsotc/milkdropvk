@@ -1,0 +1,18 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+warp_1=`shader_body { double3 c=0; { double3 v=float3(0.25,0.5,0.75); c=v; } ret=c; }
+comp_1=`; sampler2D sampler_main; sampler3D sampler_pc_noisevol_lq;
+comp_2=`double1 remainderValue(double2 p) { { double1 v=p.x%p.y; return v; } }
+comp_3=`shader_body {
+comp_4=` float e=length(tex2D(sampler_main,uv).rgb-float3(0.25,0.5,0.75));
+comp_5=` double b=0.25; { double b=0.5; e+=abs(b-0.5); } e+=abs(b-0.25);
+comp_6=` double a=2+3*4%5; e+=abs(a-4);
+comp_7=` float2 v=float2(2.5,3.5)%2; e+=length(v-float2(0.5,1.5));
+comp_8=` float n=remainderValue(double2(-2.5,1)); e+=abs(n+0.5);
+comp_9=` float f=(a>0?7%4:0); e+=abs(f-3);
+comp_10=` hue_shader=float3(0.25,0.5,0.75); hue_shader.b+=0.125;
+comp_11=` e+=length(hue_shader-float3(0.25,0.5,0.875));
+comp_12=` if(true) { if(true) { if(true) { if(true) { if(true) { b+=0.25; } } } } }
+comp_13=` e+=abs(b-0.5); e+=length(tex3D(sampler_pc_noisevol_lq,float3(0.5/32,0.5/32,0.5/32))-float4(94,243,6,238)/255); ret=e<0.02?float3(0,1,0):float3(1,0,0);
+comp_14=`}

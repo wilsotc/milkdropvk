@@ -25,7 +25,7 @@ renderer, preset equations, texture resources or HDR presentation.
 - Scalar `int` locals and limited integer arithmetic are now supported by the
   loop increment. Bitwise operations, general typed RHS subexpressions,
   implicit conversion of helper/intrinsic arguments and scalar swizzle writes
-  remain unsupported. Use `fmod` for floating remainder. Full expression
+  remain unsupported. Floating `%` is now lowered to `md_fmod` in non-integer contexts; mixed integer expressions still have limitations. Full expression
   typing remains future work.
 
 ## Validation
