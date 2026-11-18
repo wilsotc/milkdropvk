@@ -1,0 +1,23 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+warp_1=`shader_body {
+warp_2=` float3 c=float3(0.25,0.5,0.75); float4 d=float4(0.125,0.25,0.125,9);
+warp_3=` ret=c+d;
+warp_4=`}
+comp_1=`float4 wide(float x) { return float4(x,2*x,3*x,99); }
+comp_2=`shader_body {
+comp_3=` float3 a=float3(0.25,0.5,0.75); float4 b=float4(0.125,0.25,0.125,9);
+comp_4=` float3 c=a+b; float2 d=(b+a)*float2(2,3);
+comp_5=` float2 e=wide(0.25)+float2(0.25,0.5);
+comp_6=` float luminance=lum(float4(0.25,0.5,0.75,9));
+comp_7=` float3 m=max(0.5,a); float2 n=min(b,float2(0.2,0.2));
+comp_8=` float3 l=lerp(a,b,0.5); float2 p=pow(a,float2(2,2));
+comp_9=` float3 canvas=GetPixel(float3(0.5,0.5,99));
+comp_10=` float3 tex=tex2D(sampler_main,float4(0.5,0.5,8,9));
+comp_11=` float error=length(c-float3(0.375,0.75,0.875))+length(d-float2(0.75,2.25))+length(e-float2(0.5,1));
+comp_12=` error+=abs(luminance-0.5425)+length(m-float3(0.5,0.5,0.75))+length(n-float2(0.125,0.2));
+comp_13=` error+=length(l-float3(0.1875,0.375,0.4375))+length(p-float2(0.0625,0.25));
+comp_14=` error+=length(canvas-c)+length(tex-c);
+comp_15=` ret=error<0.015?float3(0,1,0):float3(1,0,0);
+comp_16=`}

@@ -42,6 +42,40 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto mixed=milkdrop_shader::translate(Stage::Composite,R"(
+        float4 wide(float x) { return float4(x,2*x,3*x,99); }
+        shader_body {
+            float3 a=float3(0.25,0.5,0.75); float4 b=float4(0.125,0.25,0.125,9);
+            float3 c=a+b; float2 d=(b+a)*float2(2,3);
+            float2 e=wide(0.25)+float2(0.25,0.5);
+            int2 i=int2(2,3); float2 f=i+e;
+            float y=lum(b); float3 m=max(0.5,a); float2 n=min(b,d);
+            float3 l=lerp(a,b,0.5); float2 p=pow(a,d);
+            ret=GetPixel(float3(0.5,0.5,99))+tex2D(sampler_main,b)+c;
+        })");
+    assert(mixed.supported);
+    assert(mixed.glsl.find("a+vec3(b)")!=std::string::npos);
+    assert(mixed.glsl.find("vec2((vec3(b)+a))*vec2(2.0,3.0)")!=std::string::npos);
+    assert(mixed.glsl.find("vec2(wide(0.25))+vec2(0.25,0.5)")!=std::string::npos);
+    assert(mixed.glsl.find("vec2(i)+e")!=std::string::npos);
+    assert(mixed.glsl.find("md_max(0.5,a)")!=std::string::npos);
+    assert(mixed.glsl.find("float md_lum(vec4 c) { return md_lum(c.rgb); }")!=std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(mixed.glsl,"mixed_expression_widths");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset; std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_mixed_expression_widths.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.warpMesh.empty() && !shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"mixed_widths_warp");
+        verifySpirv(shaders.warpMesh,"mixed_widths_mesh");
+        verifySpirv(shaders.composite,"mixed_widths_comp");
+#endif
+    }
+#endif
     const auto integerVectors=milkdrop_shader::translate(Stage::Composite,R"(
         int2 getPair(int2 p) { return p%3; }
         float touch(float x) { q1=x; return x; }

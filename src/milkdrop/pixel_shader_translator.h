@@ -6,6 +6,7 @@
 #include "milkdrop/external_texture.h"
 #include "milkdrop/pixel_shader_noise_math.h"
 #include "milkdrop/shader_preprocessor.h"
+#include "milkdrop/shader_expression_width.h"
 #include <algorithm>
 #include <cctype>
 #include <functional>
@@ -305,6 +306,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             else if (name == "mul") result += "md_mul";
             else if (name == "lum") result += "md_lum";
             else if (name == "pow") result += "md_pow";
+            else if (name == "max" || name == "min") result += "md_" + name;
             else if (name == "rsqrt") result += "inversesqrt";
             else if (name == "frac") result += "fract";
             else if (name == "saturate") result += "md_saturate";
@@ -425,6 +427,35 @@ float md_pow(float a, float b) { return pow(a,b); }
                         const std::string& a, const std::string& b, const std::string& expression) {
         out += result + " " + name + "(" + a + " a, " + b + " b) { return " + expression + "; }\n";
     };
+    out += "float md_lum(vec4 c) { return md_lum(c.rgb); }\n";
+    out += "float md_lum(float c) { return md_lum(vec3(c)); }\n";
+    const auto widthType=[](unsigned w){return w==1?std::string("float"):"vec"+std::to_string(w);};
+    const auto commonWidth=[](unsigned a,unsigned b){return a==1||b==1?std::max(a,b):std::min(a,b);};
+    for(unsigned a=1;a<=4;++a) for(unsigned b=1;b<=4;++b) {
+        const auto w=commonWidth(a,b); const auto v=widthType(w);
+        for(const auto* op : {"min","max"})
+            fn(v,std::string("md_")+op,widthType(a),widthType(b),std::string(op)+"("+v+"(a),"+v+"(b))");
+        if(a>1 && b>1 && a!=b) {
+            fn(v,"md_pow",widthType(a),widthType(b),"pow("+v+"(a),"+v+"(b))");
+            fn(v,"md_fmod",widthType(a),widthType(b),"md_fmod("+v+"(a),"+v+"(b))");
+        }
+        // Exact integer overloads preserve values beyond float's exact range.
+        // Mixed int/float calls resolve to the explicit mixed overloads.
+        for(char ka : {'i','f'}) for(char kb : {'i','f'}) {
+            if(ka=='f' && kb=='f') continue;
+            const char k=ka=='f'||kb=='f'?'f':'i';
+            const auto result=expressionTypeName({w,k});
+            for(const auto* op : {"min","max"})
+                fn(result,std::string("md_")+op,expressionTypeName({a,ka}),expressionTypeName({b,kb}),
+                   std::string(op)+"("+result+"(a),"+result+"(b))");
+        }
+        for(unsigned c=1;c<=4;++c) {
+            const unsigned widest=std::max({a,b,c});
+            if((a==1||a==widest)&&(b==1||b==widest)&&(c==1||c==widest))continue;
+            const auto t=widthType(commonWidth(w,c));
+            out+=t+" md_lerp("+widthType(a)+" a, "+widthType(b)+" b, "+widthType(c)+" t) { return mix("+t+"(a),"+t+"(b),"+t+"(t)); }\n";
+        }
+    }
     for (unsigned r = 2; r <= 4; ++r) {
         const auto v = "vec" + std::to_string(r);
         fn("float", "md_mul", v, v, "dot(a,b)");
@@ -621,6 +652,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 // Use a generated identifier to avoid GLSL reserved words.
                 presetArrayDecls+="const "+type+" md_array_"+name+"["+std::to_string(count)+"] = "+type+"["+std::to_string(count)+"]("+values+");\n";
                 external.insert(name); external.insert("md_array:"+name);
+                external.insert("md_array_type:"+name+":"+type);
                 external.insert("md_array_count:"+name+":"+std::to_string(count));
                 start=semi+1; continue;
             }
@@ -767,6 +799,27 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         return coerceShaderValue(width,value);
     };
+    std::map<std::string,ExpressionType> helperResultTypes;
+    const auto translateTyped = [&](std::string_view expression, const std::set<std::string>& localNames,
+                                    std::string& result, std::string& error,
+                                    const std::set<std::string>& extra, bool helper, bool integer,
+                                    const std::map<std::string,std::string>& names) {
+        if (!translateExpression(expression,localNames,result,error,extra,helper,integer,names)) return false;
+        auto types=helperResultTypes;
+        for (const auto* name : {"rad","ang","time","pi","fps","frame","pixelsx","pixelsy","bass","mid","treb","vol","bass_att","mid_att","treb_att","vol_att","progress","blur1_min","blur1_max","blur2_min","blur2_max","blur3_min","blur3_max","blur1_edge_darken"})
+            types[name]={1,'f'};
+        for (const auto* name : {"uv","uv_orig"}) types[name]={2,'f'};
+        for (const auto* name : {"ret","hue_shader"}) types[name]={3,'f'};
+        for (const auto* name : {"aspect","texsize","rand_preset","rand_frame","roam_cos","roam_sin","slow_roam_cos","slow_roam_sin","_qa","_qb","_qc","_qd","_qe","_qf","_qg","_qh"}) types[name]={4,'f'};
+        for (unsigned i=1;i<=32;++i) types["q"+std::to_string(i)]={1,'f'};
+        for (const auto& [name,type] : localTypes) types[emittedName(name)]=expressionType(type);
+        for (const auto& entry : extra) if (entry.starts_with("md_array_type:")) {
+            const auto colon=entry.find(':',14);
+            if(colon!=std::string::npos)types["md_array_"+entry.substr(14,colon-14)]=expressionType(entry.substr(colon+1));
+        }
+        lowerExpressionWidths(result,types);
+        return true;
+    };
     const auto isInt = [&](const std::string& name) {
         auto it=localTypes.find(name); return it!=localTypes.end() && it->second=="int";
     };
@@ -849,7 +902,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             result += indent + emittedName(name) + op + ";\n";
         } else if (!returnType.empty() && statement.starts_with("return") &&
             statement.size()>6 && !identifierRest(static_cast<unsigned char>(statement[6]))) {
-            if (!translateExpression(trim(statement.substr(6)),locals,converted,t.error,external,true,integerMode(returnType,trim(statement.substr(6))),aliases)) return false;
+            if (!translateTyped(trim(statement.substr(6)),locals,converted,t.error,external,true,integerMode(returnType,trim(statement.substr(6))),aliases)) return false;
             if (converted.empty()) { t.error="helper return requires a value"; return false; }
             result += indent + "return " + returnType + "(" + converted + ");\n";
             hasReturn=true;
@@ -876,7 +929,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             const auto width=shaderVectorWidth(match[2].str());
             // Translate before installing the new binding: an inner initializer
             // can refer to the outer variable of the same name.
-            if (match[4].matched && !translateExpression(match[4].str(), locals, converted, t.error, external,
+            if (match[4].matched && !translateTyped(match[4].str(), locals, converted, t.error, external,
                                                          !returnType.empty(), integerMode(type,match[4].str()), aliases)) return false;
             if (builtin || locals.contains(name) || name=="output" || name=="input" || name=="sample") aliases[name]="md_local_"+std::to_string(++aliasSerial);
             else aliases.erase(name);
@@ -897,7 +950,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             }
             if (!writableShaderTarget(match[1].str(), match[2].str(), localWidths,
                                       target, t.error)) return false;
-            if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), locals.contains(match[1].str()) && integerMode(localTypes.at(match[1].str()),match[4].str()),aliases)) return false;
+            if (!translateTyped(match[4].str(), locals, converted, t.error, external, !returnType.empty(), locals.contains(match[1].str()) && integerMode(localTypes.at(match[1].str()),match[4].str()),aliases)) return false;
             const auto name = match[1].str();
             const unsigned width = match[2].matched ? unsigned(match[2].length()) :
                 (locals.contains(name) ? localWidths.at(name) : mutableInputWidth(name));
@@ -912,7 +965,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 t.error="incomplete shader statement: "+statement; return false;
             }
             std::string syntax;
-            if (!translateExpression(statement,locals,converted,t.error,external,!returnType.empty(),false,aliases)) return false;
+            if (!translateTyped(statement,locals,converted,t.error,external,!returnType.empty(),false,aliases)) return false;
             syntax=converted;
             if (!lowerFloatRemainder(syntax,t.error)) {
                 t.error = "unsupported shader statement: " + statement.substr(0, 80); return false;
@@ -973,7 +1026,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 std::string condition;
                 const auto rawCondition=source.substr(start,cursor-start-1);
                 if (trim(rawCondition).empty()) { t.error="empty if condition"; return false; }
-                if (!translateExpression(rawCondition, locals, condition, t.error, external,
+                if (!translateTyped(rawCondition, locals, condition, t.error, external,
                                          !returnType.empty(),integerCondition(rawCondition),aliases)) return false;
                 const auto saved = locals;
                 const auto savedWidths = localWidths;
@@ -1049,7 +1102,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 if (rawCondition.empty()) {
                     if (!isFor) { t.error="empty while condition"; return false; }
                     condition="true";
-                } else if (!translateExpression(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition),aliases)) return false;
+                } else if (!translateTyped(rawCondition,locals,condition,t.error,external,!returnType.empty(),integerCondition(rawCondition),aliases)) return false;
                 if (isFor && !translateClause(clauses[2],false,step)) return false;
                 usesLoops=true;
                 ++loopDepth;
@@ -1157,6 +1210,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         }
         glslHelpers+=returnType+" "+h.name+"("+args+") {\n"+code+"}\n";
         external.insert(h.name);
+        helperResultTypes[h.name]=expressionType(returnType);
     }
     locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; aliases=globalAliases; scopeNames.clear(); returnType.clear(); cursor=open+1;
     if (!parseBlock(glslStatements, 1,false) || !trim(source.substr(cursor)).empty()) {
@@ -1293,6 +1347,15 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
         t.glsl.insert(at, declarations);
         t.glsl.insert(t.glsl.find(fn2) + fn2.size(), cases);
     }
+    // Preserve sampler dispatch and blur decoding while converting coordinates.
+    for (const auto* name : {"md_GetPixel","md_GetBlur1","md_GetBlur2","md_GetBlur3"}) {
+        for (const auto* type : {"float","vec3","vec4"})
+            t.glsl += std::string("vec3 ")+name+"("+type+" coord) { return "+name+"(vec2(coord)); }\n";
+    }
+    for (const auto* type : {"float","vec3","vec4"})
+        t.glsl += std::string("vec4 md_tex2D(int samplerId, ")+type+" coord) { return md_tex2D(samplerId, vec2(coord)); }\n";
+    for (const auto* type : {"float","vec4"})
+        t.glsl += std::string("vec4 md_tex3D(int samplerId, ")+type+" coord) { return md_tex3D(samplerId, vec3(coord)); }\n";
     t.glsl += matrixAndIntrinsicHelpers();
     t.glsl += presetArrayDecls;
     if (usesLoops) t.glsl += "int md_loop_budget;\n";

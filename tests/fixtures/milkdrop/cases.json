@@ -2090,6 +2090,23 @@
     },
     {
       "group": "pixel_shaders",
+      "path": "tests/fixtures/milkdrop/pixel_shaders/comp_mixed_expression_widths.milk",
+      "preset": "comp_mixed_expression_widths.milk",
+      "feature": "HLSL mixed-width arithmetic and intrinsic conversions",
+      "semantic_expectations": {
+        "probe": {
+          "customShaderWarp": true,
+          "customShaderComp": true,
+          "customShaderBlurWarp": 0,
+          "customShaderBlurComp": 0
+        }
+      },
+      "rendering_status": "not_verified",
+      "rendering_gap": "GPU numerical green fixture",
+      "notes": "Checks nested vector truncation, helper results, luminance, min/max, lerp, pow and wide texture coordinates."
+    },
+    {
+      "group": "pixel_shaders",
       "path": "tests/fixtures/milkdrop/pixel_shaders/comp_integer_vectors.milk",
       "preset": "comp_integer_vectors.milk",
       "feature": "Integer vector declarations and discarded HLSL expressions",
