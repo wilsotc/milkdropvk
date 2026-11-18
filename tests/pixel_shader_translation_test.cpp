@@ -73,6 +73,19 @@ int main() {
 #endif
     }
 #endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_global_declarations.milk").string(),error));
+        const auto& shaders=preset.pixelShaders();
+        assert(!shaders.warpFullscreen.empty() && !shaders.composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(shaders.warpFullscreen,"global_declarations_warp");
+        verifySpirv(shaders.composite,"global_declarations_comp");
+#endif
+    }
+#endif
     const auto polarComp = milkdrop_shader::translate(Stage::Composite,
         "float3 shade(float k) { return hue_shader*k; } "
         "shader_body { ret=shade(rad)+ang*aspect.x; }");

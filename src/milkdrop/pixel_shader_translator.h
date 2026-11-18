@@ -67,7 +67,7 @@ inline std::string scalarType(const std::string& type) {
     if (type.size() == 7 && type.starts_with("half") && type[4] >= '2' &&
         type[4] <= '4' && type[5] == 'x' && type[6] >= '2' && type[6] <= '4')
         return matrixType(type[4] - '0', type[6] - '0');
-    if (type == "float" || type == "half") return "float";
+    if (type == "float" || type == "half" || type == "float1" || type == "half1") return "float";
     if (type == "bool" || type == "int") return type;
     if (type == "float2" || type == "half2") return "vec2";
     if (type == "float3" || type == "half3") return "vec3";
@@ -85,7 +85,7 @@ inline bool validName(const std::string& s) {
 // Validate a component target rather than passing arbitrary HLSL member
 // assignment to GLSL, where a failed compilation would hide a common preset.
 inline unsigned shaderVectorWidth(std::string_view type) {
-    if (type == "float" || type == "half") return 1;
+    if (type == "float" || type == "half" || type == "float1" || type == "half1") return 1;
     if (type == "float2" || type == "half2") return 2;
     if (type == "float3" || type == "half3") return 3;
     if (type == "float4" || type == "half4") return 4;
@@ -338,11 +338,31 @@ float md_pow(float a, float b) { return pow(a,b); }
     return out;
 }
 
+// Split only commas at declarator depth zero; constructor/function arguments
+// and literal indices stay part of their initializer expression.
+inline std::vector<std::string> numericDeclarators(const std::string& text) {
+    static const std::regex prefix(R"(^\s*((?:const\s+)?(?:float|half)(?:1|[234](?:x[234])?)?|(?:const\s+)?(?:bool|int))\s+([\s\S]+)$)");
+    std::smatch match;
+    if (!std::regex_match(text,match,prefix)) return {};
+    const auto type=match[1].str(), items=match[2].str();
+    std::vector<std::string> result;
+    int depth=0; std::size_t start=0;
+    for (std::size_t i=0;i<=items.size();++i) {
+        if (i<items.size() && (items[i]=='(' || items[i]=='[')) ++depth;
+        if (i<items.size() && (items[i]==')' || items[i]==']')) --depth;
+        if (i==items.size() || (items[i]==',' && depth==0)) {
+            result.push_back(type+" "+trim(items.substr(start,i-start)));
+            start=i+1;
+        }
+    }
+    return result;
+}
+
 inline Translation translate(Stage stage, std::string_view raw, bool mesh = false) {
     Translation t;
     if (raw.size() > 32 * 1024) { t.error = "shader exceeds 32 KiB per-stage limit"; return t; }
     std::string source;
-    if (!preprocessor::process(stripComments(raw), source, t.error)) return t;
+    if (!preprocessor::process("#define M_PI 3.14159265359\n#define M_PI_2 6.28318530718\n#define M_INV_PI_2 0.159154943091895\n" + stripComments(raw), source, t.error)) return t;
     if (stage == Stage::Warp && std::regex_search(source, std::regex(R"(\bhue_shader\b)"))) {
         t.error = "hue_shader is only available in composite shaders"; return t;
     }
@@ -390,6 +410,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // External 2D samplers receive explicit stage-local descriptor slots.
     struct Helper { std::string type, name, params; std::size_t start, end; };
     std::vector<Helper> helpers;
+    std::vector<std::string> presetGlobals;
     const std::string prelude = source.substr(0, pos);
     std::set<std::string> external;
     std::map<std::string, unsigned> sizeSlots;
@@ -402,7 +423,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         const auto brace = prelude.find('{', start);
         std::smatch match;
         if (brace != std::string::npos && (semi == std::string::npos || brace < semi)) {
-            static const std::regex signature(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
+            static const std::regex signature(R"(^((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)$)");
             const auto head = trim(prelude.substr(start,brace-start));
             if (!std::regex_match(head,match,signature) || helpers.size()==32) {
                 t.error="unsupported helper signature or limit"; return t;
@@ -435,7 +456,17 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             t.textures.push_back(std::move(texture));
         } else if (std::regex_match(decl, match, sizeDecl)) {
             declaredSizes.insert(match[1].str());
-        } else { t.error = "unsupported declarations before shader_body"; return t; }
+        } else {
+            // MilkDrop presets commonly declare scratch variables above
+            // shader_body. They are per-invocation storage, not Vulkan uniforms.
+            auto numeric = decl;
+            if (numeric.starts_with("static ")) numeric=trim(numeric.substr(7));
+            const auto items=numericDeclarators(numeric);
+            if (items.empty() || presetGlobals.size()+items.size()>128) {
+                t.error = "unsupported declarations before shader_body: " + decl.substr(0,80); return t;
+            }
+            presetGlobals.insert(presetGlobals.end(),items.begin(),items.end());
+        }
     }
     // Built-in noise samplers and size uniforms do not require declarations.
     auto registerNoise = [&](const std::string& name) {
@@ -466,6 +497,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // Ignore unused declarations: the original compiler optimizes these out.
     auto body = source.substr(pos);
     for (const auto& h : helpers) body += source.substr(h.start,h.end-h.start);
+    for (const auto& decl : presetGlobals) body += "\n" + decl;
     const auto used = [&](const std::string& id) {
         return std::regex_search(body, std::regex("\\b" + id + "\\b"));
     };
@@ -498,7 +530,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
     // lines into one body, and valid HLSL expressions often span several lines.
     // Match their full RHS while the semicolon-aware parser still bounds it.
-    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
@@ -543,11 +575,17 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     };
     static const std::set<std::string> controlKeywords{"if","else","for","while","do","break","continue","return","switch","case","default","discard","const","int","bool","void"};
     static const std::regex increment(R"(^(?:([A-Za-z_][A-Za-z0-9_]*)\s*(\+\+|--)|(\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*))$)");
-    const auto emitStatement = [&](const std::string& statement, std::string& result,
+    std::function<bool(const std::string&,std::string&,unsigned)> emitStatement;
+    emitStatement = [&](const std::string& statement, std::string& result,
                                    unsigned level) -> bool {
         std::smatch match;
         std::string converted;
         const std::string indent(level * 4, ' ');
+        const auto items=numericDeclarators(statement);
+        if (items.size()>1) {
+            for (const auto& item : items) if (!emitStatement(item,result,level)) return false;
+            return true;
+        }
         if (statement == "break" || statement == "continue") {
             if (!loopDepth) { t.error=statement+" outside shader loop"; return false; }
             result += indent + statement + ";\n";
@@ -703,6 +741,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto savedConstants=constants;
                 const auto translateClause=[&](const std::string& rawClause, bool allowDeclaration, std::string& out) {
                     if (rawClause.empty()) return true;
+                    if (numericDeclarators(rawClause).size()>1) { t.error="multiple loop initializer declarations unsupported"; return false; }
                     std::smatch m;
                     if (!std::regex_match(rawClause,m,assignment) && !std::regex_match(rawClause,m,increment) &&
                         !(allowDeclaration && std::regex_match(rawClause,m,declaration))) {
@@ -758,20 +797,48 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // Stage inputs are normally locals in main. For shaders with helpers,
     // promote them to per-invocation globals and initialize them in main
     // before any preset statement executes (see the emission step below).
+    std::string presetGlobalDecls, presetGlobalInit;
+    for (const auto& decl : presetGlobals) {
+        std::smatch match;
+        if (!std::regex_match(decl,match,declaration)) {
+            t.error="unsupported global declaration: "+decl.substr(0,80); return t;
+        }
+        const auto name=match[3].str(), type=scalarType(match[2].str());
+        if (name=="main" || name=="ubo" || name=="outColor" || name=="vUV" || name=="vUVOffset" ||
+            name=="aspectRatio" || name=="previousFrame" || name.starts_with("gl_")) {
+            t.error="reserved global name: "+name; return t;
+        }
+        if (match[4].matched && std::regex_search(match[4].str(),std::regex("\\b"+name+"\\b"))) {
+            t.error="global initializer refers to itself: "+name; return t;
+        }
+        if (match[4].matched && std::regex_search(match[4].str(),std::regex(R"(\bret\b)"))) {
+            t.error="ret is only available in shader_body"; return t;
+        }
+        std::string code;
+        if (!emitStatement(decl,code,0)) return t;
+        presetGlobalDecls+=type+" "+name+";\n";
+        // An initializer may read earlier globals and per-frame inputs.
+        // Initialize after the generated MilkDrop inputs, before shader_body.
+        const auto eq=code.find('=');
+        presetGlobalInit+="    "+name+(eq==std::string::npos ? " = "+type+"(0);\n" : " "+code.substr(eq));
+    }
+    const auto globalNames=locals, globalConstants=constants;
+    const auto globalWidths=localWidths;
+    const auto globalTypes=localTypes;
     for (const auto& h : helpers) {
         std::string probe, ignored;
         if (h.name.starts_with("md_") || controlKeywords.contains(h.name) || h.name=="main" || h.name=="aspectRatio" ||
-            translateExpression(h.name,{},probe,ignored,external) || !helperNames.insert(h.name).second) {
+            translateExpression(h.name,{},probe,ignored,external) || globalNames.contains(h.name) || !helperNames.insert(h.name).second) {
             t.error="reserved or duplicate helper name: "+h.name; return t;
         }
-        locals.clear(); localWidths.clear(); localTypes.clear(); constants.clear();
+        locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants;
         std::string args, params=trim(h.params);
-        static const std::regex parameter(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
+        static const std::regex parameter(R"(^((?:float|half)(?:1|[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
         while (!params.empty()) {
             const auto comma=params.find(',');
             const auto p=trim(params.substr(0,comma)); std::smatch match;
             if (!std::regex_match(p,match,parameter) || std::string(match[2]).starts_with("md_") ||
-                match[2].str()==h.name || controlKeywords.contains(match[2].str()) || !locals.insert(match[2]).second || locals.size()>16) {
+                match[2].str()==h.name || controlKeywords.contains(match[2].str()) || !locals.insert(match[2]).second || locals.size()>globalNames.size()+16) {
                 t.error="unsupported helper parameter: "+p; return t;
             }
             // Permit normal HLSL parameters such as uv, but don't permit
@@ -798,7 +865,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         glslHelpers+=returnType+" "+h.name+"("+args+") {\n"+code+"}\n";
         external.insert(h.name);
     }
-    locals.clear(); localWidths.clear(); localTypes.clear(); constants.clear(); returnType.clear(); cursor=open+1;
+    locals=globalNames; localWidths=globalWidths; localTypes=globalTypes; constants=globalConstants; returnType.clear(); cursor=open+1;
     if (!parseBlock(glslStatements, 1,false) || !trim(source.substr(cursor)).empty()) {
         if (t.error.empty()) t.error = "unexpected shader code after shader_body";
         return t;
@@ -1044,7 +1111,7 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
 )GLSL";
     // No new .milk syntax: only the final composite may use the optional HDR
     // swapchain. Warp must still clamp to the Geiss 8-bit feedback canvas.
-    if (!helpers.empty()) {
+    if (!helpers.empty() || !presetGlobals.empty()) {
         const auto mainPrefix=t.glsl.substr(mainOffset);
         std::string globals, initialization;
         std::size_t lineStart=mainPrefix.find('\n')+1;
@@ -1077,10 +1144,10 @@ vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
             } else initialization+="    "+line+";\n";
         }
         t.glsl.resize(mainOffset);
-        t.glsl+=globals+glslHelpers+"void main() {\n"+initialization;
+        t.glsl+=globals+presetGlobalDecls+glslHelpers+"void main() {\n"+initialization;
     }
     if (usesLoops) t.glsl += "    md_loop_budget = 1024;\n";
-    t.glsl += glslStatements;
+    t.glsl += presetGlobalInit + glslStatements;
     if (stage == Stage::Composite)
         t.glsl += "    outColor=vec4(mdPresentColor(ret),1.0);\n}\n";
     else

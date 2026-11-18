@@ -55,5 +55,40 @@ shader_body { ret=tint(uv); }
     assert(helper.glsl.find("vec3 tint(vec2 p)") < helper.glsl.find("void main()"));
     assert(helper.glsl.find("uv = globalWarpUV(vUV) + vUVOffset;")!=std::string::npos);
     if(auto* path=std::getenv("MD_DUMP_HELPER")) { std::ofstream out(path); out<<helper.glsl; }
+    const auto globals=translate(Stage::Composite,R"(
+        float3 scratch, expected=float3(0.2,0.4,0.6);
+        static const float1 scale=0.5;
+        float1 total=scale;
+        float1 updateTotal(float1 amount) { total+=amount; return total; }
+        shader_body {
+            float1 a=updateTotal(0.25), b=updateTotal(0.125);
+            float2 uv2=uv, uv3=uv2;
+            half1 factor=M_PI*M_INV_PI_2;
+            scratch=GetPixel(uv3);
+            ret=scratch+float3(a,b,factor);
+        }
+    )");
+    if(!globals.supported) std::cerr<<globals.error<<'\n';
+    assert(globals.supported);
+    assert(globals.glsl.find("vec3 scratch;\n")<globals.glsl.find("void main()"));
+    assert(globals.glsl.find("float total;\n")<globals.glsl.find("float updateTotal(float amount)"));
+    assert(globals.glsl.find("scratch = vec3(0);")>globals.glsl.find("void main()"));
+    assert(globals.glsl.find("total = float(scale);")<globals.glsl.find("float a ="));
+    assert(globals.glsl.find("float b =")!=std::string::npos);
+    assert(globals.glsl.find("M_INV_PI_2")==std::string::npos);
+    const auto globalTexture=translate(Stage::Composite,R"(
+        sampler sampler_pc_grid;
+        float4 texsize_grid;
+        float3 c=tex2D(sampler_pc_grid,float2(0.5,0.5));
+        float3 b=GetBlur2(float2(0.5,0.5));
+        shader_body { ret=c+b; }
+    )");
+    assert(globalTexture.supported && globalTexture.textures.size()==1 && globalTexture.maxBlurLevel==2);
+    reject("const float1 a=1; shader_body { a=2; ret=a; }");
+    reject("float1 a; float1 a; shader_body { ret=a; }");
+    reject("float1 a=ret.x; shader_body { ret=a; }");
+    reject("float2 a,; shader_body { ret=0; }");
+    reject("shader_body { for(int i=0,j=0;i<2;i++) ret=0; }");
+    if(auto* path=std::getenv("MD_DUMP_GLOBALS")) { std::ofstream out(path); out<<globals.glsl; }
     std::cout<<"shader preprocessor and helper tests passed\n";
 }

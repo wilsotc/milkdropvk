@@ -109,7 +109,7 @@ levels deep. Scalar comparisons, logical operators, bool locals, and `?:`
 ternary expressions are supported. Later updates add user-defined helpers,
 preprocessing, single-statement branches, and bounded `for`/`while` loops
 with scalar integer counters and `break`/`continue` (see [SHADER_LOOPS.md](SHADER_LOOPS.md)).
-Switch, arrays and arbitrary global declarations remain unsupported. Generated
+Switch, arrays and arbitrary global declarations remain unsupported. Numeric scratch globals (including `static`, `const`, and comma-separated declarations), local comma-separated declarations, and `float1`/`half1` aliases are supported. See [SHADER_DECLARATIONS.md](SHADER_DECLARATIONS.md). Generated
 GLSL uses compiler validation; parser support does not imply universal HLSL
 syntax compatibility.
 

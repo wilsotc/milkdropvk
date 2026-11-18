@@ -1,0 +1,20 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+warp_1=`float3 color, scratch;
+warp_2=`float1 intensity = 0.2;
+warp_3=`shader_body {
+warp_4=` color=float3(intensity,0.4,0.6); scratch=color; ret=scratch;
+warp_5=`}
+comp_1=`float3 scratch, expected=float3(0.2,0.4,0.6);
+comp_2=`static const float1 scale=0.5;
+comp_3=`float1 total=scale;
+comp_4=`float1 updateTotal(float1 amount) { total+=amount; return total; }
+comp_5=`shader_body {
+comp_6=` float1 a=updateTotal(0.25), b=updateTotal(0.125);
+comp_7=` float2 uv2=uv, uv3=uv2;
+comp_8=` half1 factor=M_PI*M_INV_PI_2;
+comp_9=` scratch=GetPixel(uv3);
+comp_10=` float err=length(scratch-expected)+abs(a-0.75)+abs(b-0.875)+abs(factor-0.5)+abs(M_PI_2*M_INV_PI_2-1);
+comp_11=` ret=err<0.015?float3(0,1,0):float3(1,0,0);
+comp_12=`}
