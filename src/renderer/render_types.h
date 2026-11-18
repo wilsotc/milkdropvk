@@ -57,6 +57,11 @@ struct PresetFeedback {
     bool waveDots = false;
     bool waveAdditive = false;
     bool waveThick = false;
+    // MilkDrop 2 native waveform presentation controls. Brightening is also
+    // writable by per_frame EEL as wave_brighten; volume limits are static.
+    bool waveBrighten = true; // bMaximizeWaveColor
+    bool waveAlphaByVolume = false; // bModWaveAlphaByVolume
+    float waveAlphaStart = 0.75f, waveAlphaEnd = 0.95f;
     bool texWrap = false; // MilkDrop bTexWrap: repeat feedback at texture boundaries
     bool darkenCenter = false; // feedback augmentation, not a composite filter
     bool invert = false; // MilkDrop bInvert: invert final presented RGB, not feedback history

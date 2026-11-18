@@ -1,5 +1,6 @@
 #include "milkdrop/runtime.h"
 #include "milkdrop/waveform_geometry.h"
+#include "milkdrop/native_wave_style.h"
 #include "milkdrop/classic_overlay_geometry.h"
 #include <iostream>
 #include <chrono>
@@ -162,19 +163,24 @@ const char* MilkdropRuntime::debugWaveModeName() const {
 }
 
 void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
+    const auto drawNative = [&](std::vector<WaveVertex> vertices) {
+        if (preset_.loaded())
+            milkdrop_wave_style::apply(vertices, preset_.feedback(), currentSound_);
+        renderer.drawWaves(vertices);
+    };
     if (preset_.loaded() && preset_.feedback().waveMode == 0) {
-        renderer.drawWaves(makeCircularMilkdropWave(currentSound_, preset_.feedback(),
+        drawNative(makeCircularMilkdropWave(currentSound_, preset_.feedback(),
             currentFrame_.timeSeconds, currentFrame_.width, currentFrame_.height));
         return;
     }
     if (preset_.loaded() && preset_.feedback().waveMode == 1) {
-        renderer.drawWaves(makeXYOscillationSpiralMilkdropWave(
+        drawNative(makeXYOscillationSpiralMilkdropWave(
             currentSound_, preset_.feedback(), currentFrame_.timeSeconds,
             currentFrame_.width, currentFrame_.height));
         return;
     }
     if (preset_.loaded() && preset_.feedback().waveMode == 2) {
-        renderer.drawWaves(makeCenteredSpiroMilkdropWave(
+        drawNative(makeCenteredSpiroMilkdropWave(
             currentSound_, preset_.feedback(),
             currentFrame_.width, currentFrame_.height));
         return;
@@ -183,6 +189,8 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
         auto wave = makeTrebleModulatedCenteredSpiroMilkdropWave(
             currentSound_, preset_.feedback(),
             currentFrame_.width, currentFrame_.height);
+        if (preset_.loaded())
+            milkdrop_wave_style::apply(wave, preset_.feedback(), currentSound_);
         // Optional diagnostics: confirms whether a black window is caused
         // by an actual silent/zero-alpha waveform or by GPU rendering.
         static const bool trace = std::getenv("MILKDROPVK_TRACE_WAVE") != nullptr;
@@ -201,22 +209,23 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
         return;
     }
     if (preset_.loaded() && preset_.feedback().waveMode == 4) {
-        renderer.drawWaves(makeDerivativeMilkdropWave(
+        drawNative(makeDerivativeMilkdropWave(
             currentSound_, preset_.feedback(), currentFrame_.width));
         return;
     }
     if (preset_.loaded() && preset_.feedback().waveMode == 5) {
-        renderer.drawWaves(makeExplosiveHashMilkdropWave(
+        drawNative(makeExplosiveHashMilkdropWave(
             currentSound_, preset_.feedback(), currentFrame_.timeSeconds,
             currentFrame_.width, currentFrame_.height));
         return;
     }
     if (preset_.loaded() && preset_.feedback().waveMode == 6) {
-        renderer.drawWaves(makeLineMilkdropWave(currentSound_, preset_.feedback()));
+        drawNative(makeLineMilkdropWave(currentSound_, preset_.feedback()));
         return;
     }
     if (preset_.loaded() && preset_.feedback().waveMode == 7) {
-        const auto stereo = makeDoubleLineMilkdropWave(currentSound_, preset_.feedback());
+        auto stereo = makeDoubleLineMilkdropWave(currentSound_, preset_.feedback());
+        milkdrop_wave_style::apply(stereo.vertices, preset_.feedback(), currentSound_);
         renderer.drawWaveStrips(stereo.vertices, stereo.secondStripStart);
         return;
     }
@@ -282,7 +291,7 @@ void MilkdropRuntime::renderRawWaveform(IRenderer& renderer) {
         wave.push_back(v);
     }
 
-    renderer.drawWaves(wave);
+    drawNative(wave);
 }
 
 void MilkdropRuntime::renderSmoothedWaveform(IRenderer& renderer) {

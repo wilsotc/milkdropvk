@@ -53,7 +53,7 @@ std::string baseName(const std::string& key) {
 bool isParameter(const std::string& s) {
     static const std::string names[] = {"zoom", "zoomexp", "rot", "decay", "gamma",
         "blur1_min", "blur1_max", "blur2_min", "blur2_max",
-        "blur3_min", "blur3_max", "blur1_edge_darken", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "tex_wrap", "darken_center", "invert", "brighten", "darken", "solarize",
+        "blur3_min", "blur3_max", "blur1_edge_darken", "echo_alpha", "echo_zoom", "echo_orient", "dx", "dy", "cx", "cy", "sx", "sy", "warp", "wave_r", "wave_g", "wave_b", "wave_a", "wave_x", "wave_y", "wave_scale", "wave_smoothing", "wave_mode", "wave_mystery", "wave_usedots", "wave_additive", "wave_thick", "wave_brighten", "tex_wrap", "darken_center", "invert", "brighten", "darken", "solarize",
         "ob_size", "ob_r", "ob_g", "ob_b", "ob_a",
         "ib_size", "ib_r", "ib_g", "ib_b", "ib_a",
         "mv_x", "mv_y", "mv_dx", "mv_dy", "mv_l", "mv_r", "mv_g", "mv_b", "mv_a", "mv_enabled"};
@@ -216,6 +216,7 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             {"wave_usedots", defaults.waveDots ? 1.0 : 0.0},
             {"wave_additive", defaults.waveAdditive ? 1.0 : 0.0},
             {"wave_thick", defaults.waveThick ? 1.0 : 0.0},
+            {"wave_brighten", defaults.waveBrighten ? 1.0 : 0.0},
             {"tex_wrap", defaults.texWrap ? 1.0 : 0.0},
             {"darken_center", defaults.darkenCenter ? 1.0 : 0.0},
             {"invert", defaults.invert ? 1.0 : 0.0},
@@ -353,6 +354,28 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
             key.starts_with("wave_") || key.starts_with("shape_")) {
             // 'wave_r' and related static params are recognized below.
             if (!isParameter(key)) { ++skippedShaders; continue; }
+        }
+        // Common 2.25c native-wave controls are not anonymous metadata.
+        // wave_brighten is the exception: EEL may override it every frame.
+        if (key == "bmodwavealphabyvolume" || key == "fmodwavealphastart" ||
+            key == "fmodwavealphaend" || key == "bmaximizewavecolor" ||
+            key == "bredbluestereo" || key == "frating") {
+            char* end = nullptr;
+            const double numeric = std::strtod(val.c_str(), &end);
+            if (end == val.c_str() || !trim(end).empty() || !std::isfinite(numeric) ||
+                ((key == "fmodwavealphastart" || key == "fmodwavealphaend") &&
+                 std::abs(numeric) > std::numeric_limits<float>::max())) {
+                error = "Invalid static value for " + key + " at line " + std::to_string(lineNumber);
+                return false;
+            }
+            if (key == "bmodwavealphabyvolume") candidate.feedback_.waveAlphaByVolume = numeric != 0;
+            else if (key == "fmodwavealphastart") candidate.feedback_.waveAlphaStart = static_cast<float>(numeric);
+            else if (key == "fmodwavealphaend") candidate.feedback_.waveAlphaEnd = static_cast<float>(numeric);
+            else if (key == "bmaximizewavecolor") vars["wave_brighten"] = numeric != 0 ? 1.0 : 0.0;
+            else if (key == "bredbluestereo" && numeric != 0)
+                candidate.warnings_.push_back("red-blue stereo presentation unsupported (bRedBlueStereo=1)");
+            // fRating is playlist metadata, not a render setting.
+            continue;
         }
         // These settings are static, not registered per-frame EEL variables.
         // Keep their names independent of user-defined EEL variables.
@@ -662,6 +685,7 @@ void PresetScript::refreshFeedback() {
     feedback_.waveDots = get("wave_usedots") > 0.5;
     feedback_.waveAdditive = get("wave_additive") > 0.5;
     feedback_.waveThick = get("wave_thick") > 0.5;
+    feedback_.waveBrighten = get("wave_brighten") > 0.5;
     feedback_.texWrap = get("tex_wrap") > 0.5;
     // Original DrawSprites tests this value for nonzero.
     feedback_.darkenCenter = get("darken_center") != 0.0;

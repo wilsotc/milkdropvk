@@ -115,6 +115,35 @@ int main() {
     assert(near(hue.feedback().classicHueAmount,0));
     assert(!hue.loadText("[preset00]\nfShader=invalid\n",error));
 
+    // The original preset pack supplies these on nearly every preset. Only
+    // red-blue stereo=1 remains a deliberate, diagnosed limitation.
+    PresetScript nativeStyle;
+    assert(nativeStyle.loadText(
+        "[preset00]\nfRating=4\nbRedBlueStereo=0\n"
+        "bModWaveAlphaByVolume=1\nfModWaveAlphaStart=0.5\n"
+        "fModWaveAlphaEnd=1.5\nbMaximizeWaveColor=1\n"
+        "per_frame_1=wave_brighten=above(time,2);\n", error));
+    assert(nativeStyle.warnings().empty());
+    assert(nativeStyle.feedback().waveAlphaByVolume);
+    assert(near(nativeStyle.feedback().waveAlphaStart, 0.5));
+    assert(near(nativeStyle.feedback().waveAlphaEnd, 1.5));
+    frame.timeSeconds = 1;
+    nativeStyle.update(frame, sound);
+    assert(!nativeStyle.feedback().waveBrighten);
+    frame.timeSeconds = 3;
+    nativeStyle.update(frame, sound);
+    assert(nativeStyle.feedback().waveBrighten);
+    assert(nativeStyle.loadText("[preset00]\n", error));
+    assert(nativeStyle.feedback().waveBrighten);
+    assert(!nativeStyle.feedback().waveAlphaByVolume);
+    assert(near(nativeStyle.feedback().waveAlphaStart, 0.75));
+    assert(near(nativeStyle.feedback().waveAlphaEnd, 0.95));
+    assert(nativeStyle.loadText("[preset00]\nbRedBlueStereo=1\n", error));
+    assert(nativeStyle.warnings().size() == 1);
+    assert(nativeStyle.warnings()[0].find("red-blue stereo") != std::string::npos);
+    assert(!nativeStyle.loadText("[preset00]\nfModWaveAlphaEnd=invalid\n",error));
+    assert(!nativeStyle.loadText("[preset00]\nfModWaveAlphaStart=1e200\n",error));
+
     PresetScript bad;
     assert(!bad.loadText("foo=bar", error));
     assert(!bad.loaded());

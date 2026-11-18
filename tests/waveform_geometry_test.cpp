@@ -1,4 +1,5 @@
 #include "milkdrop/waveform_geometry.h"
+#include "milkdrop/native_wave_style.h"
 #include "renderer/wave_strip_plan.h"
 #include <cassert>
 #include <cmath>
@@ -392,6 +393,54 @@ int main() {
     auto largeHash = makeExplosiveHashMilkdropWave(
         SoundInfo{}, explosivePreset, 0.0, 2560, 1440);
     assert(std::abs(largeHash.front().a - 0.075f) < 1e-6f);
+
+    // Native-wave normalization is independent of geometry and custom waves.
+    PresetFeedback styled{};
+    styled.waveMode = 6;
+    styled.waveR = 0.2f; styled.waveG = 0.4f; styled.waveB = 0.1f;
+    styled.waveA = 0.6f;
+    styled.waveBrighten = true;
+    styled.waveAlphaByVolume = true;
+    styled.waveAlphaStart = 0.5f;
+    styled.waveAlphaEnd = 1.0f;
+    SoundInfo beat{};
+    beat.hasRelativeBeat = true;
+    for (auto& channel : beat.beatImmediate)
+        for (float& band : channel) band = 0.75f;
+    assert(std::abs(milkdrop_wave_style::relativeVolume(beat) - 0.74925f) < 1e-6f);
+    std::vector<WaveVertex> styledLine{{0,0,0.2f,0.4f,0.1f,0.6f}};
+    milkdrop_wave_style::apply(styledLine,styled,beat);
+    assert(std::abs(styledLine[0].r - 0.5f) < 1e-6f);
+    assert(std::abs(styledLine[0].g - 1.0f) < 1e-6f);
+    assert(std::abs(styledLine[0].b - 0.25f) < 1e-6f);
+    assert(std::abs(styledLine[0].a - 0.6f * 0.4985f) < 1e-6f);
+    // Silence suppresses alpha, while music above end fully restores it.
+    milkdrop_wave_style::apply(styledLine,styled,SoundInfo{});
+    assert(styledLine[0].a == 0.0f);
+    for (auto& channel : beat.beatImmediate)
+        for (float& band : channel) band = 2.0f;
+    assert(milkdrop_wave_style::opacityFactor(styled,beat) == 1.0f);
+    styled.waveMode = 1;
+    styledLine[0].a = 0.6f;
+    milkdrop_wave_style::apply(styledLine,styled,beat);
+    assert(std::abs(styledLine[0].a - 0.75f) < 1e-6f);
+    styled.waveMode = 3;
+    styledLine[0].a = 0.12f; // mode-3 replacement already supplied by geometry
+    milkdrop_wave_style::apply(styledLine,styled,beat);
+    assert(std::abs(styledLine[0].a - 0.12f) < 1e-6f);
+    styled.waveAlphaByVolume = false;
+    styled.waveBrighten = false;
+    styledLine[0] = WaveVertex{0,0,0.2f,0.4f,0.1f,0.6f};
+    milkdrop_wave_style::apply(styledLine,styled,SoundInfo{});
+    assert(std::abs(styledLine[0].r - 0.2f) < 1e-6f);
+    assert(std::abs(styledLine[0].a - 0.6f) < 1e-6f);
+    // Degenerate and inverted thresholds must not divide by zero.
+    styled.waveAlphaByVolume = true;
+    styled.waveAlphaStart = styled.waveAlphaEnd = 0.7f;
+    assert(milkdrop_wave_style::opacityFactor(styled,SoundInfo{}) == 0.0f);
+    assert(milkdrop_wave_style::opacityFactor(styled,beat) == 1.0f);
+    styled.waveAlphaStart = 1.0f; styled.waveAlphaEnd = 0.0f;
+    assert(milkdrop_wave_style::opacityFactor(styled,SoundInfo{}) == 1.0f);
 
     std::cout << "waveform_geometry_test passed\n";
 }
