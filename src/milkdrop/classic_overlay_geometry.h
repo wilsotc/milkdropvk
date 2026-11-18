@@ -83,13 +83,52 @@ inline void stroke(std::vector<ShapeVertex>& out, WarpUvPoint from,
     const auto b1 = vertex((bx+px)/w, (by+py)/h, r,g,b,a);
     out.insert(out.end(), {a0, a1, b0, b0, a1, b1});
 }
+inline bool motionVisible(const PresetFeedback& p, const FrameInfo& frame) {
+    return p.mvA >= 0.001f && p.mvX >= 1.0f && p.mvY >= 1.0f &&
+           frame.width > 0 && frame.height > 0;
+}
+
+// Reconstruct the four local UVs from the same row-major triangle list
+// submitted for warp. MilkDrop's motion vectors use bilinear interpolation
+// of the grid, even though the rasterized warp uses triangles.
+inline WarpUvPoint sampleMotionGrid(WarpUvPoint pos, const WarpUvParameters& warp,
+                                    const std::vector<WarpMeshVertex>& mesh,
+                                    unsigned cols, unsigned rows) {
+    cols = std::clamp(cols, 2u, 128u);
+    rows = std::clamp(rows, 2u, 96u);
+    const double x = std::clamp(pos.u, 0.0, 1.0) * cols;
+    const double y = std::clamp(pos.v, 0.0, 1.0) * rows;
+    const auto ix = std::min(static_cast<unsigned>(x), cols - 1);
+    const auto iy = std::min(static_cast<unsigned>(y), rows - 1);
+    const double fx = x - ix, fy = y - iy;
+    const bool local = mesh.size() == std::size_t(cols) * rows * 6;
+    const std::size_t first = (std::size_t(iy) * cols + ix) * 6;
+    auto corner = [&](unsigned dx, unsigned dy, unsigned offset) {
+        auto uv = warpUvGlobal({double(ix + dx) / cols, double(iy + dy) / rows}, warp);
+        if (local) {
+            uv.u += mesh[first + offset].du;
+            uv.v += mesh[first + offset].dv;
+        }
+        return uv;
+    };
+    const auto a = corner(0,0,0), b = corner(1,0,1);
+    const auto c = corner(0,1,2), d = corner(1,1,5);
+    const auto blend = [&](double a, double b, double c, double d) {
+        return std::lerp(std::lerp(a,b,fx), std::lerp(c,d,fx), fy);
+    };
+    return {blend(a.u,b.u,c.u,d.u), blend(a.v,b.v,c.v,d.v)};
+}
+
 inline std::vector<ShapeVertex> motionVectors(
-    const PresetFeedback& p, const FrameInfo& frame, const SoundInfo& sound) {
+    const PresetFeedback& p, const FrameInfo& frame, const SoundInfo& sound,
+    const std::vector<WarpMeshVertex>& mesh = {}, unsigned meshCols = 64,
+    unsigned meshRows = 48) {
     std::vector<ShapeVertex> out;
-    if (p.mvA <= 0.0f || p.mvX <= 0.0f || p.mvY <= 0.0f ||
-        frame.width == 0 || frame.height == 0) return out;
-    const unsigned cols = std::min(64u, static_cast<unsigned>(std::ceil(p.mvX)));
-    const unsigned rows = std::min(48u, static_cast<unsigned>(std::ceil(p.mvY)));
+    if (!motionVisible(p, frame)) return out;
+    const double countX = std::clamp(double(p.mvX), 1.0, 64.0);
+    const double countY = std::clamp(double(p.mvY), 1.0, 48.0);
+    const unsigned cols = static_cast<unsigned>(countX);
+    const unsigned rows = static_cast<unsigned>(countY);
     out.reserve(std::size_t(cols) * rows * 6);
     WarpUvParameters warp{};
     warp.time = frame.timeSeconds;
@@ -101,25 +140,25 @@ inline std::vector<ShapeVertex> motionVectors(
         (double(sound.avg[0][0]) + sound.avg[1][0]), 0.0, 1.0);
     warp.audioMid = std::clamp(2.5 *
         (double(sound.avg[0][1]) + sound.avg[1][1]), 0.0, 1.0);
+    const double minLength = 1.0 / frame.width;
     for (unsigned j = 0; j < rows; ++j) {
-        const float rowAlpha = std::min(1.0f, p.mvY - float(j));
         for (unsigned i = 0; i < cols; ++i) {
-            const float colAlpha = std::min(1.0f, p.mvX - float(i));
-            const float alpha = p.mvA * rowAlpha * colAlpha;
-            if (alpha <= 0.0f) continue;
-            const WarpUvPoint pos{(double(i) + 0.5) / cols + p.mvDX,
-                                  (double(j) + 0.5) / rows + p.mvDY};
-            if (pos.u < 0.0 || pos.u > 1.0 || pos.v < 0.0 || pos.v > 1.0)
-                continue;
-            // The feedback sampler is a backward UV map. Its inverse delta
-            // points along the apparent forward screen motion. The actual
-            // GPU per-pixel mesh correction is NOT included in this first
-            // classic motion-vector implementation (see documentation).
-            const auto sampled = warpUvGlobal(pos, warp);
-            const double dx = std::clamp((pos.u - sampled.u) * double(p.mvL), -0.5, 0.5);
-            const double dy = std::clamp((pos.v - sampled.v) * double(p.mvL), -0.5, 0.5);
+            // Reference grid is bottom-up; Vulkan feedback UVs are top-down.
+            // Fractional counts change spacing, not alpha. Exclude the edges.
+            const WarpUvPoint pos{(double(i) + 0.25) / (countX - 0.75) + p.mvDX,
+                1.0 - (double(j) + 0.25) / (countY - 0.75) + p.mvDY};
+            if (pos.u <= 0.0001 || pos.u >= 0.9999 ||
+                pos.v <= 0.0001 || pos.v >= 0.9999) continue;
+            const auto sampled = sampleMotionGrid(pos, warp, mesh, meshCols, meshRows);
+            // The reference draws from the anchor toward the *source* UV,
+            // not the inverse delta. Do not clamp or wrap the endpoint.
+            double dx = (sampled.u - pos.u) * p.mvL;
+            double dy = (sampled.v - pos.v) * p.mvL;
+            const double len = std::hypot(dx, dy);
+            if (len <= 1e-8) { dx = minLength; dy = -minLength; }
+            else if (len < minLength) { dx *= minLength / len; dy *= minLength / len; }
             stroke(out, pos, {pos.u + dx, pos.v + dy}, frame,
-                   p.mvR, p.mvG, p.mvB, alpha);
+                   p.mvR, p.mvG, p.mvB, p.mvA);
         }
     }
     return out;

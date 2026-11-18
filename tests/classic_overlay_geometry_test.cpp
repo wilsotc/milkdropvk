@@ -65,12 +65,12 @@ int main() {
     p.zoom = 1.0f; p.rot = 0.0f;
     p.mvX = 4; p.mvY = 3; p.mvA = 1;
     auto vectors = classic_overlay::motionVectors(p, frame, quiet);
-    assert(vectors.size() == 4u*3u*6u);
+    assert(vectors.size() == 3u*2u*6u);
     const auto firstX = vectors[0].x;
     p.mvDX = 0.1f;
     auto shifted = classic_overlay::motionVectors(p, frame, quiet);
     assert(near(shifted[0].x-firstX, 0.2));
-    // Displacement is derived from the inverse of the sampled warp, and is
+    // Displacement is derived from the reverse sampling direction of the warp, and is
     // disabled by mv_l=0 without disabling the visible one-pixel marker.
     p.mvDX = 0;
     p.dx = 0.1f; p.mvL = 1.0f;
@@ -78,18 +78,48 @@ int main() {
     auto marker = p; marker.mvL = 0.0f;
     const auto dots = classic_overlay::motionVectors(marker, frame, quiet);
     assert(moving.size() == dots.size());
-    assert(moving[2].x < dots[2].x - 0.1f);
+    assert(moving[2].x > dots[2].x + 0.1f);
     // Independent quads cannot join adjacent vectors as LINE_STRIP would.
     assert(near(moving[0].a, 1.0));
     p.mvX = 3.5f; p.mvY = 2.5f; p.dx = 0;
     auto fractional = classic_overlay::motionVectors(p, frame, quiet);
-    assert(fractional.size() == 4u*3u*6u);
-    assert(near(fractional[18].a, 0.5));
-    assert(near(fractional.back().a, 0.25));
+    assert(fractional.size() == 3u*2u*6u);
+    assert(near(fractional[18].a, 1.0));
+    assert(near(fractional.back().a, 1.0));
+    assert(near((fractional[0].x + fractional[1].x)*0.5, 2*0.25/2.75-1));
     p.mvX = 64; p.mvY = 48;
     const auto maxVectors = classic_overlay::motionVectors(p, frame, quiet);
-    assert(maxVectors.size() == 64u*48u*6u);
+    assert(maxVectors.size() == 63u*47u*6u);
     assert(maxVectors.size() + 48 + 192 < 32768u); // VkRenderer shape buffer
+
+    // A deliberately non-affine field exercises all four bilinear weights.
+    WarpUvParameters identity{};
+    identity.zoom = 1; identity.rotation = 0;
+    std::vector<WarpMeshVertex> grid(2u*2u*6u);
+    grid[5].du = 0.4f; grid[5].dv = -0.2f;
+    auto sample = classic_overlay::sampleMotionGrid({0.25,0.25}, identity, grid, 2, 2);
+    assert(near(sample.u, 0.35) && near(sample.v, 0.20));
+    auto edge = classic_overlay::sampleMotionGrid({1,1}, identity, grid, 2, 2);
+    assert(near(edge.u, 1) && near(edge.v, 1));
+    PresetScript local;
+    std::string localError;
+    assert(local.loadText("[preset00]\nzoom=1\nrot=0\nwarp=0\nmv_x=2.5\nmv_y=1.25\nmv_a=1\nper_pixel_1=dx=0.16*(2*x-1);\n", localError));
+    local.update(frame, quiet);
+    auto localMesh = local.buildWarpMesh(frame, quiet, 8, 6);
+    auto localVectors = classic_overlay::motionVectors(local.feedback(), frame, quiet, localMesh, 8, 6);
+    assert(localVectors.size() == 12);
+    assert(near((localVectors[0].x+localVectors[1].x)*0.5, 2.0/7-1));
+    assert(near((localVectors[2].x+localVectors[5].x)*0.5, 2*(1.0/7-0.16*5.0/7)-1));
+    assert(near((localVectors[8].x+localVectors[11].x)*0.5, 2*(5.0/7+0.16*3.0/7)-1));
+    auto globalOnly = classic_overlay::motionVectors(local.feedback(), frame, quiet);
+    assert(std::abs(globalOnly[2].x-localVectors[2].x) > 0.2);
+    p.mvX = 1; p.mvY = 1;
+    assert(classic_overlay::motionVectors(p, frame, quiet).empty());
+    p.mvX = 1.25; p.mvY = 1.25;
+    auto single = classic_overlay::motionVectors(p, frame, quiet);
+    assert(single.size() == 6);
+    assert(near((single[0].x+single[1].x)*0.5, 0));
+    assert(near((single[0].y+single[1].y)*0.5, 0));
 
     // Every render parameter resets to its preset base before each frame.
     PresetScript script;
@@ -111,7 +141,7 @@ per_frame_1=ob_a=above(time,1);ib_size=0.04+0.02*above(time,1);mv_a=above(time,1
     assert(near(script.feedback().outerBorderA, 1.0));
     assert(near(script.feedback().innerBorderSize, 0.06));
     assert(near(script.feedback().mvL, 3.0));
-    assert(classic_overlay::motionVectors(script.feedback(), frame, quiet).size() == 36);
+    assert(classic_overlay::motionVectors(script.feedback(), frame, quiet).size() == 12);
     frame.timeSeconds = 0;
     script.update(frame, quiet);
     assert(near(script.feedback().outerBorderA, 0.0));

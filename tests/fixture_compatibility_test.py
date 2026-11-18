@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import fixture_compatibility as compat
 import check_augmentation_order as augmentation
 import check_center_darkening as center_darkening
+import check_motion_field as motion_field
 
 
 class FixtureCompatibilityTests(unittest.TestCase):
@@ -110,6 +111,21 @@ class FixtureCompatibilityTests(unittest.TestCase):
             self.assertIn(token, script)
         self.assertLess(script.index('preset_.customShapeGeometry('),
                         script.index('preset_.customWaveGeometry('))
+
+    def test_motion_field_capture_checker(self):
+        w, h = 1600, 900
+        def capture(intervals):
+            data = bytearray(w*h*3)
+            for lo, hi in intervals:
+                for x in range(int(w*lo),int(w*hi)):
+                    data[(h//2*w+x)*3+1]=255
+            return w,h,bytes(data)
+        control=capture(((1/7,1/7+0.002),(5/7,5/7+0.002)))
+        correct=capture(((0.0286,1/7),(5/7,0.783)))
+        reversed_field=capture(((1/7,0.257),(0.646,5/7)))
+        self.assertTrue(all(motion_field.check(control,correct,correct).values()))
+        self.assertFalse(motion_field.check(control,correct,reversed_field)['CPU mesh: both local displacements'])
+        self.assertFalse(motion_field.check(correct,correct,correct)['control has no long trails'])
 
     def test_augmentation_capture_checker(self):
         w, h = 160, 100

@@ -72,8 +72,8 @@ int main(int argc, char** argv) {
         }
         const auto centerGeometry = classic_overlay::centerDarkening(f, frame);
         const auto borderGeometry = classic_overlay::borders(f);
-        const auto motionGeometry = classic_overlay::motionVectors(f, frame, silence);
         const auto mesh = script.buildWarpMesh(frame, silence, 8, 6);
+        const auto motionGeometry = classic_overlay::motionVectors(f, frame, silence, mesh, 8, 6);
         double maxMeshOffset = 0.0;
         for (const auto& v : mesh)
             maxMeshOffset = std::max(maxMeshOffset, std::hypot(double(v.du), double(v.dv)));

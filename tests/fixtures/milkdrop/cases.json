@@ -944,7 +944,7 @@
         },
         "probe": {
           "borderVertexCount": 0,
-          "motionVertexCount": 72
+          "motionVertexCount": 36
         }
       },
       "rendering_status": "not_verified",
@@ -963,7 +963,7 @@
         },
         "probe": {
           "borderVertexCount": 0,
-          "motionVertexCount": 72
+          "motionVertexCount": 36
         }
       },
       "rendering_status": "not_verified",
@@ -982,7 +982,7 @@
         },
         "probe": {
           "borderVertexCount": 0,
-          "motionVertexCount": 72
+          "motionVertexCount": 36
         }
       },
       "rendering_status": "not_verified",
@@ -1001,7 +1001,7 @@
         },
         "probe": {
           "borderVertexCount": 0,
-          "motionVertexCount": 72
+          "motionVertexCount": 36
         }
       },
       "rendering_status": "not_verified",
@@ -1020,7 +1020,7 @@
         },
         "probe": {
           "borderVertexCount": 0,
-          "motionVertexCount": 72
+          "motionVertexCount": 36
         }
       },
       "rendering_status": "not_verified",
@@ -1068,7 +1068,7 @@
           "mvY": 3
         },
         "probe": {
-          "motionVertexCount": 72
+          "motionVertexCount": 36
         }
       },
       "rendering_status": "not_verified"
@@ -3542,7 +3542,7 @@
           "mvY": 3
         },
         "probe": {
-          "motionVertexCount": 72,
+          "motionVertexCount": 36,
           "borderVertexCount": 0,
           "customShapeVertexCount": 0,
           "customWaveStripCount": 0
@@ -3563,7 +3563,7 @@
           "mvY": 3
         },
         "probe": {
-          "motionVertexCount": 72,
+          "motionVertexCount": 36,
           "borderVertexCount": 0,
           "customShapeVertexCount": 0,
           "customWaveStripCount": 0
@@ -3709,6 +3709,51 @@
             }
           }
         ]
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_local_control.milk",
+      "preset": "motion_local_control.milk",
+      "feature": "Local motion-vector field",
+      "notes": "Identity authored warp isolates pre-warp geometry from subsequent displacement.",
+      "semantic_expectations": {
+        "feedback": {
+          "mvX": 2.5,
+          "mvY": 1.25
+        },
+        "probe": {
+          "motionVertexCount": 12,
+          "customShaderWarp": true,
+          "hasPerPixel": false,
+          "hasGpuWarp": false,
+          "meshMaxOffset": 0
+        }
+      },
+      "rendering_status": "not_verified"
+    },
+    {
+      "group": "augmentations",
+      "path": "tests/fixtures/milkdrop/augmentations/motion_local_field.milk",
+      "preset": "motion_local_field.milk",
+      "feature": "Local motion-vector field",
+      "notes": "Identity authored warp isolates pre-warp geometry from subsequent displacement.",
+      "semantic_expectations": {
+        "feedback": {
+          "mvX": 2.5,
+          "mvY": 1.25
+        },
+        "probe": {
+          "motionVertexCount": 12,
+          "customShaderWarp": true,
+          "hasPerPixel": true,
+          "hasGpuWarp": true,
+          "meshMaxOffset": {
+            "min": 0.159,
+            "max": 0.161
+          }
+        }
       },
       "rendering_status": "not_verified"
     }

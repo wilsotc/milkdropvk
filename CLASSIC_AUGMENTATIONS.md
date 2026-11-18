@@ -12,22 +12,30 @@ recursive feedback render target, so these features persist and move as
 later frames sample the feedback image. They do **not** run in the
 presentation-only gamma/echo/color-filter pass.
 
-Motion vectors use 1-pixel screen-space quads, one per grid point, and
-show the inverse of the global feedback UV mapping (with preset zoom,
-rotation, translation, scale, warp and analyzed bass/mids). Grid counts
-are clamped to 64×48; fractions fade the last row/column. `mv_dx/y`
-offset the placement grid, and `mv_l` controls trail length; zero length
-is a tiny visible mark, not an invisible line. The Vulkan shape buffer
-is enlarged so a full 64×48 grid cannot be truncated.
+Motion vectors use one-pixel screen-space quads, one per visible grid
+anchor. The original `DrawMotionVectors`/`ReversePropagatePoint`
+([reference source](https://github.com/WACUP/vis_milk2/blob/master/vis_milk2/milkdropfs.cpp))
+uses the integer portion of the counts (bounded by 64×48), with fractional
+counts changing spacing rather than opacity. Anchors strictly inside the
+canvas are drawn; the last row/column at an integer count touches the edge
+and is skipped. `mv_dx/y` offset the grid (converted to top-down UV), and
+`mv_l` scales the reverse-propagated source-UV delta. A zero-length trail
+still gets a minimal marker. The warp field is bilinearly sampled at the
+four surrounding mesh nodes, including per-pixel EEL offsets and the
+configured mesh resolution and offset limit.
 
-## Current scope limitation
+## Current scope limitations
 
-The visualized trails use **global** warp parameters only. They do not yet
-sample the additional `per_pixel_N` CPU/GPU warp mesh displacement or
-interactive Q/E/A/D manual offsets. Accordingly, motion-vector orientation
-may differ from the actual flow field for custom spatial warp presets;
-this remains a follow-up issue. The present fixture suite validates
-parameter semantics and generated CPU triangles, not Vulkan output.
+Motion vectors use a CPU evaluation of the existing EEL vertex warp when
+visible, reusing the upload mesh on the CPU fallback path. The GPU warp
+remains active where supported; its CPU mirror can introduce small numeric
+differences and extra CPU work for presets with motion vectors enabled.
+Disabled vectors incur no additional mesh evaluation. This follows the
+reference's bilinear lookup rather than the triangle interpolation used by
+our actual warp fragments. The current global warp formula is still an
+approximation of the original transform. Interactive manual offsets and
+arbitrary authored fragment UV changes are not represented. The renderer
+uses one-pixel quads instead of the D3D9 line rasterizer.
 
 ## Regression and visual tests
 
@@ -55,7 +63,7 @@ draws motion vectors into the old feedback texture before warp, then draws
 custom shapes, custom waves, the native wave and classic sprites/borders into
 the new feedback texture. MilkDropVK now follows this order for its existing
 layers. Center darkening is drawn after the native waveform and before borders.
-Exact motion-vector geometry remains separate compatibility work; blur scheduling is unchanged.
+Motion-vector geometry uses the local EEL mesh; blur scheduling is unchanged.
 
 A compatible LOAD render pass preserves old feedback while drawing untextured
 motion vectors. It binds the opposite feedback image so the active attachment

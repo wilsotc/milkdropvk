@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <vector>
+#include <utility>
 
 bool MilkdropRuntime::initialize(IRenderer& renderer) {
     renderer_ = &renderer;
@@ -57,6 +58,7 @@ void MilkdropRuntime::toggleWarpMeshDiagnostics() {
 }
 
 void MilkdropRuntime::render(IRenderer& renderer) {
+    std::vector<WarpMeshVertex> motionMesh;
     if (preset_.loaded()) {
         renderer.setPresetFeedback(preset_.feedback());
         renderer.setPresetPixelShaders(activePixelShaders_);
@@ -66,6 +68,7 @@ void MilkdropRuntime::render(IRenderer& renderer) {
             // GPU vertex shader is the normal fast path: no per-node CPU
             // variable maps or triangle vertex uploads each frame.
             bool gpuSubmitted = false;
+            const bool needsMotionMesh = classic_overlay::motionVisible(preset_.feedback(), currentFrame_);
             // Force a CPU reference run for A/B comparisons and debugging.
             const bool forceCpu = std::getenv("MILKDROPVK_FORCE_CPU_MESH") != nullptr;
             if (!forceCpu && preset_.hasGpuWarp()) {
@@ -73,21 +76,23 @@ void MilkdropRuntime::render(IRenderer& renderer) {
                                                         meshRows_, meshOffsetLimit_);
                 if (renderer.drawGpuWarpMesh(gpu)) {
                     gpuSubmitted = true;
-                    // Expensive CPU reference check only when explicitly enabled,
-                    // and only every 120 frames. Never needed for rendering.
-                    if (meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0) {
+                    // Motion vectors need the local field even on the GPU path.
+                    // Evaluate once and reuse for optional diagnostics.
+                    const bool diagnosticFrame = meshDiagnostics_ && currentFrame_.frameIndex % 120 == 0;
+                    if (needsMotionMesh || diagnosticFrame) {
                         WarpMeshDiagnostics stats;
                         const auto begin = std::chrono::steady_clock::now();
-                        (void)preset_.buildWarpMesh(currentFrame_, currentSound_,
-                            meshCols_, meshRows_, &stats, meshOffsetLimit_);
+                        auto mesh = preset_.buildWarpMesh(currentFrame_, currentSound_,
+                            meshCols_, meshRows_, diagnosticFrame ? &stats : nullptr, meshOffsetLimit_);
+                        if (needsMotionMesh) motionMesh = std::move(mesh);
                         const auto ms = std::chrono::duration<double, std::milli>(
                             std::chrono::steady_clock::now() - begin).count();
-                        std::cerr << "[mesh] GPU active; CPU reference=" << ms
+                        if (diagnosticFrame) std::cerr << "[mesh] GPU active; CPU reference=" << ms
                                   << "ms nodes=" << stats.evaluatedNodes
                                   << " outside=" << stats.outsideUvNodes
                                   << " reversed=" << stats.reversedTriangles << '\n';
                     }
-                    // CPU reference path is skipped for this frame.
+                    // The actual warp still uses the GPU vertex shader.
                 }
             }
             if (!gpuSubmitted) {
@@ -108,11 +113,13 @@ void MilkdropRuntime::render(IRenderer& renderer) {
                               << " maxOffset=" << stats.maximumOffset << '\n';
                 }
                 renderer.drawWarpMesh(mesh);
+                if (needsMotionMesh) motionMesh = std::move(mesh);
             }
         }
     }
     if (preset_.loaded()) {
-        auto motion = classic_overlay::motionVectors(preset_.feedback(), currentFrame_, currentSound_);
+        auto motion = classic_overlay::motionVectors(preset_.feedback(), currentFrame_, currentSound_,
+                                                      motionMesh, meshCols_, meshRows_);
         if (!motion.empty()) renderer.drawShapes(motion, ShapeLayer::Motion);
         auto customShapes = preset_.customShapeGeometry(currentFrame_);
         if (!customShapes.empty()) renderer.drawShapes(customShapes, ShapeLayer::Custom);
