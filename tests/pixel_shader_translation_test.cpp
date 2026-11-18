@@ -49,6 +49,26 @@ int main() {
     assert(warp.glsl.find("globalWarpUV(vUV) + vUVOffset") != std::string::npos);
     assert(warp.glsl.find("vec3 c = md_tex2D(sampler_main, uv).xyz") != std::string::npos);
     assert(warp.glsl.find("outColor=vec4(clamp(ret") != std::string::npos);
+    // Geiss documents composite-only overbrightening (ret *= 1.8), whereas
+    // recursive warp always writes to an eight-bit clamped feedback canvas.
+    const auto overbrightComposite = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { ret = tex2D(sampler_main, uv).xyz; ret *= 1.8; }");
+    assert(overbrightComposite.supported);
+    assert(overbrightComposite.glsl.find("#include \"hdr_present.glsl\"") != std::string::npos);
+    assert(overbrightComposite.glsl.find("outColor=vec4(mdPresentColor(ret)") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(overbrightComposite.glsl, "geiss_hdr_overbright");
+#endif
+
+    const auto remainder = milkdrop_shader::translate(Stage::Composite,
+        "shader_body { float r = fmod(-1.5, 1.0); ret = float3(r + 0.5, fmod(float2(-1.5, 1.5), 1.0) + 0.5); }");
+    assert(remainder.supported);
+    assert(remainder.glsl.find("md_fmod(-1.5, 1.0)") != std::string::npos);
+    assert(remainder.glsl.find("x - y * trunc(x / y)") != std::string::npos);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(remainder.glsl, "hlsl_signed_remainder");
+#endif
+
     // Real-world MilkDrop presets split a single HLSL assignment across
     // comp_N lines. `lerp` was already supported, but the RHS regex
     // rejected newlines even though the statement parser counted parentheses.

@@ -30,7 +30,7 @@ by default, preserving existing behavior.
   The current simple waveform honors positioning, scale and smoothing.
 - `per_frame_init_N` executes once on load; `per_frame_N` evaluates every
   frame, in numeric order. Render parameters reset to their static/init
-  defaults every frame, while user variables such as `q1..q32` persist.
+  defaults every frame, while user-defined variables persist. Original `q1..q32` are reset at the start of each frame to their post-init values, then receive per-frame updates.
 - EEL-like subset: arithmetic `+ - * / % ^`, comparisons, `&&`, `||`,
   `!`, lazy `?:`, assignments including `+=`, `-=`, `*=`, `/=`, `%=`; functions
   `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `abs`, `sqrt`,

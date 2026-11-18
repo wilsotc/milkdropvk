@@ -125,7 +125,7 @@ if(MILKDROPVK_BUILD_SHADERS)
 		add_custom_command(
 			OUTPUT ${SPIRV}
 			COMMAND ${Vulkan_GLSLC_EXECUTABLE} -I${SHADER_DIR} -o ${SPIRV} ${SHADER}
-			DEPENDS ${SHADER} ${SHADER_DIR}/warp_uv_common.glsl ${SHADER_DIR}/uv_stage_common.glsl
+			DEPENDS ${SHADER} ${SHADER_DIR}/warp_uv_common.glsl ${SHADER_DIR}/uv_stage_common.glsl ${SHADER_DIR}/hdr_present.glsl
 			COMMENT "Compiling shader ${SHADER_NAME}"
 			VERBATIM
 		)
@@ -151,6 +151,11 @@ target_compile_options(preset_audit PRIVATE -Wall -Wextra -Wpedantic)
 # Standalone DSP tests need no running audio daemon or graphics device.
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(hdr_present_math_test tests/hdr_present_math_test.cpp)
+    target_include_directories(hdr_present_math_test PRIVATE src)
+    target_compile_options(hdr_present_math_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME hdr_present_math COMMAND hdr_present_math_test)
+
     # The visual-capture harness has pure-Python unit tests. Only register
     # them when Pillow is available; it is optional for the Vulkan app.
     find_package(Python3 QUIET COMPONENTS Interpreter)
@@ -234,6 +239,17 @@ if(BUILD_TESTING)
     target_include_directories(preset_parser_recovery_test PRIVATE src)
     target_compile_options(preset_parser_recovery_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME preset_parser_recovery COMMAND preset_parser_recovery_test)
+
+    add_executable(geiss_225c_profile_test
+        tests/geiss_225c_profile_test.cpp
+        src/milkdrop/preset_script.cpp
+        src/milkdrop/preset_expression.cpp
+        src/milkdrop/preset_warp_mesh.cpp
+        src/milkdrop/preset_gpu_warp.cpp
+        src/milkdrop/preset_audit.cpp)
+    target_include_directories(geiss_225c_profile_test PRIVATE src)
+    target_compile_options(geiss_225c_profile_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME geiss_225c_profile COMMAND geiss_225c_profile_test)
 
     add_executable(preset_compatibility_test
         tests/preset_compatibility_test.cpp

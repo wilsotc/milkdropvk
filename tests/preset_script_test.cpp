@@ -29,7 +29,7 @@ int main() {
     assert(preset.feedback().waveR >= 0 && preset.feedback().waveR <= 1);
     frame.frameIndex++;
     preset.update(frame, sound);
-    assert(near(preset.variable("q1"), 0.05));
+    assert(near(preset.variable("q1"), 0.025)); // q1 resets to its init value on each frame
 
     PresetScript sorted;
     // _2 comes before _10 numerically, independent of file order.

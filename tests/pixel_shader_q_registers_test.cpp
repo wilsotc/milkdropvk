@@ -33,8 +33,9 @@ comp_1=`shader_body { ret=float3(q1,q16,q32); }
     frame.timeSeconds=1.0;
     script.update(frame,sound);
     q=script.shaderQRegisters();
-    assert(close(q[0],0.5f));
-    assert(close(q[31],1.1f));
+    // Geiss resets each q register to its post-init value every frame.
+    assert(close(q[0],0.3f));
+    assert(close(q[31],0.6f));
     assert(!script.pixelShaders().composite.empty());
     assert(script.pixelShaders().composite.find("float q32 = ubo.shaderQ[7].w;") != std::string::npos);
     // Switching presets must not leak old q values.

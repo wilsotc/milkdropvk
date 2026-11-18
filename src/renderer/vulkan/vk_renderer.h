@@ -329,6 +329,10 @@ private:
     std::string presentProbeOutputPath_;
     VkSampler feedbackSampler_ = VK_NULL_HANDLE;
     VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;
+    // HDR is opt-in and affects presentation only; the 2.25c feedback
+    // canvas remains 8-bit UNORM with Geiss's original clipping behavior.
+    bool hdrRequested_ = false;
+    float hdrPaperWhiteNits_ = 200.0f;
     VkFormat feedbackFormat_ = VK_FORMAT_R8G8B8A8_UNORM;
     std::uint32_t feedbackReadIndex_ = 0;
     VkDescriptorSetLayout descriptorSetLayout_ = VK_NULL_HANDLE;

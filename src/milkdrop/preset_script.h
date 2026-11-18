@@ -79,6 +79,8 @@ private:
     PresetPixelShaders pixelShaders_{};
     PresetProgram::Variables base_;
     PresetProgram::Variables variables_;
+    // Geiss 2.25c q1..q32 restart at their post-init values each frame.
+    std::array<double, 32> initQ_{};
     PresetProgram init_;
     PresetProgram perFrame_;
     PresetProgram perPixel_;

@@ -56,12 +56,11 @@ int main() {
     };
     assert(!hasUnsupportedWaveWarning(classic));
 
-    // Keep coverage for the warning path. Mode 15 is within the parser's
-    // numeric range but outside MilkDrop's eight built-in waveform modes.
+    // Geiss 2.25c has only eight built-in waveform modes. Reject later
+    // extended-mode presets instead of pretending to render a different one.
     PresetScript unsupportedWave;
-    assert(unsupportedWave.loadText("[preset00]\nnWaveMode=15\n", error));
-    assert(unsupportedWave.feedback().waveMode == 15);
-    assert(hasUnsupportedWaveWarning(unsupportedWave));
+    assert(!unsupportedWave.loadText("[preset00]\nnWaveMode=15\n", error));
+    assert(error.find("0..7") != std::string::npos);
     classic.update(frame, sound);
     assert(near(classic.variable("q1"), 512));
     assert(near(classic.feedback().waveX, 0.69));

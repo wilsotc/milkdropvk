@@ -9,8 +9,10 @@ class VkContext {
 public:
     bool initialize(SDL_Window* window);
     void shutdown();
+    void setHdrRequested(bool enabled) { hdrRequested_ = enabled; }
 
     VkInstance instance() const { return instance_; }
+    bool hdrColorSpacesEnabled() const { return hdrColorSpacesEnabled_; }
     VkPhysicalDevice physicalDevice() const { return physicalDevice_; }
     VkDevice device() const { return device_; }
     VkSurfaceKHR surface() const { return surface_; }
@@ -26,6 +28,8 @@ private:
     bool createLogicalDevice();
 
     VkInstance instance_ = VK_NULL_HANDLE;
+    bool hdrColorSpacesEnabled_ = false;
+    bool hdrRequested_ = false;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkDevice device_ = VK_NULL_HANDLE;
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;

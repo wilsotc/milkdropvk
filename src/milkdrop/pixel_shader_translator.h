@@ -180,7 +180,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
             else if (name == "frac") result += "fract";
             else if (name == "saturate") result += "md_saturate";
             else if (name == "atan2") result += "atan";
-            else if (name == "fmod") result += "mod";
+            else if (name == "fmod") result += "md_fmod";
             else if (!scalarType(name).empty()) result += scalarType(name);
             else result += name;
             continue;
@@ -543,6 +543,17 @@ vec3 md_GetBlur3(vec2 coord) {
     return vec3(ubo.blurRanges3Edge.x) + packed * (ubo.blurRanges3Edge.y-ubo.blurRanges3Edge.x);
 }
 const float pi=3.14159265358979323846;
+// HLSL fmod uses truncation, unlike GLSL mod (floor), for negative inputs.
+float md_fmod(float x, float y) { return x - y * trunc(x / y); }
+vec2 md_fmod(vec2 x, vec2 y) { return x - y * trunc(x / y); }
+vec2 md_fmod(vec2 x, float y) { return md_fmod(x, vec2(y)); }
+vec2 md_fmod(float x, vec2 y) { return md_fmod(vec2(x), y); }
+vec3 md_fmod(vec3 x, vec3 y) { return x - y * trunc(x / y); }
+vec3 md_fmod(vec3 x, float y) { return md_fmod(x, vec3(y)); }
+vec3 md_fmod(float x, vec3 y) { return md_fmod(vec3(x), y); }
+vec4 md_fmod(vec4 x, vec4 y) { return x - y * trunc(x / y); }
+vec4 md_fmod(vec4 x, float y) { return md_fmod(x, vec4(y)); }
+vec4 md_fmod(float x, vec4 y) { return md_fmod(vec4(x), y); }
 float md_saturate(float x) { return clamp(x,0.0,1.0); }
 vec2 md_saturate(vec2 x) { return clamp(x,0.0,1.0); }
 vec3 md_saturate(vec3 x) { return clamp(x,0.0,1.0); }
@@ -575,6 +586,7 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
     // The renderer binds a repeat/linear sampler for these programmable stages.
     return texture(previousFrame, coord);
 }
+#include "hdr_present.glsl"
 void main() {
     vec2 uv_orig = vUV;
 )GLSL";
@@ -651,8 +663,13 @@ void main() {
                            md_noise01(md_noiseHash(md_frameSeed + 53u)));
     vec3 ret = vec3(0.0);
 )GLSL";
+    // No new .milk syntax: only the final composite may use the optional HDR
+    // swapchain. Warp must still clamp to the Geiss 8-bit feedback canvas.
     t.glsl += glslStatements;
-    t.glsl += "    outColor=vec4(clamp(ret,vec3(0.0),vec3(1.0)),1.0);\n}\n";
+    if (stage == Stage::Composite)
+        t.glsl += "    outColor=vec4(mdPresentColor(ret),1.0);\n}\n";
+    else
+        t.glsl += "    outColor=vec4(clamp(ret,vec3(0.0),vec3(1.0)),1.0);\n}\n";
     t.supported = true;
     return t;
 }

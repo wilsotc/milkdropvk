@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/vulkan/vk_context.h"
+#include "renderer/vulkan/hdr_present_math.h"
 
 #include <vulkan/vulkan.h>
 
@@ -15,6 +16,8 @@ public:
 
     VkSwapchainKHR swapchain() const { return swapchain_; }
     VkFormat imageFormat() const { return imageFormat_; }
+    hdr_present::Mode presentationColorMode() const { return presentationColorMode_; }
+    void setHdrRequested(bool hdr) { hdrRequested_ = hdr; }
     bool supportsTransferSource() const { return transferSourceSupported_; }
     VkExtent2D extent() const { return extent_; }
 
@@ -31,6 +34,8 @@ private:
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkFormat imageFormat_ = VK_FORMAT_B8G8R8A8_UNORM;
     bool transferSourceSupported_ = false;
+    bool hdrRequested_ = false;
+    hdr_present::Mode presentationColorMode_ = hdr_present::Mode::SdrUnorm;
     VkExtent2D extent_{};
     std::vector<VkImage> images_;
     std::vector<VkImageView> imageViews_;

@@ -1,4 +1,5 @@
 #include "milkdrop/preset_audit.h"
+#include "milkdrop/geiss_225c_profile.h"
 #include "milkdrop/preset_script.h"
 
 #include <algorithm>
@@ -122,13 +123,15 @@ PresetAudit inspectPresetText(std::string_view path, std::string_view contents) 
     result.path = std::string(path);
     const auto dot = result.path.rfind('.');
     const auto extension = dot == std::string::npos ? "" : lower(result.path.substr(dot));
-    if (extension == ".milk2") {
+    if (!milkdropvk::geiss225c::hasOriginalExtension(path)) {
         result.unsupportedFormat = true;
-        result.parseError = "MilkDrop3 double-preset (.milk2) is not implemented";
+        result.parseError = "MilkDrop 2.25c only: expected a .milk file";
         return result;
     }
-    if (extension != ".milk") {
-        result.parseError = "Not a .milk preset";
+    std::string profileError;
+    if (!milkdropvk::geiss225c::validatePresetText(contents, profileError)) {
+        result.unsupportedFormat = true;
+        result.parseError = profileError;
         return result;
     }
     if (contents.size() > 1024 * 1024) {

@@ -59,6 +59,20 @@ namespace {
 bool VkRenderer::initialize(SDL_Window* window, std::uint32_t width, std::uint32_t height) {
     configureBlurProbe();
     configurePresentProbe();
+    hdrRequested_ = std::getenv("MILKDROPVK_HDR") != nullptr &&
+        std::strcmp(std::getenv("MILKDROPVK_HDR"), "1") == 0;
+    hdrPaperWhiteNits_ = 200.0f;
+    if (const char* setting = std::getenv("MILKDROPVK_HDR_PAPER_WHITE_NITS")) {
+        char* end = nullptr;
+        const float nits = std::strtof(setting, &end);
+        if (end != setting && *end == '\0' && std::isfinite(nits) &&
+            nits >= 80.0f && nits <= 400.0f)
+            hdrPaperWhiteNits_ = nits;
+        else
+            std::cerr << "[hdr] invalid paper-white value (expected 80..400 nits); using 200\n";
+    }
+    context_.setHdrRequested(hdrRequested_);
+    swapchain_.setHdrRequested(hdrRequested_);
 	window_ = window;
 	width_ = width;
 	height_ = height;
@@ -976,6 +990,10 @@ bool VkRenderer::updateUniforms(const FrameInfo& frame) {
     ubo.audio[3] = (ubo.audio[0] + ubo.audio[1] + ubo.audio[2]) / 3.0f;
     ubo.shaderTiming[0] = frame.fps;
     ubo.shaderTiming[1] = static_cast<float>(frame.frameIndex);
+    // Reserved UBO components: the optional final-display transfer function.
+    // No shader input or recursive feedback color is changed by this setting.
+    ubo.shaderTiming[2] = static_cast<float>(swapchain_.presentationColorMode());
+    ubo.shaderTiming[3] = hdrPaperWhiteNits_;
     for (int b = 0; b < 4; ++b) {
         ubo.shaderAudio[b] = shaderAudio_[b];
         ubo.shaderAudioAtt[b] = shaderAudioAtt_[b];

@@ -31,5 +31,14 @@ int main() {
     assert(near(applyChannel(0.4f, 0.0f, 0, false), 0.0f));
     assert(near(applyChannel(0.4f, 0.0f, 0, true), 1.0f));
     assert(near(applyChannel(0.25f, 10.0f, 0, false), 1.0f));
+    // HDR headroom is safe only when no bounded legacy filter follows gamma.
+    assert(near(applyChannel(0.9f, 2.0f, 0, false, true), 1.8f));
+    for (unsigned effects = 0; effects <= 7; ++effects) {
+        for (bool invert : {false, true}) {
+            if (effects || invert)
+                assert(near(applyChannel(0.9f, 2.0f, effects, invert, true),
+                            applyChannel(0.9f, 2.0f, effects, invert)));
+        }
+    }
     std::cout << "classic_composite_test passed\n";
 }

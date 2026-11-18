@@ -1,6 +1,6 @@
 # MilkDropVK starter skeleton
 
-This is a Linux-first starter skeleton for a future MilkDrop3-style rewrite using SDL2 and Vulkan.
+MilkDropVK targets Ryan Geiss's original **MilkDrop 2.25c** (2013) preset language and rendering behavior on Linux/Vulkan. It deliberately does not target MilkDrop 3 or later forks. See [GEISS_225C_PROFILE.md](GEISS_225C_PROFILE.md) for the enforced boundaries and important remaining fidelity gaps.
 
 ## Requirements
 
@@ -167,3 +167,26 @@ audio averaging buffers: a fractional remainder prevents the corresponding
 custom-wave launch triggers. The GPU-generated EEL per-pixel path now uses a
 matching `mdIntMod()` helper, while `fmod()` keeps its float semantics. A CPU
 regression models the trigger in `ORB - Fireworks Sparkle.milk`.
+
+### Geiss MilkDrop 2.25c compatibility policy
+
+Newer preset-language extensions are rejected explicitly rather than silently
+ignored: `.milk2`, `.shape`, `.wave`, custom wave/shape slots beyond 0..3,
+built-in waveform modes outside 0..7, static shapes above 100 sides, and
+later shader inputs such as `q33`–`q64`, `get_fft`, or mouse coordinates.
+Original MilkDrop 2 shaders, blur textures, and normal custom waves/shapes
+remain in scope. Vulkan and audio backend modernizations are retained.
+
+The rule is about *what a preset can express*, not when or by whom a preset
+was authored. Being accepted is **not** proof that every original effect is
+implemented correctly: the project still has bounded HLSL and EEL support.
+See [GEISS_225C_PROFILE.md](GEISS_225C_PROFILE.md) and run
+`ctest --test-dir build --output-on-failure` for policy regressions.
+
+### Optional HDR display (original `.milk` semantics preserved)
+
+Set `MILKDROPVK_HDR=1` to request scRGB FP16 or HDR10/PQ presentation when
+supported by the Vulkan surface and HDR-enabled compositor. Adjust
+`MILKDROPVK_HDR_PAPER_WHITE_NITS=200` (80..400). The recursive Geiss 2.25c
+RGBA8 feedback remains unchanged; HDR only extends final composite highlights.
+The default remains SDR. See [HDR_PRESENTATION.md](HDR_PRESENTATION.md).

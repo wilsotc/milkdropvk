@@ -1,4 +1,5 @@
 #include "milkdrop/preset_script.h"
+#include "milkdrop/geiss_225c_profile.h"
 #include "milkdrop/classic_video_echo_math.h"
 #include "milkdrop/custom_shape_geometry.h"
 #include "milkdrop/custom_wave_geometry.h"
@@ -162,6 +163,10 @@ float bound(double x, float lo, float hi, float fallback) {
 } // namespace
 
 bool PresetScript::loadFile(const std::string& path, std::string& error) {
+    if (!milkdropvk::geiss225c::hasOriginalExtension(path)) {
+        error = "MilkDrop 2.25c only: expected a .milk file (not .milk2, .shape, or .wave)";
+        return false;
+    }
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) { error = "Cannot open .milk preset: " + path; return false; }
     const auto size = in.tellg();
@@ -173,6 +178,7 @@ bool PresetScript::loadFile(const std::string& path, std::string& error) {
 }
 
 bool PresetScript::loadText(std::string_view source, std::string& error) {
+    if (!milkdropvk::geiss225c::validatePresetText(source, error)) return false;
     PresetScript candidate;
     auto& vars = candidate.base_;
     const PresetFeedback defaults{};
@@ -436,6 +442,13 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
                    candidate.pixelShaders_.composite, unusedMesh);
     candidate.variables_ = candidate.base_;
     candidate.init_.execute(candidate.variables_);
+    // MilkDrop 2.25c: save the q-register defaults *after* per_frame_init.
+    // Unlike ordinary EEL user variables, q1..q32 do not accumulate across
+    // frames: every per_frame starts with these post-init values.
+    for (std::size_t q = 0; q < candidate.initQ_.size(); ++q) {
+        const auto it = candidate.variables_.find("q" + std::to_string(q + 1));
+        candidate.initQ_[q] = it == candidate.variables_.end() ? 0.0 : it->second;
+    }
     for (const auto& [key, value] : candidate.variables_) {
         if (isParameter(key)) candidate.base_[key] = value;
     }
@@ -474,8 +487,6 @@ bool PresetScript::loadText(std::string_view source, std::string& error) {
     if (ignoredSettings) candidate.warnings_.push_back(std::to_string(ignoredSettings) + " unsupported static/metadata fields ignored");
     if (skippedVertex) candidate.warnings_.push_back(std::to_string(skippedVertex) + " malformed per-pixel or per-vertex equations skipped");
     if (skippedShaders) candidate.warnings_.push_back(std::to_string(skippedShaders) + " unsupported custom wave/shape/shader fields skipped");
-    if (candidate.feedback_.waveMode != 0 && candidate.feedback_.waveMode != 1 && candidate.feedback_.waveMode != 2 && candidate.feedback_.waveMode != 3 && candidate.feedback_.waveMode != 4 && candidate.feedback_.waveMode != 5 && candidate.feedback_.waveMode != 6 && candidate.feedback_.waveMode != 7)
-        candidate.warnings_.push_back("native waveform geometry supports nWaveMode=0, 1, 2, 3, 4, 5, 6, and 7; other modes retain a legacy fallback");
     // GPU support is optional; unsupported constructs keep the CPU renderer.
     if (!candidate.perPixel_.empty()) {
         std::string ignored;
@@ -512,9 +523,11 @@ void PresetScript::installBuiltins(PresetProgram::Variables& v, const FrameInfo&
 
 void PresetScript::update(const FrameInfo& frame, const SoundInfo& sound) {
     if (!loaded_) return;
-    // MilkDrop resets the renderable parameters from the preset each frame,
-    // while user variables and q1..q32 retain their values between frames.
+    // MilkDrop resets renderable parameters and q1..q32 each frame; ordinary
+    // user-defined EEL variables (unlike q registers) persist across frames.
     for (const auto& [key, value] : base_) variables_[key] = value;
+    for (std::size_t q = 0; q < initQ_.size(); ++q)
+        variables_["q" + std::to_string(q + 1)] = initQ_[q];
     installBuiltins(variables_, frame, sound);
     perFrame_.execute(variables_);
     for (auto& shape : shapes_) {
@@ -621,7 +634,7 @@ void PresetScript::refreshFeedback() {
     feedback_.waveY = bound(get("wave_y"), 0.0f, 1.0f, 0.5f);
     feedback_.waveScale = bound(get("wave_scale"), 0.0f, 10.0f, 1.0f);
     feedback_.waveSmoothing = bound(get("wave_smoothing"), 0.0f, 1.0f, 0.0f);
-    feedback_.waveMode = static_cast<int>(bound(get("wave_mode"), 0.0f, 15.0f, 0.0f));
+    feedback_.waveMode = static_cast<int>(bound(get("wave_mode"), 0.0f, 7.0f, 0.0f));
     feedback_.waveMystery = bound(get("wave_mystery"), -100.0f, 100.0f, 0.0f);
     feedback_.waveDots = get("wave_usedots") > 0.5;
     feedback_.waveAdditive = get("wave_additive") > 0.5;

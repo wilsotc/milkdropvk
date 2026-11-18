@@ -21,8 +21,10 @@ inline std::uint32_t flags(const PresetFeedback& f) {
 // CPU reference for semantic tests. The GLSL composite applies this same
 // sequence. The GPU effect is not certified until Vulkan output is checked.
 inline float applyChannel(float channel, float gamma, std::uint32_t effects,
-                          bool invert) {
-    float c = std::clamp(channel * std::clamp(gamma, 0.0f, 8.0f), 0.0f, 1.0f);
+                          bool invert, bool hdr = false) {
+    float c = channel * std::clamp(gamma, 0.0f, 8.0f);
+    if (hdr && effects == 0 && !invert) return std::max(c, 0.0f);
+    c = std::clamp(c, 0.0f, 1.0f);
     if (effects & kBrighten) c = 1.0f - (1.0f - c) * (1.0f - c);
     if (effects & kDarken) c = c * c;
     if (effects & kSolarize) c = 2.0f * c * (1.0f - c);

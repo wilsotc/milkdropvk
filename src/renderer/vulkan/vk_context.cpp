@@ -3,6 +3,9 @@
 #include <SDL_vulkan.h>
 
 #include <set>
+#include <algorithm>
+#include <cstring>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -35,6 +38,7 @@ void VkContext::shutdown() {
     }
 
     physicalDevice_ = VK_NULL_HANDLE;
+    hdrColorSpacesEnabled_ = false;
     graphicsQueue_ = VK_NULL_HANDLE;
     presentQueue_ = VK_NULL_HANDLE;
     graphicsQueueFamily_ = UINT32_MAX;
@@ -52,6 +56,32 @@ bool VkContext::createInstance(SDL_Window* window) {
         return false;
     }
 
+    // VK_EXT_swapchain_colorspace is an INSTANCE extension. Enable it only
+    // when the Vulkan loader advertises it, keeping SDR Vulkan compatibility.
+    hdrColorSpacesEnabled_ = false;
+    std::uint32_t availableCount = 0;
+    if (hdrRequested_ &&
+        vkEnumerateInstanceExtensionProperties(nullptr, &availableCount, nullptr) == VK_SUCCESS) {
+        std::vector<VkExtensionProperties> available(availableCount);
+        if (vkEnumerateInstanceExtensionProperties(nullptr, &availableCount, available.data()) == VK_SUCCESS) {
+            for (const auto& e : available) {
+                if (std::strcmp(e.extensionName, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0) {
+                    hdrColorSpacesEnabled_ = true;
+                    break;
+                }
+            }
+        }
+    }
+    bool addedHdrExtension = false;
+    if (hdrColorSpacesEnabled_) {
+        const bool alreadyPresent = std::any_of(extensions.begin(), extensions.end(),
+            [](const char* e) { return std::strcmp(e, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0; });
+        if (!alreadyPresent) {
+            extensions.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+            addedHdrExtension = true;
+        }
+    }
+
     VkApplicationInfo appInfo{};
     appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     appInfo.pApplicationName = "MilkDropVK";
@@ -63,10 +93,22 @@ bool VkContext::createInstance(SDL_Window* window) {
     VkInstanceCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     createInfo.pApplicationInfo = &appInfo;
-    createInfo.enabledExtensionCount = count;
+    createInfo.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
     createInfo.ppEnabledExtensionNames = extensions.data();
 
-    return vkCreateInstance(&createInfo, nullptr, &instance_) == VK_SUCCESS;
+    const auto result = vkCreateInstance(&createInfo, nullptr, &instance_);
+    if (result != VK_SUCCESS && addedHdrExtension) {
+        // Optional HDR extension must not prevent starting in SDR.
+        std::cerr << "[hdr] swapchain-colorspace instance extension unavailable at creation; using SDR\n";
+        hdrColorSpacesEnabled_ = false;
+        extensions.erase(std::remove_if(extensions.begin(), extensions.end(),
+            [](const char* e) { return std::strcmp(e, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0; }),
+            extensions.end());
+        createInfo.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+        createInfo.ppEnabledExtensionNames = extensions.data();
+        return vkCreateInstance(&createInfo, nullptr, &instance_) == VK_SUCCESS;
+    }
+    return result == VK_SUCCESS;
 }
 
 bool VkContext::createSurface(SDL_Window* window) {
