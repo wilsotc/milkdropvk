@@ -80,7 +80,7 @@ inline bool validName(const std::string& s) {
     return std::all_of(s.begin() + 1, s.end(), [](unsigned char c) { return identifierRest(c); });
 }
 
-// Shader-body UVs, return color and declared locals are writable. Other
+// Shader-body UVs, polar coordinates, return color and mutable locals are writable. Other
 // built-ins (including EEL q registers and uv_orig) remain immutable inputs.
 // Validate a component target rather than passing arbitrary HLSL member
 // assignment to GLSL, where a failed compilation would hide a common preset.
@@ -99,6 +99,7 @@ inline bool writableShaderTarget(std::string_view name, std::string_view member,
     if (auto it = locals.find(std::string(name)); it != locals.end()) width = it->second;
     else if (name == "ret") width = 3;
     else if (name == "uv") width = 2;
+    else if (name == "rad" || name == "ang") width = 1;
     else {
         error = "shader target is read-only or undeclared: " + std::string(name);
         return false;
@@ -153,7 +154,7 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
         "rot_vf1", "rot_vf2", "rot_vf3", "rot_vf4",
         "rot_uf1", "rot_uf2", "rot_uf3", "rot_uf4",
         "rot_rand1", "rot_rand2", "rot_rand3", "rot_rand4",
-        "GetBlur1", "GetBlur2", "GetBlur3",
+        "GetBlur1", "GetBlur2", "GetBlur3", "GetPixel", "GetMain", "tex2d", "tex3d",
         "blur1_min", "blur1_max", "blur2_min", "blur2_max",
         "blur3_min", "blur3_max", "blur1_edge_darken",
         "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "sqrt",
@@ -197,8 +198,9 @@ inline bool translateExpression(std::string_view source, const std::set<std::str
                 error = "unsupported shader identifier: " + name;
                 return false;
             }
-            if (name == "tex2D") { result += "md_tex2D"; containsMainSample = true; }
-            else if (name == "tex3D") result += "md_tex3D";
+            if (name == "tex2D" || name == "tex2d") { result += "md_tex2D"; containsMainSample = true; }
+            else if (name == "tex3D" || name == "tex3d") result += "md_tex3D";
+            else if (name == "GetPixel" || name == "GetMain") result += "md_GetPixel";
             else if (name == "GetBlur1" || name == "GetBlur2" || name == "GetBlur3")
                 result += "md_" + name;
             else if (name == "lerp") result += "md_lerp";
@@ -349,8 +351,8 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // via md_tex2D's fallback branch, changing the preset's meaning.
     std::map<std::string, bool> samplerDimensions;
     {
-        const std::regex textureCall(R"(\b(tex2D|tex3D)\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,)");
-        const std::regex anyTextureCall(R"(\b(tex2D|tex3D)\s*\()");
+        const std::regex textureCall(R"(\b(tex2D|tex3D|tex2d|tex3d)\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,)");
+        const std::regex anyTextureCall(R"(\b(tex2D|tex3D|tex2d|tex3d)\s*\()");
         auto calls = std::sregex_iterator(source.begin(), source.end(), anyTextureCall);
         auto names = std::sregex_iterator(source.begin(), source.end(), textureCall);
         const auto count = std::distance(calls, std::sregex_iterator{});
@@ -361,7 +363,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             const auto fn = (*it)[1].str(), sampler = (*it)[2].str();
             const auto* builtin = sampler.starts_with("sampler_") ? noise::spec(externalTexture(sampler).name) : nullptr;
             const bool volume = builtin && builtin->volume();
-            const bool wantsVolume = fn == "tex3D";
+            const bool wantsVolume = fn == "tex3D" || fn == "tex3d";
             auto [found, inserted] = samplerDimensions.try_emplace(sampler, wantsVolume);
             if (!inserted && found->second != wantsVolume) {
                 t.error = "sampler used with inconsistent dimensions: " + sampler; return t;
@@ -370,7 +372,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             if (wantsVolume && !volume && (builtin || translateExpression(sampler, {}, probe, ignored))) {
                 t.error = "tex3D requires a volume sampler: " + sampler; return t;
             }
-            if (fn == "tex2D" && volume) {
+            if (!wantsVolume && volume) {
                 t.error = "tex2D cannot sample a 3D noise volume: " + sampler;
                 return t;
             }
@@ -483,7 +485,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         !trim(source.substr(pos + 11, open - (pos + 11))).empty()) {
         t.error = "expected shader_body { statements; }"; return t;
     }
-    std::set<std::string> locals;
+    std::set<std::string> locals, constants;
     std::map<std::string, unsigned> localWidths;
     std::map<std::string, std::string> localTypes;
     bool usesLoops = false;
@@ -496,7 +498,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
     // ECMAScript regex `.` excludes newlines. MilkDrop joins numbered shader
     // lines into one body, and valid HLSL expressions often span several lines.
     // Match their full RHS while the semicolon-aware parser still bounds it.
-    static const std::regex declaration(R"(^\s*((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
+    static const std::regex declaration(R"(^\s*(?:(const)\s+)?((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([\s\S]+))?$)");
     static const std::regex assignment(R"(^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]{1,4}))?\s*(=|\+=|-=|\*=|/=)\s*([\s\S]+)$)");
     std::size_t cursor = open + 1, statementCount = 0;
     const auto skipWhitespace = [&]() {
@@ -552,6 +554,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         } else if (std::regex_match(statement,match,increment)) {
             const std::string name=match[1].matched ? match[1].str() : match[4].str();
             const std::string op=match[1].matched ? match[2].str() : match[3].str();
+            if (constants.contains(name)) { t.error="cannot modify const local: "+name; return false; }
             if (!locals.contains(name) || (localTypes.at(name)!="int" && localTypes.at(name)!="float")) {
                 t.error="increment requires numeric scalar local: "+name; return false;
             }
@@ -563,7 +566,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             result += indent + "return " + returnType + "(" + converted + ");\n";
             hasReturn=true;
         } else if (std::regex_match(statement, match, declaration)) {
-            const std::string name = match[2];
+            const std::string name = match[3];
             if (!validName(name) || name == "ret" || name.starts_with("md_") || locals.contains(name) || controlKeywords.contains(name)) {
                 t.error = "reserved or duplicate local name: " + name; return false;
             }
@@ -572,17 +575,23 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             if (translateExpression(name, {}, probe, probeError, external)) {
                 t.error = "local shadows a shader builtin: " + name; return false;
             }
+            const bool isConst = match[1].matched;
+            if (isConst && !match[4].matched) { t.error="const local requires an initializer: "+name; return false; }
+            // Enforce const in the translator; emit ordinary locals because
+            // initializer expressions may depend on per-invocation inputs.
+            if (isConst) constants.insert(name);
             locals.insert(name);
-            localWidths[name] = shaderVectorWidth(match[1].str());
-            localTypes[name] = scalarType(match[1].str());
-            result += indent + scalarType(match[1]) + " " + name;
-            if (match[3].matched) {
-                if (!translateExpression(match[3].str(), locals, converted, t.error, external, !returnType.empty(), isInt(name))) return false;
+            localWidths[name] = shaderVectorWidth(match[2].str());
+            localTypes[name] = scalarType(match[2].str());
+            result += indent + scalarType(match[2]) + " " + name;
+            if (match[4].matched) {
+                if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(name))) return false;
                 result += " = " + coerceLocal(name,localWidths[name],converted);
             }
             result += ";\n";
         } else if (std::regex_match(statement, match, assignment)) {
             std::string target;
+            if (constants.contains(match[1].str())) { t.error="cannot modify const local: "+match[1].str(); return false; }
             if (!returnType.empty() && !locals.contains(match[1].str())) {
                 t.error="helper assignment requires a local or parameter"; return false;
             }
@@ -591,7 +600,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             if (!translateExpression(match[4].str(), locals, converted, t.error, external, !returnType.empty(), isInt(match[1].str()))) return false;
             const auto name = match[1].str();
             const unsigned width = match[2].matched ? unsigned(match[2].length()) :
-                (locals.contains(name) ? localWidths.at(name) : (name == "uv" ? 2u : 3u));
+                (locals.contains(name) ? localWidths.at(name) : (name == "uv" ? 2u : (name == "rad" || name == "ang" ? 1u : 3u)));
             result += indent + target + " " + match[3].str() + " " +
                 coerceLocal(name,width,converted) + ";\n";
         } else {
@@ -645,11 +654,13 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto saved = locals;
                 const auto savedWidths = localWidths;
                 const auto savedTypes = localTypes;
+                const auto savedConstants = constants;
                 std::string thenBlock;
                 if (!parseBody(thenBlock)) return false;
                 locals = saved;
                 localWidths = savedWidths;
                 localTypes = savedTypes;
+                constants = savedConstants;
                 const std::string indent(depth * 4, ' ');
                 output += indent + "if (" + condition + ") {\n" + thenBlock + indent + "}\n";
                 skipWhitespace();
@@ -660,6 +671,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                     locals = saved;
                     localWidths = savedWidths;
                     localTypes = savedTypes;
+                    constants = savedConstants;
                     output += indent + "else {\n" + elseBlock + indent + "}\n";
                 }
             } else if (hasKeyword("for") || hasKeyword("while")) {
@@ -688,6 +700,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 const auto saved=locals;
                 const auto savedWidths=localWidths;
                 const auto savedTypes=localTypes;
+                const auto savedConstants=constants;
                 const auto translateClause=[&](const std::string& rawClause, bool allowDeclaration, std::string& out) {
                     if (rawClause.empty()) return true;
                     std::smatch m;
@@ -713,7 +726,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
                 std::string loopBody;
                 if (!parseBody(loopBody)) return false;
                 --loopDepth;
-                locals=saved; localWidths=savedWidths; localTypes=savedTypes;
+                locals=saved; localWidths=savedWidths; localTypes=savedTypes; constants=savedConstants;
                 const std::string indent(depth*4,' ');
                 const std::string guard="md_loop_budget > 0 && bool("+condition+") && md_loop_budget > 0";
                 output+=indent+(isFor ? "for ("+init+"; "+guard+"; "+step+")" : "while ("+guard+")")+" {\n";
@@ -751,7 +764,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
             translateExpression(h.name,{},probe,ignored,external) || !helperNames.insert(h.name).second) {
             t.error="reserved or duplicate helper name: "+h.name; return t;
         }
-        locals.clear(); localWidths.clear(); localTypes.clear();
+        locals.clear(); localWidths.clear(); localTypes.clear(); constants.clear();
         std::string args, params=trim(h.params);
         static const std::regex parameter(R"(^((?:float|half)(?:[234](?:x[234])?)?|bool|int)\s+([A-Za-z_][A-Za-z0-9_]*)$)");
         while (!params.empty()) {
@@ -785,7 +798,7 @@ inline Translation translate(Stage stage, std::string_view raw, bool mesh = fals
         glslHelpers+=returnType+" "+h.name+"("+args+") {\n"+code+"}\n";
         external.insert(h.name);
     }
-    locals.clear(); localWidths.clear(); localTypes.clear(); returnType.clear(); cursor=open+1;
+    locals.clear(); localWidths.clear(); localTypes.clear(); constants.clear(); returnType.clear(); cursor=open+1;
     if (!parseBlock(glslStatements, 1,false) || !trim(source.substr(cursor)).empty()) {
         if (t.error.empty()) t.error = "unexpected shader code after shader_body";
         return t;
@@ -886,6 +899,7 @@ vec4 md_tex2D(int samplerId, vec2 coord) {
     // The renderer binds a repeat/linear sampler for these programmable stages.
     return texture(previousFrame, coord);
 }
+vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }
 #include "hdr_present.glsl"
 )GLSL";
     if (!t.textures.empty()) {

@@ -101,6 +101,16 @@ comp_1=ret = tex2D(sampler_main,uv).rgb;
     REQUIRE(!separatedShader.features.warpShaderCode);
     REQUIRE(separatedShader.features.compositeShaderCode);
 
+    const auto translated = inspectPresetText("translated.milk", R"([preset00]
+warp_1=`shader_body { ret=0.5; }
+comp_1=`shader_body { ret=GetPixel(uv); }
+)");
+    REQUIRE(translated.parsed && translated.warpTranslated && translated.compositeTranslated);
+    REQUIRE(!partial.warpTranslated && !partial.compositeTranslated);
+    const auto stageCounts = milkdropvk::summarizePresets({translated,partial});
+    REQUIRE(stageCounts.warpTranslated == 1 && stageCounts.compositeTranslated == 1);
+    REQUIRE(stageCounts.allAuthoredShadersTranslated == 1);
+
     const auto broken = inspectPresetText("broken.milk", "[preset00]\nper_frame_1=zoom=bad_unknown_function(3);\n");
     REQUIRE(!broken.parsed && broken.status() == "parse_failed" && !broken.parseError.empty());
 

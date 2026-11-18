@@ -1,0 +1,18 @@
+[preset00]
+fWaveAlpha=0
+fDecay=1
+warp_1=`shader_body {
+warp_2=` const float intensity=0.4;
+warp_3=` ret=float3(intensity,0.2,0.6);
+warp_4=`}
+comp_1=`float3 sampleCanvas(float2 p) { const float k=1; return GetMain(p)*k; }
+comp_2=`shader_body {
+comp_3=` const float3 expected=float3(0.4,0.2,0.6);
+comp_4=` float3 a=GetPixel(uv);
+comp_5=` float3 b=sampleCanvas(uv);
+comp_6=` float3 c=tex2d(sampler_main,uv);
+comp_7=` const float oldRad=rad;
+comp_8=` rad=oldRad*0.5; ang=0; ang+=0.25;
+comp_9=` float err=length(a-expected)+length(a-b)+length(a-c)+abs(rad-oldRad*0.5)+abs(ang-0.25);
+comp_10=` ret=(err<0.015)?float3(0,1,0):float3(1,0,0);
+comp_11=`}

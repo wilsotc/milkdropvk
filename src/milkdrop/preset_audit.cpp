@@ -198,6 +198,8 @@ PresetAudit inspectPresetText(std::string_view path, std::string_view contents) 
     result.parseError = error;
     if (result.parsed) {
         result.gpuWarpCandidate = parser.hasGpuWarp();
+        result.warpTranslated = !parser.pixelShaders().warpFullscreen.empty();
+        result.compositeTranslated = !parser.pixelShaders().composite.empty();
         result.warnings = parser.warnings();
     }
     return result;
@@ -238,6 +240,11 @@ PresetAuditSummary summarizePresets(const std::vector<PresetAudit>& entries) {
         else if (e.status() == "parsed_subset") ++result.partial;
         else ++result.parsed;
         result.gpuWarpCandidates += e.gpuWarpCandidate;
+        result.warpTranslated += e.features.warpShaderCode && e.warpTranslated;
+        result.compositeTranslated += e.features.compositeShaderCode && e.compositeTranslated;
+        result.allAuthoredShadersTranslated += e.parsed && e.features.shaderCode &&
+            (!e.features.warpShaderCode || e.warpTranslated) &&
+            (!e.features.compositeShaderCode || e.compositeTranslated);
         result.customWaves += e.features.customWaves;
         result.customShapes += e.features.customShapes;
         result.shaderCode += e.features.shaderCode;

@@ -37,6 +37,8 @@ struct PresetAudit {
     bool parsed = false;
     bool unsupportedFormat = false;
     bool gpuWarpCandidate = false;
+    bool warpTranslated = false;
+    bool compositeTranslated = false;
     std::string parseError;
     std::vector<std::string> warnings;
     PresetFeatures features;
@@ -51,6 +53,9 @@ struct PresetAuditSummary {
     std::size_t parseFailed = 0;
     std::size_t unsupportedFormat = 0;
     std::size_t gpuWarpCandidates = 0;
+    std::size_t warpTranslated = 0;
+    std::size_t compositeTranslated = 0;
+    std::size_t allAuthoredShadersTranslated = 0;
     std::size_t customWaves = 0; // presets containing any wave slots
     std::size_t customShapes = 0; // presets containing any shape slots
     std::size_t shaderCode = 0;

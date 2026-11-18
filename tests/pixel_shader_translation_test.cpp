@@ -42,6 +42,37 @@ void verifySpirv(const std::string& source, const std::string& stem) {
 
 int main() {
     using milkdrop_shader::Stage;
+    const auto legacy = milkdrop_shader::translate(Stage::Composite,
+        "float3 getColor(float2 p) { const float k=1; return GetMain(p)*k; } "
+        "shader_body { const float scale=0.5; const float3 c=tex2d(sampler_main,uv); "
+        "rad=rad*scale; ang+=scale; ret=GetPixel(uv)+getColor(uv)+c; }");
+    assert(legacy.supported);
+    assert(legacy.glsl.find("rad = float(rad*scale);") != std::string::npos);
+    assert(legacy.glsl.find("vec3 md_GetPixel(vec2 coord) { return md_tex2D(sampler_main,coord).rgb; }") != std::string::npos);
+    assert(milkdrop_shader::translate(Stage::Composite,
+        "shader_body { if(true) { const float k=1; } float k=0; k++; ret=k; }").supported);
+    for (const auto* bad : {"shader_body { const float k; ret=k; }",
+        "shader_body { const float k=1; k++; ret=k; }",
+        "shader_body { const float3 k=1; k.r=0; ret=k; }",
+        "shader_body { const int k=1; for(;k<2;k++) ret=0; }",
+        "shader_body { ret=tex2d(sampler_noisevol_lq,uv); }",
+        "shader_body { ret=tex3d(sampler_main,float3(uv,0)); }"})
+        assert(!milkdrop_shader::translate(Stage::Composite,bad).supported);
+#ifdef MD_PIXEL_GLSLC
+    verifySpirv(legacy.glsl,"legacy_aliases");
+#endif
+#ifdef MD_MATRIX_FIXTURE
+    {
+        PresetScript preset;
+        std::string error;
+        assert(preset.loadFile((std::filesystem::path(MD_MATRIX_FIXTURE).parent_path()/"comp_legacy_aliases.milk").string(),error));
+        assert(!preset.pixelShaders().warpFullscreen.empty() && !preset.pixelShaders().composite.empty());
+#ifdef MD_PIXEL_GLSLC
+        verifySpirv(preset.pixelShaders().warpFullscreen,"legacy_aliases_warp");
+        verifySpirv(preset.pixelShaders().composite,"legacy_aliases_comp");
+#endif
+    }
+#endif
     const auto polarComp = milkdrop_shader::translate(Stage::Composite,
         "float3 shade(float k) { return hue_shader*k; } "
         "shader_body { ret=shade(rad)+ang*aspect.x; }");

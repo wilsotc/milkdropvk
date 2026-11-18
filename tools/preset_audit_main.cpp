@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -49,11 +50,14 @@ std::string quotedCsv(std::string_view field) {
 }
 void writeJson(std::ostream& out, const std::vector<PresetAudit>& data) {
     const auto summary = milkdropvk::summarizePresets(data);
-    out << "{\n  \"schema_version\": 2,\n  \"note\": \"Parse success does not imply visual fidelity\",\n  \"summary\": {"
+    out << "{\n  \"schema_version\": 3,\n  \"note\": \"Parse success does not imply visual fidelity\",\n  \"summary\": {"
         << "\"total\":" << summary.total << ",\"parsed_no_detected_limitations\":" << summary.parsed
         << ",\"parsed_subset\":" << summary.partial << ",\"parse_failed\":" << summary.parseFailed
         << ",\"unsupported_format\":" << summary.unsupportedFormat
         << ",\"gpu_warp_candidates\":" << summary.gpuWarpCandidates
+        << ",\"warp_translated\":" << summary.warpTranslated
+        << ",\"composite_translated\":" << summary.compositeTranslated
+        << ",\"all_authored_shaders_translated\":" << summary.allAuthoredShadersTranslated
         << ",\"custom_waves\":" << summary.customWaves << ",\"custom_shapes\":" << summary.customShapes
         << ",\"shader_code\":" << summary.shaderCode
         << ",\"warp_shader_code\":" << summary.warpShaderCode
@@ -74,6 +78,8 @@ void writeJson(std::ostream& out, const std::vector<PresetAudit>& data) {
         out << "    {\"path\":" << escaped(p.path) << ",\"status\":" << escaped(p.status())
             << ",\"parsed\":" << (p.parsed ? "true" : "false")
             << ",\"gpu_warp_candidate\":" << (p.gpuWarpCandidate ? "true" : "false")
+            << ",\"warp_translated\":" << (p.warpTranslated ? "true" : "false")
+            << ",\"composite_translated\":" << (p.compositeTranslated ? "true" : "false")
             << ",\"parse_error\":" << escaped(p.parseError)
             << ",\"features\":{\"per_frame\":" << (p.features.perFrame ? "true" : "false")
             << ",\"per_pixel\":" << (p.features.perPixel ? "true" : "false")
@@ -101,7 +107,7 @@ void writeJson(std::ostream& out, const std::vector<PresetAudit>& data) {
     out << "  ]\n}\n";
 }
 void writeCsv(std::ostream& out, const std::vector<PresetAudit>& data) {
-    out << "path,status,parsed,gpu_warp_candidate,per_frame,per_pixel,custom_waves,custom_shapes,shader_code,nondefault_wave_mode,parse_error,warnings,warp_shader_code,composite_shader_code,wave_slots_defined,wave_slots_enabled_static,wave_slots_potentially_dynamic,wave_slots_scripted,shape_slots_defined,shape_slots_enabled_static,shape_slots_potentially_dynamic,shape_slots_scripted\n";
+    out << "path,status,parsed,gpu_warp_candidate,per_frame,per_pixel,custom_waves,custom_shapes,shader_code,nondefault_wave_mode,parse_error,warnings,warp_shader_code,composite_shader_code,wave_slots_defined,wave_slots_enabled_static,wave_slots_potentially_dynamic,wave_slots_scripted,shape_slots_defined,shape_slots_enabled_static,shape_slots_potentially_dynamic,shape_slots_scripted,warp_translated,composite_translated\n";
     for (const auto& p : data) {
         std::string warnings;
         for (const auto& w : p.warnings) {
@@ -116,7 +122,7 @@ void writeCsv(std::ostream& out, const std::vector<PresetAudit>& data) {
             << ',' << p.features.waves.slotsDefined << ',' << p.features.waves.slotsEnabledStatic
             << ',' << p.features.waves.slotsPotentiallyDynamic << ',' << p.features.waves.slotsScripted
             << ',' << p.features.shapes.slotsDefined << ',' << p.features.shapes.slotsEnabledStatic
-            << ',' << p.features.shapes.slotsPotentiallyDynamic << ',' << p.features.shapes.slotsScripted << '\n';
+            << ',' << p.features.shapes.slotsPotentiallyDynamic << ',' << p.features.shapes.slotsScripted << ',' << p.warpTranslated << ',' << p.compositeTranslated << '\n';
     }
 }
 void usage(const char* name) {
@@ -184,6 +190,22 @@ int main(int argc, char** argv) {
               << ", shapes=" << counts.customShapesScripted << ")"
               << " shaders(warp=" << counts.warpShaderCode
               << ", composite=" << counts.compositeShaderCode << ")" << '\n';
+    std::cout << "[preset-audit] translated(warp=" << counts.warpTranslated << '/' << counts.warpShaderCode
+              << ", composite=" << counts.compositeTranslated << '/' << counts.compositeShaderCode
+              << ", all_authored=" << counts.allAuthoredShadersTranslated << '/' << counts.shaderCode
+              << ") (CPU translation only; not SPIR-V or visual validation)\n";
+    std::map<std::string, std::size_t> reasons;
+    for (const auto& p : audited) {
+        for (const auto& warning : p.warnings)
+            if (warning.starts_with("warp shader unsupported:") || warning.starts_with("comp shader unsupported:"))
+                ++reasons[warning];
+    }
+    std::vector<std::pair<std::string,std::size_t>> ranked(reasons.begin(),reasons.end());
+    std::sort(ranked.begin(),ranked.end(),[](const auto& a,const auto& b) {
+        return a.second != b.second ? a.second > b.second : a.first < b.first;
+    });
+    for (std::size_t i=0; i<std::min<std::size_t>(ranked.size(),20); ++i)
+        std::cout << "[preset-audit] shader_failure count=" << ranked[i].second << " reason=" << ranked[i].first << '\n';
     std::size_t shown = 0;
     for (const auto& p : audited) {
         if (p.status() == "parsed_no_detected_limitations") continue;

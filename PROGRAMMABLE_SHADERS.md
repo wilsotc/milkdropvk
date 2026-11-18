@@ -483,7 +483,8 @@ these calls run successfully on Vulkan hardware.
 ## Stage 15 — writable UVs and vector-component destinations
 
 The bounded HLSL translator now accepts writes to `uv` (the mutable local
-texture coordinate), `ret` (the float3 output), and in-scope declared locals,
+texture coordinate), `rad`, `ang`, `ret` (the float3 output), and in-scope
+non-const declared locals,
 including GLSL-compatible component targets: `ret.r = ...`,
 `ret.rgb *= float3(...)`, `uv.x += ...`, and `color.rg = float2(...)`.
 The right-hand side still uses the existing validated expression subset.
@@ -494,7 +495,7 @@ with `rgba` in one mask. For example, `ret.rr`, `uv.z`, `ret.a`,
 `ret.xg`, and scalar-local `.r` writes are rejected before GLSL compilation.
 The complete shader stage falls back to the classic path, with a warning,
 instead of silently ignoring the write. `uv_orig`, audio/time uniforms,
-`q1..q32` and all other built-ins are read-only. The renderer and UBO are
+`q1..q32` and the remaining built-ins are read-only. The renderer and UBO are
 unchanged; `uv` writes are local to the current shader invocation, never
 persistent modifications to the preset's EEL or the other shader stage.
 
