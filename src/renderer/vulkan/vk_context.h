@@ -28,6 +28,7 @@ private:
     bool createLogicalDevice();
 
     VkInstance instance_ = VK_NULL_HANDLE;
+    std::uint32_t instanceApiVersion_ = VK_API_VERSION_1_1;
     bool hdrColorSpacesEnabled_ = false;
     bool hdrRequested_ = false;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;

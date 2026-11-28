@@ -29,9 +29,10 @@ double referenceBin(const AudioSampleRing& ring, int bin, int channel) {
         const double a = channel ? now.right : now.left;
         const double b = channel ? prev.right : prev.left;
         const double envelope = .5 - .5 * std::cos(2*pi*i/W);
-        const double magnitude = .5*(a+b)*128*envelope;
+        const double sample = .5*(a+b)*128*envelope;
         const double angle = -2*pi*bin*i/N;
-        result += std::polar(magnitude, angle);
+        // Keep the sign of each PCM sample until the bin has been summed.
+        result += sample * std::complex<double>{std::cos(angle), std::sin(angle)};
     }
     const double equalizer = -.02*std::log(double(kSpectrumBins-bin)/kSpectrumBins);
     return std::abs(result)*equalizer;
