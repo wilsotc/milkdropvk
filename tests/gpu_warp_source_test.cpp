@@ -46,5 +46,18 @@ per_pixel_3=dy=dy+0.012*cos(x*18-time)*mid_att;
     // CPU correctness fallback must remain available for all parsed presets.
     const auto mesh = preset.buildWarpMesh(frame, sound, 8, 6);
     assert(mesh.size() == 8 * 6 * 6);
+
+    PresetProgram power;
+    assert(power.compile("q1=3; a=pow(-2,q1); b=(-2)^q1; c=pow(-2,0.5); "
+                         "d=pow(0,0); e=0^(0-1); f=missing/0;", error));
+    PresetProgram::Variables values;
+    power.execute(values);
+    assert(values.at("a") == -8 && values.at("b") == -8);
+    assert(values.at("c") == 0 && values.at("d") == 1 && values.at("e") == 0 && values.at("f") == 0);
+    PresetScript signedWarp;
+    assert(signedWarp.loadText("[preset00]\nper_pixel_1=dx=pow(-x,q1); dy=(-y)^q1;\n", error));
+    const auto signedSource = signedWarp.gpuWarpProgram(sound, 8, 6, 4.f).vertexSource;
+    const auto first = signedSource.find("mdClean(mdPow(");
+    assert(first != std::string::npos && signedSource.find("mdClean(mdPow(", first + 1) != std::string::npos);
     std::cout << "gpu_warp_source_test passed\n";
 }

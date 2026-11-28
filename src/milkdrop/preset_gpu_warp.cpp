@@ -68,6 +68,28 @@ float mdBool(bool x) { return x ? 1.0 : 0.0; }
 float mdDiv(float x,float y) { return y==0.0 ? 0.0 : x/y; }
 float mdMod(float x,float y) { return y==0.0 ? 0.0 : x-y*trunc(x/y); }
 float mdClean(float x) { return isnan(x)||isinf(x) ? 0.0 : clamp(x,-1e12,1e12); }
+// EEL uses the CPU's signed power. GLSL Pow has an undefined negative-base
+// domain, even for integral exponents. Keep invalid results until mdClean
+// at the statement boundary, just as the CPU evaluator does.
+float mdPow(float x, float y) {
+    if (y == 0.0 || x == 1.0) return 1.0;
+    const float infinity = uintBitsToFloat(0x7f800000u);
+    const float invalid = uintBitsToFloat(0x7fc00000u);
+    if (isnan(x) || isnan(y)) return invalid;
+    float magnitude = abs(x);
+    if (isinf(y)) {
+        if (magnitude == 1.0) return 1.0;
+        return ((magnitude > 1.0) == (y > 0.0)) ? infinity : 0.0;
+    }
+    bool negativeResult = (floatBitsToUint(x) & 0x80000000u) != 0u && mod(abs(y), 2.0) == 1.0;
+    if (x == 0.0 || isinf(x)) {
+        float result = ((x == 0.0) == (y < 0.0)) ? infinity : 0.0;
+        return negativeResult ? -result : result;
+    }
+    if (x < 0.0 && trunc(y) != y) return invalid;
+    float result = pow(magnitude, y);
+    return negativeResult ? -result : result;
+}
 // Match EEL's integer % operator, which is not the same as fmod().
 // Clamp to the same safe int32 range as the CPU expression evaluator.
 float mdIntMod(float x,float y) {

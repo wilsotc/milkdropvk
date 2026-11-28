@@ -1,0 +1,3 @@
+[preset00]
+comp_1=`sampler sampler_audit_missing;
+comp_2=`shader_body { ret=tex2D(sampler_audit_missing,uv).rgb; }

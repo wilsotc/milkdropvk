@@ -31,14 +31,17 @@ inline float clipSample(float sample, Range range) {
 // We preserve the requested width when possible and shift it inside the
 // parent; a requested interval wider than the parent uses the whole parent.
 inline Range nestedRange(float low, float high, Range parent) {
-    parent = safeRange(parent.min, parent.max);
     const Range requested = safeRange(low, high);
-    const float available = parent.max - parent.min;
-    const float width = std::min(requested.max - requested.min, available);
-    const float center = 0.5f * (requested.min + requested.max);
-    const float start = std::clamp(center - width * 0.5f, parent.min,
-                                   parent.max - width);
-    return {start, start + width};
+    // The parent is already a valid interval from safeRange or nestedRange.
+    // Subtracting a rounded float width from parent.max can fall below
+    // parent.min (for example 1.0f - (1.0f - 0.4f)).
+    const double parentMin = parent.min;
+    const double parentMax = parent.max;
+    const double width = double(requested.max) - requested.min;
+    if (width >= parentMax - parentMin) return parent;
+    const double center = (double(requested.min) + requested.max) * 0.5;
+    const double start = std::clamp(center - width * 0.5, parentMin, parentMax - width);
+    return {static_cast<float>(start), static_cast<float>(start + width)};
 }
 struct Ranges { Range level1, level2, level3; };
 inline Ranges nestedRanges(Range one, Range two, Range three) {

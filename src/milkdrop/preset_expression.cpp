@@ -423,7 +423,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
             const std::string a = emit(*n.args[0]), b = emit(*n.args[1]);
             if (n.name == "/") return "mdDiv(" + a + "," + b + ")";
             if (n.name == "%") return "mdIntMod(" + a + "," + b + ")";
-            if (n.name == "^") return "pow(" + a + "," + b + ")";
+            if (n.name == "^") return "mdPow(" + a + "," + b + ")";
             if (n.name == "&" || n.name == "|" || n.name == "~") {
                 const auto asBits = [](const std::string& s) {
                     return "int(clamp(" + s + ",-2147483000.0,2147483000.0))";
@@ -457,6 +457,7 @@ bool PresetProgram::emitGpuGlsl(std::string& glsl,
         if (fn == "int") return "trunc(" + a[0] + ")";
         if (fn == "sign") return "sign(" + a[0] + ")";
         if (fn == "sqrt") return "sqrt(max(0.0," + a[0] + "))";
+        if (fn == "pow") return "mdPow(" + a[0] + "," + a[1] + ")";
         if (fn == "log") return "(" + a[0] + ">0.0 ? log(" + a[0] + ") : 0.0)";
         if (fn == "log10") return "(" + a[0] + ">0.0 ? log(" + a[0] + ")*0.434294482 : 0.0)";
         if (fn == "atan2") return "atan(" + a[0] + "," + a[1] + ")";

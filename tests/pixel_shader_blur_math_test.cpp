@@ -32,6 +32,14 @@ int main() {
     const auto collapsed = nestedRanges({0.3f,0.31f},{0.f,1.f},{0.f,1.f});
     assert(std::abs(collapsed.level1.max-collapsed.level1.min-0.1f)<1e-5f);
     assert(std::abs(collapsed.level2.max-collapsed.level2.min-0.1f)<1e-5f);
+    // A full-width child inherits the parent's exact endpoints even when
+    // float subtraction of that width would invert the center clamp bounds.
+    const auto fullChild = nestedRanges({0.4f,1.f},{0.f,1.f},{0.f,1.f});
+    assert(fullChild.level2.min==0.4f && fullChild.level2.max==1.f);
+    assert(fullChild.level3.min==0.4f && fullChild.level3.max==1.f);
+    const auto narrowChild = nestedRanges({0.4f,1.f},{0.f,0.2f},{0.9f,1.f});
+    assert(narrowChild.level2.min==0.4f && narrowChild.level2.max<=1.f);
+    assert(narrowChild.level3.min>=narrowChild.level2.min && narrowChild.level3.max==narrowChild.level2.max);
     // Reference-only 8-bit range encoding and decoding; quantization error
     // is bounded by half a bin in the selected range.
     const auto encodingRange = safeRange(0.2f,0.8f);
