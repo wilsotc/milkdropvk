@@ -16,6 +16,9 @@ build-*/
 
 # MilkDropVK generated local artifacts (not source or test fixtures)
 /reports/fidelity/
+/reports/compatibility/*
+!/reports/compatibility/REPORT.md
+!/reports/compatibility/affected-presets.md
 __pycache__/
 *.py[cod]
 .pytest_cache/

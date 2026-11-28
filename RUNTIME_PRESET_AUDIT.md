@@ -1,5 +1,67 @@
 # Runtime preset audit (after SPIR-V compilation)
 
+## Original collection on AIPC
+
+`collection_compatibility.py` inventories each input, runs the shipped parser
+and SPIR-V compiler in bounded processes, then launches MilkDropVK separately
+for every preset. The runtime uses the deterministic WAV replay clock and
+Wayland framebuffer readback from [FIDELITY_CAPTURE.md](FIDELITY_CAPTURE.md).
+One private compositor serves the collection, with serial Vulkan launches
+because shader compilation uses shared files within each build directory.
+The AIPC VirtIO ICD is the sole loader manifest for the run. The launcher
+checks native Wayland, the Venus driver, every frame completion, and the
+requested readback. `--validation` requires the Khronos validation layer and
+checks its insertion in the application log as well as recording VUIDs.
+
+```sh
+cmake -S . -B build-aipc -G Ninja
+cmake --build build-aipc -j 4
+ctest --test-dir build-aipc --output-on-failure
+python3 scripts/fidelity_capture.py audio --duration 24 \
+  --output reports/fidelity/reference-audio.wav
+
+python3 scripts/collection_compatibility.py \
+  /home/chris/presets-milkdrop-original/Milkdrop-Original \
+  --build build-aipc --audio reports/fidelity/reference-audio.wav \
+  --frames 8 --timeout 20 --validation \
+  --output reports/compatibility/run-new \
+  --keep-frames 'Contortion|Fractal Feedback|slowfast 1\.1|glowsticks v2 03'
+```
+
+Use a fresh output directory. Provide `VK_LAYER_PATH` and `LD_LIBRARY_PATH`
+if the validation layer is installed outside the system search paths. The JSON
+and CSV checkpoint after every 25 presets and at completion. Per-preset logs
+remain available throughout. `--fps` controls virtual time and the replay
+advances through the input WAV. Use `--match` or `--paths-from` for targeted
+retries. The latter accepts one exact, collection-relative path per line.
+Two audits can run together if their renderer binaries use separate build
+directories and therefore separate runtime shader files.
+
+`runtime_successful` means the requested frame sequence completed and produced
+a framebuffer. `all_authored_active` separately requires every authored
+stage to draw on every frame. Validation errors, asset fallbacks, and black
+captures remain separate flags. A short all-black readback is a triage lead
+because presets may intentionally start dark. The source inventory's audio,
+randomness, feedback, blur and math flags are token-based and complement the
+parser's feature counts. Use the extended [capture workflow](FIDELITY_CAPTURE.md)
+for later frames when investigating a visual issue.
+
+For named and random texture requests, use the [companion texture pack](https://github.com/projectM-visualizer/presets-milkdrop-texture-pack)
+with `--texture-dir PATH/textures`. Build with `SDL2_image` available to test
+formats such as PNG and JPEG. Disk texture RNG can choose different assets
+on separate launches, so record the selected filenames from each log when
+comparing captures.
+
+The two numerical reproductions are small `.milk` files under
+`tests/fixtures/milkdrop/pixel_shaders/`. Pass `blur_full_parent_bounds.milk`
+as a positional input to `preset_audit`. For `warp_signed_power.milk`, use
+the collection runner on the fixture directory with `--match '^warp_signed_power'`
+and `--frames 3 --keep-frames '.*'`. Rerun in a second output directory with
+`--force-cpu-mesh`. On the corrected build, the feedback trail is present in
+both readbacks at pixel `(560, 450)` of the 1600×900 framebuffer.
+
+## SPIR-V report-driven audit
+
 The offline SPIR-V audit establishes that generated fragment shaders compile.
 It cannot establish that Vulkan creates their pipelines, uploads all their
 textures or actually selects those pipelines when drawing. This opt-in test

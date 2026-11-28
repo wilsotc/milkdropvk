@@ -1,4 +1,89 @@
-# MilkDropVK / projectMSDL visual-fidelity capture suite (phase 1)
+# MilkDropVK visual-fidelity capture
+
+## Native Wayland capture on AIPC
+
+Use `scripts/fidelity_capture.py venus` for GPU framebuffer readback on AIPC.
+It checks that SDL used native Wayland and the application selected the Venus
+driver backed by a hardware GPU. It checks successful render and present
+records through the requested frame, rejects a mid-run resize, and reads the
+1600×900 SDR swapchain image directly through Vulkan. PNGs, frame logs, input
+and output hashes, timing, and the selected shader pipelines are saved together.
+
+The command needs Python with Pillow. `--headless` starts a private GNOME
+Wayland compositor with a 1920×1080 virtual monitor and private session bus. The
+larger monitor leaves room for the complete 1600×900 client area. Omit
+`--headless` from an existing Wayland session with room for that window. Use a
+fresh output directory for each run. Run cases serially when they share a build
+directory because the runtime shader compiler writes shared temporary files.
+On AIPC, `build-aipc` is a convenient separate build directory.
+
+```bash
+cmake -S . -B build-aipc -G Ninja
+cmake --build build-aipc -j 6
+ctest --test-dir build-aipc --output-on-failure
+
+python3 scripts/fidelity_capture.py audio --duration 24 \
+  --output reports/fidelity/reference-audio.wav
+
+pack="$HOME/presets-milkdrop-original/Milkdrop-Original"
+audio=reports/fidelity/reference-audio.wav
+python3 scripts/fidelity_capture.py venus --headless \
+  --milkdropvk-bin ./build-aipc/milkdropvk \
+  --preset "$pack/Aderrasi - Contortion (Escher's Tunnel Mix).milk" \
+  --audio "$audio" --fps 60 --frames 121,301 \
+  --output reports/fidelity/aipc-repeat/classic
+```
+
+Any accessible `.milk` file can be selected. A fresh process runs the one
+preset from startup through each requested frame, with preset switching and
+manual feedback controls disabled. `--frames` uses one-based submitted frame
+numbers from 1 through 10000. The simulation starts at zero and advances by
+`1 / fps` per frame, so frames 121 and 301 are 2 and 5 simulated seconds at
+60 FPS. `--mesh` defaults to `64x48`. Frame and FPS changes affect feedback
+history, even when the requested timestamps coincide.
+
+Omit `--audio` for silence, or supply a stereo PCM16 WAV at 8–192 kHz. Replay
+feeds the usual MilkDropVK analyzer with the file's samples at virtual 60 Hz
+analysis ticks, up to the current simulation time. It starts with an empty
+audio history and supplies zeros after the file ends. PipeWire routing and
+wall-clock playback latency are outside this mode. The underlying application
+options are `--audit-frames N` and `--audit-audio WAV` with `--preset` and `--fps`.
+
+For the AIPC cases, keep the audio, FPS, and frame numbers the same and choose these presets.
+
+| Case | Preset in `Milkdrop-Original` | Inspect |
+| --- | --- | --- |
+| Classic | `Aderrasi - Contortion (Escher's Tunnel Mix).milk` | Tunnel opening, waveform position, and feedback direction |
+| Programmable warp | `Stahlregen & flexi + Geiss + Rovastar + Shifter - Fractal Feedback (for Hexcollie).milk` | Repeated fractal feedback and the placement of the newly drawn shapes |
+| Programmable composite | `Eo.S. + Geiss - glowsticks v2 03 music shifter edit b (water mix).milk` | Animated noise displacement, blur and color mapping |
+| Both shaders | `fed - slowfast 1.1.milk` | Feedback motion and composite transfer curve |
+
+For a loader-order check on AIPC, run `MESA_VK_DEVICE_SELECT=10005:0000
+vulkaninfo --summary` and set the same variable for the capture command.
+This moves llvmpipe to the first enumerated position while allowing Venus to
+remain visible. The frame logs must still name `Virtio-GPU Venus` and `venus`.
+
+### projectM comparisons
+
+An existing projectMSDL capture can accompany the Venus run. Pass
+`--projectm-archive PATH/TO/reference` to copy its images and provenance into
+the case directory after checking the preset hash, WAV hash and frame hashes.
+The reference manifest must confirm preset selection and the playback monitor.
+The verified Contortion run on AIPC is under `reports/fidelity/run12-texwrap/`.
+For fresh projectM captures, use `capture --renderer reference` below from an
+X11/XWayland session with projectMSDL. Supply the same preset and WAV, and
+verify the selected preset and audio source in the reference log and manifest.
+
+Compare recognizable structure, motion, audio response, and the effect of
+each authored shader. The projectM images are observations taken near the
+requested playback times. Each renderer has its own initialization, RNG,
+audio analysis, render cadence, shader implementation and feedback history.
+MilkDropVK's current preset and frame RNG are repeatable for a fresh run;
+randomly selected external textures can still vary. Use the same texture assets
+(`--texture-path`) and repeat the same capture before attributing a difference
+to a preset semantic. Keep the original reference frames and their timestamps.
+
+## Observational X11/XWayland capture suite (phase 1)
 
 The suite creates **reference and candidate image sequences for the SAME `.milk` file**,
 controlled window size, mesh, nominal frame rate, and *file-based test signal*.

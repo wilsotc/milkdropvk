@@ -74,11 +74,11 @@ For every test case, record:
 | Verdict | Good / differs / broken / missing feature / crash |
 | Notes | First mismatch and matching reference screenshot |
 
-MilkDropVK currently captures live PipeWire audio and uses feedback history.
-It does not yet offer deterministic audio-file replay, fixed timestep or seeded
-randomness. Consequently **manual captures are qualitative**, and direct pixel
-metrics can be misleading. For valid quantitative pixel comparison, implement
-those deterministic controls first.
+Normal MilkDropVK rendering uses live PipeWire audio and feedback history. The
+[AIPC Venus capture workflow](FIDELITY_CAPTURE.md#native-wayland-capture-on-aipc)
+supports fixed steps and WAV replay for the candidate. **Manual and projectM
+comparisons are qualitative** because the two renderers have independent audio
+analysis, timebases, RNG, and feedback history.
 
 Save images of just the render content (no terminal, title bar or desktop).
 Crop reference and candidate to identical pixel dimensions yourself. Then:

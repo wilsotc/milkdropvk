@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """No display/renderer/audio-device needed to exercise fidelity data pipeline."""
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -11,8 +12,8 @@ import wave
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 
-from fidelity_capture import (case_slug, digest, parse_times, write_audio, suite,
-                              ensure_reference_window_size)
+from fidelity_capture import (archive_projectm, case_slug, digest, ensure_reference_window_size, parse_frames,
+                              parse_times, suite, verify_venus_capture, write_audio)
 from fidelity_compare import compare_pair, suite_index, descriptors
 
 
@@ -35,6 +36,48 @@ class FidelityCaptureTests(unittest.TestCase):
             parse_times('1,1')
         self.assertEqual(case_slug(Path('Aderrasi - Contortion (Escher Tunnel Mix).milk')),
                          case_slug(Path('Aderrasi - Contortion (Escher Tunnel Mix).milk')))
+
+    def test_venus_capture_requires_hardware_wayland_and_complete_frames(self):
+        self.assertEqual(parse_frames('301,121'), [121, 301])
+        for invalid in ('0', '121,121', '10001'):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                parse_frames(invalid)
+        log = ('[capture] SDL video driver: wayland\n'
+               '[vk] Selected GPU: Virtio-GPU Venus (Radeon)\n'
+               '[vk] Driver: venus (Mesa 26), raw version 0\n'
+               '[runtime-audit] frame=0 completed=1 warp=1 composite=0 mesh=gpu\n'
+               '[runtime-audit] frame=1 completed=1 warp=1 composite=0 mesh=gpu\n'
+               '[runtime-audit] complete frames=2\n'
+               '[present-probe] captured frame=2 size=1600x900 path=frame.ppm\n')
+        info = verify_venus_capture(log, 2)
+        self.assertTrue(info['warp'])
+        self.assertFalse(info['composite'])
+        for old, new in (('Virtio-GPU Venus (Radeon)', 'llvmpipe (LLVM)'),
+                         ('wayland', 'x11'), ('completed=1', 'completed=0'),
+                         ('size=1600x900', 'size=1600x831'), ('captured frame=2', 'captured frame=1')):
+            with self.subTest(old=old), self.assertRaises(RuntimeError):
+                verify_venus_capture(log.replace(old, new), 2)
+        with self.assertRaisesRegex(RuntimeError, 'window resized'):
+            verify_venus_capture(log + '[capture] resized to 1600x831\n', 2)
+
+    def test_archived_projectm_requires_confirmed_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'reference'
+            source.mkdir()
+            frame = source / 'frame.png'
+            frame.write_bytes(b'frame data')
+            inputs = {'preset_sha256': 'preset', 'audio_sha256': 'wav'}
+            reference = {**inputs, 'renderer': 'reference', 'status': 'captured',
+                         'frames': [{'file': frame.name, 'sha256': digest(frame)}]}
+            ref_manifest = source / 'manifest.json'
+            ref_manifest.write_text(json.dumps(reference))
+            with self.assertRaisesRegex(ValueError, 'verified preset selection and playback monitor'):
+                archive_projectm(source, root, inputs)
+            reference.update(preset_verification={'verified': True}, audio_verification={'verified': True})
+            ref_manifest.write_text(json.dumps(reference))
+            archive_projectm(source, root, inputs)
+            self.assertEqual(digest(root / 'projectm-archive' / frame.name), digest(frame))
 
     def test_compare_images_and_reject_mismatched_audio(self):
         from PIL import Image

@@ -34,6 +34,7 @@ endfunction()
 set(MILKDROPVK_SOURCES
 	src/app/main.cpp
 	src/app/app.cpp
+    src/app/capture_audio.cpp
 	src/platform/sdl_platform.cpp
 	src/platform/pipewire_audio_capture.cpp
 	src/renderer/vulkan/vk_context.cpp

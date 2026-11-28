@@ -41,6 +41,10 @@ bool App::initialize() {
 	std::cerr << "[app] initialize begin\n";
 	running_ = true;
 
+    if (!auditAudioPath_.empty()) {
+        auditAudio_ = std::make_unique<milkdrop_capture::CaptureAudio>();
+        if (!auditAudio_->load(auditAudioPath_.c_str())) return false;
+    }
 	WindowConfig cfg;
 	cfg.width = 1600;
 	cfg.height = 900;
@@ -53,13 +57,15 @@ bool App::initialize() {
 	}
 
 	std::cerr << "[app] platform initialized, window=" << platform_.window() << '\n';
+    if (auditFrames_) std::cerr << "[capture] SDL video driver: " << SDL_GetCurrentVideoDriver() << '\n';
 
     performanceEnabled_ = performanceReportingEnabled();
     const char* replay = std::getenv("MILKDROPVK_DIAGNOSTIC_REPLAY");
     deterministicReplay_ = auditFrames_ || (replay && std::strcmp(replay, "1") == 0);
     renderer_.setRuntimeAuditEnabled(auditFrames_ != 0);
     if (deterministicReplay_)
-        std::cerr << "[capture] deterministic replay enabled (fixed time, silent audio)\n";
+        std::cerr << "[capture] deterministic replay enabled (fixed time, "
+                  << (auditAudio_ ? "WAV audio" : "silent audio") << ")\n";
     renderer_.setGpuTimingEnabled(performanceEnabled_);
     std::cerr << "[app] initializing renderer\n";
     if (!renderer_.initialize(platform_.window(),
@@ -183,6 +189,7 @@ void App::run() {
 		}
 
 		if (renderer_.needsResize(width, height)) {
+            if (auditFrames_) std::cerr << "[capture] resized to " << width << 'x' << height << '\n';
 			if (!renderer_.resize(width, height)) {
 				std::cerr << "[app] renderer resize failed\n";
 			}
@@ -210,7 +217,9 @@ void App::run() {
         const float decayDelta = (int(keys[SDL_SCANCODE_X] != 0) - int(keys[SDL_SCANCODE_Z] != 0)) * 0.08f * dt;
         if (!auditFrames_) renderer_.adjustFeedback(zoomDelta, rotationDelta, decayDelta);
 
-        if (deterministicReplay_) {
+        if (auditAudio_) {
+            host_.update(auditAudio_->update(frame.frameIndex, static_cast<unsigned>(captureTime.fps)), frame);
+        } else if (deterministicReplay_) {
             host_.update(SoundInfo{}, frame);
         } else {
             audioCapture_.update();

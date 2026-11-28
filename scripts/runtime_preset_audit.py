@@ -46,9 +46,11 @@ def classify(log, returncode, expected, frames):
                                  for name, stage in TEXTURE_FAILURE.findall(log)]}
 
 
-def run_preset(binary, path, expected, frames, timeout, log_path, env):
+def run_preset(binary, path, expected, frames, timeout, log_path, env, *, fps=60, audio=None):
     started = time.monotonic()
-    command = [str(binary), '--preset', str(path), '--fps', '60', '--audit-frames', str(frames)]
+    command = [str(binary), '--preset', str(path), '--fps', str(fps), '--audit-frames', str(frames)]
+    if audio is not None:
+        command.extend(('--audit-audio', str(audio)))
     with log_path.open('wb') as stream:
         try:
             with subprocess.Popen(command, cwd=ROOT, env=env, stdout=stream,
@@ -60,8 +62,9 @@ def run_preset(binary, path, expected, frames, timeout, log_path, env):
                         os.killpg(proc.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
-                    proc.wait()
+                    rc = proc.wait()
                     return {'status': 'timeout', 'issues': [f'exceeded {timeout:g}s'],
+                            'returncode': rc,
                             'seconds': round(time.monotonic()-started, 3)}
                 except BaseException:
                     try:

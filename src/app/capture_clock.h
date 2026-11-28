@@ -1,7 +1,6 @@
 #pragma once
 // Opt-in deterministic MilkDropVK capture clock. Ordinary/live rendering is
-// unchanged; a fixed-step capture uses the submitted frame index rather than
-// wall-clock time and deliberately supplies a silent audio sample.
+// unchanged; a fixed-step capture uses the frame index rather than wall time.
 #include <cstdint>
 
 namespace milkdrop_capture {

@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
 
         std::string presetPath;
         std::string presetDirectoryPath;
+        std::string auditAudioPath;
         unsigned meshCols = 64, meshRows = 48;
         unsigned auditFrames = 0;
         std::optional<unsigned> fpsLimitOverride;
@@ -23,7 +24,8 @@ int main(int argc, char** argv) {
                 std::cout << "Usage: milkdropvk [--preset path/to/file.milk | --preset-dir folder] [--mesh 64x48] [--fps 60]\n"
                           << "  --fps N   Frame-rate cap (0 = uncapped, 1..360 = FPS; default: 60).\n"
                           << "            Overrides MILKDROPVK_MAX_FPS when both are supplied.\n"
-                          << "  --audit-frames N   Render N silent fixed-step frames, log selected pipelines, exit.\n"
+                          << "  --audit-frames N   Render N fixed-step frames with default silence, log pipelines, exit.\n"
+                          << "  --audit-audio WAV  Replay a stereo PCM16 WAV during --audit-frames.\n"
                           << "  --preset-dir DIR   Start with the first .milk file in DIR.\n"
                           << "Left / PageUp = previous preset; Right / PageDown = next.\n"
                           << "Presets are ordered alphabetically within the selected directory, with wraparound.\n"
@@ -56,6 +58,12 @@ int main(int argc, char** argv) {
                 if (err != std::errc{} || end != spec.data()+spec.size() || auditFrames < 1 || auditFrames > 10000) {
                     std::cerr << "--audit-frames requires 1..10000\n"; return 2;
                 }
+            } else if (arg == "--audit-audio") {
+                if (++i >= argc || argv[i][0] == '\0') {
+                    std::cerr << "--audit-audio requires a WAV path\n";
+                    return 2;
+                }
+                auditAudioPath = argv[i];
             } else if (arg == "--mesh") {
                 if (++i >= argc) {
                     std::cerr << "--mesh requires COLSxROWS (2..128 x 2..96)\n";
@@ -101,8 +109,10 @@ int main(int argc, char** argv) {
             return 2;
         }
         if (auditFrames && presetPath.empty()) { std::cerr << "--audit-frames requires --preset\n"; return 2; }
+        if (!auditAudioPath.empty() && !auditFrames) { std::cerr << "--audit-audio requires --audit-frames\n"; return 2; }
         App app;
         app.setAuditFrames(auditFrames);
+        app.setAuditAudio(std::move(auditAudioPath));
         app.setInitialPreset(presetPath);
         app.setPresetDirectory(presetDirectoryPath);
         app.setMeshResolution(meshCols, meshRows);

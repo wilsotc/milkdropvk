@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Capture projectMSDL and MilkDropVK preset frame sequences for visual comparison.
 
-Linux/X11 or XWayland capture with xdotool + xwd + ImageMagick.
-These are *controlled observational* captures, not frame-exact deterministic replays.
+Native Wayland Vulkan framebuffer readback on Venus, or observational
+X11/XWayland captures using xdotool, xwd and ImageMagick.
 """
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager, nullcontext
 import ctypes
 import hashlib
 import json
@@ -77,11 +78,11 @@ def write_audio(path: Path, duration: float, rate: int = 48000) -> None:
     print(f'[audio] {path} ({duration:.1f}s, {rate}Hz stereo PCM16, SHA256 {digest(path)[:16]})')
 
 
-def require_tools(*names: str) -> None:
+def require_tools(*names: str, x11: bool = True) -> None:
     missing = [name for name in names if not shutil.which(name)]
     if missing:
         raise RuntimeError(f'missing commands: {", ".join(missing)}. See FIDELITY_CAPTURE.md')
-    if not os.environ.get('DISPLAY'):
+    if x11 and not os.environ.get('DISPLAY'):
         raise RuntimeError('DISPLAY is unset; run in the graphical desktop (X11 or XWayland)')
 
 
@@ -574,6 +575,184 @@ def process_cleanup(proc: subprocess.Popen | None) -> None:
         proc.wait(timeout=5)
 
 
+def parse_frames(value: str) -> list[int]:
+    try:
+        frames = [int(part) for part in value.split(',')]
+    except ValueError as ex:
+        raise argparse.ArgumentTypeError('frames must be comma-separated integers') from ex
+    if len(set(frames)) != len(frames) or any(not 1 <= frame <= 10000 for frame in frames):
+        raise argparse.ArgumentTypeError('frames must be distinct integers in 1..10000')
+    return sorted(frames)
+
+
+def verify_venus_capture(log: str, frame: int) -> dict:
+    gpu = re.findall(r'^\[vk\] Selected GPU: (.+)$', log, re.MULTILINE)
+    driver = re.findall(r'^\[vk\] Driver: (.+)$', log, re.MULTILINE)
+    if (len(gpu) != 1 or not gpu[0].startswith('Virtio-GPU Venus (') or
+            'llvmpipe' in gpu[0].lower() or len(driver) != 1 or not driver[0].startswith('venus (') or
+            '[vk] Warning: using software Vulkan' in log):
+        raise RuntimeError(f'expected hardware-backed Venus, got GPU {gpu} and driver {driver}')
+    if '[capture] SDL video driver: wayland\n' not in log:
+        raise RuntimeError('renderer did not confirm native Wayland')
+    if '[capture] resized to ' in log:
+        raise RuntimeError('window resized during replay; use a larger Wayland output or --headless')
+    rows = re.findall(r'^\[runtime-audit\] frame=(\d+) completed=([01]) warp=([01]) '
+                      r'composite=([01]) mesh=(\w+)$', log, re.MULTILINE)
+    if ([(int(row[0]), row[1]) for row in rows] != [(i, '1') for i in range(frame)] or
+            f'[runtime-audit] complete frames={frame}\n' not in log):
+        raise RuntimeError('one or more replay frames failed to render or present')
+    if not re.search(rf'^\[present-probe\] captured frame={frame} size=1600x900 ', log, re.MULTILINE):
+        raise RuntimeError('missing 1600x900 framebuffer readback at the requested frame')
+    return {'gpu': gpu[0], 'driver': driver[0], 'warp': rows[-1][2] == '1',
+            'composite': rows[-1][3] == '1', 'mesh': rows[-1][4]}
+
+
+def archive_projectm(source: Path, dest: Path, manifest: dict) -> None:
+    reference = json.loads((source / 'manifest.json').read_text())
+    for key in ('preset_sha256', 'audio_sha256'):
+        if not manifest[key] or manifest[key] != reference.get(key):
+            raise ValueError(f'archived projectM capture has a different {key}')
+    if reference.get('renderer') != 'reference' or reference.get('status') != 'captured' or not reference.get('frames'):
+        raise ValueError('expected a completed projectM reference capture')
+    if not (reference.get('preset_verification', {}).get('verified') and
+            reference.get('audio_verification', {}).get('verified')):
+        raise ValueError('archived projectM capture needs verified preset selection and playback monitor')
+    output = dest / 'projectm-archive'
+    output.mkdir()
+    for frame in reference['frames']:
+        name = frame['file']
+        if Path(name).name != name or digest(source / name) != frame['sha256']:
+            raise ValueError(f'archived projectM frame failed hash validation: {name}')
+        shutil.copy2(source / name, output / name)
+    for name in ('manifest.json', 'renderer.log'):
+        if (source / name).is_file():
+            shutil.copy2(source / name, output / name)
+    manifest['projectm_archive'] = {'source': str(source), 'path': output.name,
+                                   'timebase': reference.get('timebase')}
+
+
+@contextmanager
+def capture_runtime():
+    path = tempfile.mkdtemp(prefix='milkdrop-venus-')
+    try:
+        yield path
+    finally:
+        # Portal mounts can briefly outlive their private session bus.
+        for _ in range(5):
+            shutil.rmtree(path, ignore_errors=True)
+            if not Path(path).exists():
+                break
+            time.sleep(0.1)
+        else:
+            print(f'[venus] temporary runtime still in use: {path}', file=sys.stderr)
+
+
+@contextmanager
+def headless_wayland(env: dict, runtime: str, log_path: Path):
+    env.update(XDG_RUNTIME_DIR=runtime, WAYLAND_DISPLAY='milkdropvk-audit')
+    command = ['dbus-run-session', '--', 'gnome-shell', '--wayland', '--headless',
+               '--no-x11', '--virtual-monitor', '1920x1080',
+               '--wayland-display', env['WAYLAND_DISPLAY']]
+    with log_path.open('wb') as log:
+        compositor = subprocess.Popen(command, start_new_session=True,
+                                      stdout=log, stderr=subprocess.STDOUT,
+                                      env={**env, 'GSETTINGS_BACKEND': 'memory',
+                                           'GIO_USE_VFS': 'local', 'GVFS_DISABLE_FUSE': '1'})
+    try:
+        socket = Path(runtime) / env['WAYLAND_DISPLAY']
+        deadline = time.monotonic() + 20
+        while not socket.is_socket():
+            if compositor.poll() is not None or time.monotonic() >= deadline:
+                raise RuntimeError(f'Wayland compositor failed to start; see {log_path}')
+            time.sleep(0.1)
+        yield command
+    finally:
+        process_cleanup(compositor)
+
+
+def capture_venus(args: argparse.Namespace) -> None:
+    from PIL import Image
+
+    preset = Path(args.preset).expanduser().resolve(strict=True)
+    binary = Path(args.milkdropvk_bin).expanduser().resolve(strict=True)
+    audio = Path(args.audio).expanduser().resolve(strict=True) if args.audio else None
+    if not preset.is_file() or preset.suffix.lower() != '.milk':
+        raise ValueError(f'expected a .milk preset: {preset}')
+    if args.headless:
+        require_tools('dbus-run-session', 'gnome-shell', x11=False)
+    dest = Path(args.output).expanduser().resolve()
+    dest.mkdir(parents=True, exist_ok=False)
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith(('MILKDROPVK_PRESENT_CAPTURE', 'MILKDROPVK_BLUR_CAPTURE'))}
+    for key in ('MILKDROPVK_HDR', 'MILKDROPVK_FORCE_CPU_MESH', 'MILKDROPVK_PERF'):
+        env.pop(key, None)
+    env.update(SDL_VIDEODRIVER='wayland', SDL_AUDIODRIVER='dummy')
+    if args.texture_path:
+        env['MILKDROPVK_TEXTURE_DIR'] = str(Path(args.texture_path).expanduser().resolve(strict=True))
+    manifest = {
+        'schema_version': 1, 'renderer': 'MilkDropVK', 'sdl_videodriver': 'wayland',
+        'timestamp_utc': datetime.now(timezone.utc).isoformat(),
+        'preset': str(preset), 'preset_sha256': digest(preset),
+        'audio': str(audio) if audio else None, 'audio_sha256': digest(audio) if audio else None,
+        'audio_mode': 'WAV via AudioAnalyzer at 60 Hz' if audio else 'silence',
+        'renderer_binary_sha256': digest(binary), 'capture_script_sha256': digest(Path(__file__)),
+        'window_pixels': [1600, 900], 'mesh': args.mesh, 'fps': args.fps,
+        'timebase': '(submitted frame - 1) / fps, fresh process per image',
+        'environment': {key: env[key] for key in ('VK_DRIVER_FILES', 'VK_ICD_FILENAMES',
+                        'MESA_VK_DEVICE_SELECT', 'MILKDROPVK_TEXTURE_DIR') if key in env},
+        'frames': [],
+    }
+    try:
+        with capture_runtime() as tmp:
+            session = headless_wayland(env, tmp, dest / 'compositor.log') if args.headless else nullcontext()
+            with session as command:
+                if command:
+                    manifest['compositor_command'] = command
+                manifest['wayland_display'] = env.get('WAYLAND_DISPLAY', 'wayland-0')
+                for frame in args.frames:
+                    label = f'frame_{frame:05d}'
+                    raw = Path(tmp) / f'{label}.ppm'
+                    log_path = dest / f'{label}.log'
+                    command = [str(binary), '--preset', str(preset), '--mesh', args.mesh,
+                               '--fps', str(args.fps), '--audit-frames', str(frame)]
+                    if audio:
+                        command.extend(('--audit-audio', str(audio)))
+                    run_env = {**env, 'MILKDROPVK_PRESENT_CAPTURE': '1',
+                               'MILKDROPVK_PRESENT_CAPTURE_FRAME': str(frame),
+                               'MILKDROPVK_PRESENT_CAPTURE_PATH': str(raw)}
+                    try:
+                        with log_path.open('wb') as log:
+                            renderer = subprocess.Popen(command, start_new_session=True,
+                                                        stdout=log, stderr=subprocess.STDOUT, env=run_env)
+                            try:
+                                if renderer.wait(timeout=max(45, frame / args.fps * 3 + 10)) != 0:
+                                    raise RuntimeError('MilkDropVK exited with an error')
+                            finally:
+                                process_cleanup(renderer)
+                        info = verify_venus_capture(log_text(log_path), frame)
+                        image_path = dest / f'{label}.png'
+                        with Image.open(raw) as image:
+                            if image.size != (1600, 900) or image.mode != 'RGB':
+                                raise RuntimeError('unexpected framebuffer dimensions or format')
+                            image.save(image_path)
+                    except (RuntimeError, OSError, subprocess.TimeoutExpired) as ex:
+                        raise RuntimeError(f'{ex}; see {log_path}') from ex
+                    manifest['frames'].append({**info, 'submitted_frame': frame,
+                                               'simulation_seconds': (frame - 1) / args.fps,
+                                               'file': image_path.name, 'sha256': digest(image_path),
+                                               'ppm_sha256': digest(raw), 'log': log_path.name,
+                                               'command': command})
+                    print(f'[venus] {image_path} ({(frame - 1) / args.fps:.3f}s, {info["gpu"]})')
+        if args.projectm_archive:
+            archive_projectm(Path(args.projectm_archive).expanduser().resolve(strict=True), dest, manifest)
+        manifest['status'] = 'captured'
+    except (RuntimeError, ValueError, OSError) as ex:
+        manifest.update(status='error', error=str(ex))
+        raise
+    finally:
+        (dest / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+
+
 def capture(args: argparse.Namespace) -> dict:
     preset = Path(args.preset).expanduser().resolve(strict=True)
     audio = Path(args.audio).expanduser().resolve(strict=True)
@@ -839,6 +1018,17 @@ def main(argv: list[str] | None = None) -> None:
     audio_parser = sub.add_parser('audio', help='make deterministic PCM test audio')
     audio_parser.add_argument('--output', default='reports/fidelity/reference-audio.wav')
     audio_parser.add_argument('--duration', type=float, default=24.0)
+    venus = sub.add_parser('venus', help='capture exact frames from hardware-backed Venus on Wayland')
+    venus.add_argument('--preset', required=True)
+    venus.add_argument('--output', required=True)
+    venus.add_argument('--frames', type=parse_frames, default=[121, 301], help='1-based, comma-separated')
+    venus.add_argument('--fps', type=int, default=60)
+    venus.add_argument('--mesh', default='64x48')
+    venus.add_argument('--audio', help='stereo PCM16 WAV; silence if omitted')
+    venus.add_argument('--headless', action='store_true', help='start a private GNOME Wayland compositor')
+    venus.add_argument('--milkdropvk-bin', default='./build/milkdropvk')
+    venus.add_argument('--texture-path')
+    venus.add_argument('--projectm-archive', help='include completed projectM captures with matching preset and WAV hashes')
     cap = sub.add_parser('capture', help='capture one preset and one renderer')
     add_shared(cap)
     cap.add_argument('--preset', required=True)
@@ -857,10 +1047,13 @@ def main(argv: list[str] | None = None) -> None:
         return
     if not (1 <= args.fps <= 360):
         parser.error('--fps must be 1..360 for comparative capture')
-    if args.width < 100 or args.height < 100:
-        parser.error('--width and --height must be >=100')
     if not re.fullmatch(r'\d+x\d+', args.mesh):
         parser.error('--mesh must have COLSxROWS syntax')
+    if args.action == 'venus':
+        capture_venus(args)
+        return
+    if args.width < 100 or args.height < 100:
+        parser.error('--width and --height must be >=100')
     if args.warmup < 0 or args.warmup > 30:
         parser.error('--warmup must be between 0 and 30 seconds')
     if args.action == 'capture':

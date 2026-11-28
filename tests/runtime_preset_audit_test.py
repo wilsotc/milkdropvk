@@ -7,6 +7,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
 from runtime_preset_audit import classify
+from collection_compatibility import VALIDATION_LAYER, classifications, runtime_result
 
 prefix = '[preset] loaded example.milk\n'
 row = '[runtime-audit] frame=0 completed=1 warp=1 composite=0 mesh=gpu\n'
@@ -24,6 +25,23 @@ texture_result = classify(prefix+texture_log+row.replace('warp=1','warp=0')+end,
 assert texture_result['status'] == 'failed'
 assert texture_result['texture_failures'] == [{'sampler':'sampler_paper', 'stage':'warp'}]
 assert classify(prefix+row+end, 0, ['warp'], 1)['texture_failures'] == []
+
+readback = ('[capture] SDL video driver: wayland\n'
+            '[vk] Selected GPU: Virtio-GPU Venus (Radeon)\n[vk] Driver: venus (Mesa)\n'
+            '[present-probe] captured frame=1 size=1600x900 RGB_mean_8bit=1,1,1 nonblack=1/1440000 FNV64=0x1\n')
+record = {'authored': ['warp'], 'offline': {'status': 'parsed_subset'}, 'inventory': {'parsed': True},
+          'stages': {'warp': {'status': 'compiled'}}}
+log = prefix + row + end + readback
+checked = runtime_result(record, classify(log, 0, ['warp'], 1), log, 1, require_validation=True)
+assert checked['status'] == 'render_failed' and not checked['validation_active']
+log += VALIDATION_LAYER + '\nValidation Error: [ VUID-Example-00001 ]\n'
+checked = runtime_result(record, classify(log, 0, ['warp'], 1), log, 1, require_validation=True)
+assert checked['status'] == 'runtime_successful' and checked['validation_active']
+assert checked['validation_ids'] == ['VUID-Example-00001']
+assert classifications({**record, 'runtime': checked}) == ['runtime_successful', 'parsed', 'translated']
+software = log.replace('Virtio-GPU Venus (Radeon)', 'llvmpipe')
+assert runtime_result(record, classify(software, 0, ['warp'], 1), software, 1)['status'] == 'render_failed'
+
 with tempfile.TemporaryDirectory() as directory:
     tmp = Path(directory)
     binary = tmp/'mock-renderer'
