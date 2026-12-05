@@ -357,8 +357,7 @@ private:
     const char* auditMesh_ = "none";
     std::string blurProbeOutputPath_;
     bool presentProbeEnabled_ = false;
-    bool presentProbeRecorded_ = false;
-    std::uint64_t presentProbeAtFrame_ = 60;
+    std::vector<std::uint64_t> presentProbeFrames_;
     std::string presentProbeOutputPath_;
     VkSampler feedbackSampler_ = VK_NULL_HANDLE;
     VkSampler feedbackRepeatSampler_ = VK_NULL_HANDLE;

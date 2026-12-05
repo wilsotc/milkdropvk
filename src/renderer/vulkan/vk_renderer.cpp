@@ -1536,31 +1536,26 @@ void VkRenderer::destroyFeedbackTargets() {
 // This is separate from the packed blur probe and never modifies feedback.
 void VkRenderer::configurePresentProbe() {
     presentProbeEnabled_ = false;
-    presentProbeRecorded_ = false;
+    presentProbeFrames_.clear();
     const char* selection = std::getenv("MILKDROPVK_PRESENT_CAPTURE");
     if (!selection || !*selection) return;
     if (std::string_view(selection) != "1") {
         std::cerr << "[present-probe] MILKDROPVK_PRESENT_CAPTURE must equal 1\n";
         return;
     }
-    presentProbeAtFrame_ = 60;
-    if (const char* number = std::getenv("MILKDROPVK_PRESENT_CAPTURE_FRAME")) {
-        const std::string_view value(number);
-        std::uint64_t parsed = 0;
-        const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), parsed);
-        if (ec != std::errc{} || end != value.data() + value.size() ||
-            parsed == 0 || parsed > 1000000) {
-            std::cerr << "[present-probe] invalid MILKDROPVK_PRESENT_CAPTURE_FRAME; use 1..1000000\n";
-            return;
-        }
-        presentProbeAtFrame_ = parsed;
+    const char* frameList = std::getenv("MILKDROPVK_PRESENT_CAPTURE_FRAME");
+    presentProbeFrames_ = present_gpu_probe::parseFrames(frameList ? frameList : "60");
+    if (presentProbeFrames_.empty()) {
+        std::cerr << "[present-probe] invalid MILKDROPVK_PRESENT_CAPTURE_FRAME; use distinct frames in 1..1000000\n";
+        return;
     }
     if (const char* path = std::getenv("MILKDROPVK_PRESENT_CAPTURE_PATH"); path && *path)
         presentProbeOutputPath_ = path;
     else
-        presentProbeOutputPath_ = "reports/fidelity/present.ppm";
+        presentProbeOutputPath_ = presentProbeFrames_.size() == 1
+            ? "reports/fidelity/present.ppm" : "reports/fidelity/present";
     presentProbeEnabled_ = true;
-    std::cerr << "[present-probe] armed frame=" << presentProbeAtFrame_
+    std::cerr << "[present-probe] armed frame=" << (frameList ? frameList : "60")
               << " path=" << presentProbeOutputPath_ << "\n";
 }
 
@@ -1572,7 +1567,7 @@ bool supportedPresentFormat(VkFormat format) {
 } // namespace
 
 void VkRenderer::createPresentProbeResources() {
-    if (!presentProbeEnabled_ || presentProbeRecorded_) return;
+    if (!presentProbeEnabled_ || framesSubmitted_ >= presentProbeFrames_.back()) return;
     if (!swapchain_.supportsTransferSource() || !supportedPresentFormat(swapchain_.imageFormat())) {
         std::cerr << "[present-probe] swapchain lacks transfer-source or 8-bit RGBA/BGRA format; disabled\n";
         presentProbeEnabled_ = false;
@@ -1613,8 +1608,8 @@ void VkRenderer::destroyPresentProbeResources() {
 
 void VkRenderer::recordPresentProbe(VkCommandBuffer cmd) {
     auto& frame = frames_[currentFrameSlot_];
-    if (!presentProbeEnabled_ || presentProbeRecorded_ || !frame.presentProbeMapped ||
-        framesSubmitted_ + 1 != presentProbeAtFrame_) return;
+    if (!presentProbeEnabled_ || !frame.presentProbeMapped ||
+        !std::binary_search(presentProbeFrames_.begin(), presentProbeFrames_.end(), framesSubmitted_ + 1)) return;
     const VkImage image = swapchain_.images()[acquiredImageIndex_];
     const VkExtent2D extent = swapchain_.extent();
     VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -1655,7 +1650,6 @@ void VkRenderer::recordPresentProbe(VkCommandBuffer cmd) {
     frame.presentProbeHeight = extent.height;
     frame.presentProbeFrame = framesSubmitted_ + 1;
     frame.presentProbePending = true;
-    presentProbeRecorded_ = true;
 }
 
 void VkRenderer::collectPresentProbe(FrameResources& frame) {
@@ -1674,7 +1668,9 @@ void VkRenderer::collectPresentProbe(FrameResources& frame) {
     }
     const auto stats = blur_gpu_probe::summarize(rgba.data(), rgba.size(), w, h);
     if (!stats.valid) return;
-    const std::filesystem::path path(presentProbeOutputPath_);
+    std::filesystem::path path(presentProbeOutputPath_);
+    if (presentProbeFrames_.size() > 1)
+        path /= "frame_" + std::to_string(frame.presentProbeFrame) + ".ppm";
     std::error_code ec;
     if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path(), ec);
     std::ofstream stream(path, std::ios::binary | std::ios::trunc);
@@ -3302,10 +3298,7 @@ bool VkRenderer::recordAndSubmitDraw() {
             frame.blurProbePending = false;
             blurProbeRecorded_ = false;
         }
-        if (frame.presentProbePending) {
-            frame.presentProbePending = false;
-            presentProbeRecorded_ = false;
-        }
+        frame.presentProbePending = false;
         return false;
     }
     frame.gpuTimestampsPending = timestamps;

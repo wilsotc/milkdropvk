@@ -1,12 +1,36 @@
 #pragma once
 // Pure, testable conversion from 8-bit Vulkan swapchain texels to RGB order.
 // This is a diagnostic of final presentation, not a reference-renderer score.
+#include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace present_gpu_probe {
 enum class PixelOrder { Rgba, Bgra };
+
+inline std::vector<std::uint64_t> parseFrames(std::string_view text) {
+    std::vector<std::uint64_t> frames;
+    while (true) {
+        const auto comma = text.find(',');
+        const auto field = text.substr(0, comma);
+        if (field.empty()) return {};
+        std::uint64_t frame = 0;
+        const auto* start = field.data();
+        const auto* end = start + field.size();
+        const auto parsed = std::from_chars(start, end, frame);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || frame == 0 || frame > 1000000)
+            return {};
+        frames.push_back(frame);
+        if (comma == std::string_view::npos) break;
+        text.remove_prefix(comma + 1);
+    }
+    std::sort(frames.begin(), frames.end());
+    if (std::adjacent_find(frames.begin(), frames.end()) != frames.end()) return {};
+    return frames;
+}
 
 inline bool extractRgba(const std::uint8_t* source, std::size_t byteCount,
                         std::uint32_t width, std::uint32_t height,

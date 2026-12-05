@@ -585,7 +585,8 @@ def parse_frames(value: str) -> list[int]:
     return sorted(frames)
 
 
-def verify_venus_capture(log: str, frame: int) -> dict:
+def verify_venus_capture(log: str, frame: int, *, completed_frames: int | None = None) -> dict:
+    expected = frame if completed_frames is None else completed_frames
     gpu = re.findall(r'^\[vk\] Selected GPU: (.+)$', log, re.MULTILINE)
     driver = re.findall(r'^\[vk\] Driver: (.+)$', log, re.MULTILINE)
     if (len(gpu) != 1 or not gpu[0].startswith('Virtio-GPU Venus (') or
@@ -598,13 +599,15 @@ def verify_venus_capture(log: str, frame: int) -> dict:
         raise RuntimeError('window resized during replay; use a larger Wayland output or --headless')
     rows = re.findall(r'^\[runtime-audit\] frame=(\d+) completed=([01]) warp=([01]) '
                       r'composite=([01]) mesh=(\w+)$', log, re.MULTILINE)
-    if ([(int(row[0]), row[1]) for row in rows] != [(i, '1') for i in range(frame)] or
-            f'[runtime-audit] complete frames={frame}\n' not in log):
+    if (not 1 <= frame <= expected or
+            [(int(row[0]), row[1]) for row in rows] != [(i, '1') for i in range(expected)] or
+            f'[runtime-audit] complete frames={expected}\n' not in log):
         raise RuntimeError('one or more replay frames failed to render or present')
     if not re.search(rf'^\[present-probe\] captured frame={frame} size=1600x900 ', log, re.MULTILINE):
         raise RuntimeError('missing 1600x900 framebuffer readback at the requested frame')
-    return {'gpu': gpu[0], 'driver': driver[0], 'warp': rows[-1][2] == '1',
-            'composite': rows[-1][3] == '1', 'mesh': rows[-1][4]}
+    sample = rows[frame - 1]
+    return {'gpu': gpu[0], 'driver': driver[0], 'warp': sample[2] == '1',
+            'composite': sample[3] == '1', 'mesh': sample[4]}
 
 
 def archive_projectm(source: Path, dest: Path, manifest: dict) -> None:

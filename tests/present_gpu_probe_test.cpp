@@ -9,6 +9,11 @@
 
 int main() {
     using present_gpu_probe::PixelOrder;
+    using present_gpu_probe::parseFrames;
+    assert(parseFrames("10,2,3") == (std::vector<std::uint64_t>{2, 3, 10}));
+    assert(parseFrames("60") == (std::vector<std::uint64_t>{60}));
+    for (const auto invalid : {"", "0", "1,1", "1,", ",1", "1.0", "1000001"})
+        assert(parseFrames(invalid).empty());
     // Equivalent red/green/blue/alpha texels in both Vulkan byte layouts.
     const std::array<std::uint8_t, 8> rgba = {10, 20, 30, 255, 220, 110, 40, 255};
     const std::array<std::uint8_t, 8> bgra = {30, 20, 10, 255, 40, 110, 220, 255};
